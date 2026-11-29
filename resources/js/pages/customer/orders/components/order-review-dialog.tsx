@@ -80,7 +80,7 @@ export function OrderReviewDialog({ order, onClose }: OrderReviewDialogProps) {
                     </DialogTitle>
                     <DialogDescription className="text-xs text-gray-500">
                         Bagikan pengalaman belanja Anda agar membantu pembeli
-                        lain dan mitra UMKM Kossuma.
+                        lain dan meningkatkan layanan Kossuma Bogor.
                     </DialogDescription>
                 </DialogHeader>
 

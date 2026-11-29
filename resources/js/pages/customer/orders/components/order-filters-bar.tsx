@@ -54,7 +54,7 @@ export function OrderFiltersBar({
                         type="text"
                         value={searchInput}
                         onChange={(event) => onSearchChange(event.target.value)}
-                        placeholder="Cari nomor pesanan, nama produk, atau toko UMKM..."
+                        placeholder="Cari nomor pesanan atau nama produk..."
                         data-test="orders-search-input"
                         className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 pr-9 pl-10 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#7D3394] focus:bg-white focus:ring-2 focus:ring-[#7D3394]/20 focus:outline-none"
                     />

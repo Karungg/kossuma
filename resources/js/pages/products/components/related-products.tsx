@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { ChevronRight, Star, Store } from 'lucide-react';
+import { ChevronRight, Star } from 'lucide-react';
 import { StorefrontImage } from '@/components/media';
 import { home } from '@/routes';
 import { show as showProduct } from '@/routes/products';
@@ -24,18 +24,18 @@ export function RelatedProducts({ items }: RelatedProductsProps) {
                         Katalog Kuliner Pilihan
                     </span>
                     <h2 className="text-xl font-extrabold tracking-tight text-[#1F2937] sm:text-2xl">
-                        Menu Lainnya dari UMKM Bogor
+                        Menu Lainnya dari Kossuma Bogor
                     </h2>
                     <p className="text-xs text-gray-500 sm:text-sm">
                         Pilihan favorit lauk siap saji &amp; frozen food
-                        higienis binaan resmi Kossuma.
+                        higienis resmi Kossuma Bogor.
                     </p>
                 </div>
                 <Link
                     href={home()}
                     className="flex w-fit cursor-pointer items-center gap-1 text-xs font-bold text-[#7D3394] sm:text-sm"
                 >
-                    <span>Lihat Semua Produk Binaan</span>
+                    <span>Lihat Semua Produk</span>
                     <ChevronRight className="h-4 w-4" />
                 </Link>
             </div>
@@ -80,13 +80,6 @@ export function RelatedProducts({ items }: RelatedProductsProps) {
                                 >
                                     {prod.name}
                                 </Link>
-
-                                <div className="flex items-center gap-1 truncate text-[11px] text-gray-500">
-                                    <Store className="h-3 w-3 shrink-0 text-gray-400" />
-                                    <span className="truncate">
-                                        {prod.storeName}
-                                    </span>
-                                </div>
                             </div>
                         </div>
 

@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { HomeLayout } from '@/layouts/home-layout';
 import { home } from '@/routes';
-import { ArrowLeft, BookOpen, Calendar, Clock, Sparkles } from 'lucide-react';
+import { ArrowLeft, Calendar, Clock } from 'lucide-react';
 
 interface ArticleItem {
     id: string;
@@ -19,9 +19,9 @@ const ARTICLES: ArticleItem[] = [
         id: '1',
         title: 'Rahasia Ayam Ungkep Lengkuas Khas Bogor: Bumbu Rempah Meresap Hingga Tulang',
         excerpt:
-            'Mengintip dapur Pawon Ibu Fatimah di Semplak, Bogor Barat, yang mempertahankan resep turun temurun lengkuas parut segar tanpa pengawet buatan.',
-        category: 'Kisah UMKM',
-        author: 'Pawon Ibu Fatimah',
+            'Mengintip rahasia dapur Kossuma Bogor dalam mempertahankan resep turun temurun lengkuas parut segar tanpa pengawet buatan.',
+        category: 'Resep & Sajian',
+        author: 'Tim Dapur Kossuma Bogor',
         date: '12 Nov 2026',
         readTime: '4 mnt baca',
         imageUrl: '',
@@ -30,20 +30,20 @@ const ARTICLES: ArticleItem[] = [
         id: '2',
         title: 'Tips Menyimpan Frozen Food Halal Agar Nutrisi & Kelezatan Tetap Terjaga',
         excerpt:
-            'Panduan praktis menjaga suhu freezer optimal, cara mendiamkan di suhu ruang yang benar, serta cara menyajikan risol mayo agar tetap lumer dan krispi sempurna.',
+            'Panduan praktis menjaga suhu freezer optimal, cara mendiamkan di suhu ruang sebelum digoreng atau dimasak, serta cara menyajikan risol mayo agar tetap lumer dan krispi.',
         category: 'Tips Dapur',
-        author: 'Dapur Ummi Salma',
+        author: 'Tim Mutu Kossuma Bogor',
         date: '08 Nov 2026',
         readTime: '3 mnt baca',
         imageUrl: '',
     },
     {
         id: '3',
-        title: 'Perjalanan Kossuma Mengantarkan Puluhan UMKM Muslimah Meraih Sertifikasi Halal BPJPH',
+        title: 'Komitmen Kossuma Bogor Menjaga Standar Sertifikasi Halal & Higienitas Pangan',
         excerpt:
-            'Kemandirian ekonomi berawal dari jaminan kehalalan produk. Simak bagaimana program pendampingan dan subsidi seleksi mutu koperasi Kossuma berjalan di Kota Bogor.',
+            'Kualitas pangan keluarga berawal dari jaminan kehalalan bahan baku. Simak bagaimana standar seleksi bahan dan pengolahan higienis dijalankan setiap hari di Kossuma Bogor.',
         category: 'Kabar Koperasi',
-        author: 'Pengurus Kossuma',
+        author: 'Pengurus Kossuma Bogor',
         date: '01 Nov 2026',
         readTime: '5 mnt baca',
         imageUrl: '',
@@ -53,10 +53,10 @@ const ARTICLES: ArticleItem[] = [
 export default function Blog() {
     return (
         <HomeLayout>
-            <Head title="Kabar &amp; Kisah Inspirasi - Kossuma Kota Bogor">
+            <Head title="Kabar &amp; Tips - Kossuma Bogor">
                 <meta
                     name="description"
-                    content="Kabar, artikel, tips kuliner halal, dan kisah inspiratif perjalanan UMKM Muslimah binaan Kossuma Kota Bogor."
+                    content="Kabar, artikel, dan tips kuliner halal serta penyimpanan makanan dari Kossuma Bogor."
                 />
             </Head>
 
@@ -71,7 +71,7 @@ export default function Blog() {
                         <span>Kembali ke Katalog</span>
                     </Link>
                     <span className="text-xs font-semibold text-gray-500">
-                        Blog
+                        Kabar &amp; Tips
                     </span>
                 </div>
 

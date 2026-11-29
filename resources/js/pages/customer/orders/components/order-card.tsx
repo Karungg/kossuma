@@ -5,8 +5,8 @@ import {
     MessageCircle,
     PackageCheck,
     RefreshCw,
+    ShoppingBag,
     Star,
-    Store,
     Truck,
 } from 'lucide-react';
 import { payment as checkoutPayment } from '@/routes/checkout';
@@ -59,8 +59,8 @@ export function OrderCard({
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-gray-100 pb-3.5">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-gray-500 sm:text-sm">
                     <span className="inline-flex items-center gap-1.5 font-semibold text-gray-900">
-                        <Store className="h-4 w-4 text-[#7D3394]" />
-                        <span>{order.store.name}</span>
+                        <ShoppingBag className="h-4 w-4 text-[#7D3394]" />
+                        <span>Kossuma Bogor</span>
                     </span>
                     <span className="text-gray-300">•</span>
                     <span>{order.createdAtLabel}</span>
@@ -166,14 +166,14 @@ export function OrderCard({
 
                 <div className="flex flex-wrap items-center gap-2">
                     <a
-                        href={order.store.whatsappUrl}
+                        href={order.whatsappUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         data-test={`order-ask-seller-btn-${order.id}`}
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700"
                     >
                         <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
-                        <span>Tanya Penjual</span>
+                        <span>Hubungi Kossuma</span>
                     </a>
 
                     {order.actions.canTrack && (

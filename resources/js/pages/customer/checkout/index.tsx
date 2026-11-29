@@ -9,7 +9,7 @@ import {
     QrCode,
     Receipt,
     ShieldCheck,
-    Store,
+    ShoppingBag,
     Ticket,
     Truck,
 } from 'lucide-react';
@@ -34,7 +34,6 @@ interface CheckoutPageProps {
 const CHECKOUT_ITEMS: CheckoutItem[] = [
     {
         id: 'item-1',
-        storeName: 'Dapur Ummi Salma — Tanah Sareal',
         name: 'Risol Mayo Smoked Beef & Telur Keju Lumer',
         variant: 'Varian: 450 gr (Isi 10 pcs)',
         price: 35000,
@@ -73,7 +72,7 @@ const VOUCHERS: VoucherOption[] = [
         id: 'v-diskon10k',
         code: 'DISKON10K',
         title: 'Potongan Belanja Rp10.000',
-        description: 'Min. belanja Rp30.000 untuk seluruh produk UMKM',
+        description: 'Min. belanja Rp30.000 untuk seluruh produk Kossuma Bogor',
         discountAmount: 10000,
         type: 'subtotal',
         minPurchase: 30000,
@@ -216,10 +215,10 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
 
     return (
         <HomeLayout cartCount={CHECKOUT_ITEMS.length}>
-            <Head title="Checkout Pesanan - Kossuma Kota Bogor">
+            <Head title="Checkout Pesanan - Kossuma Bogor">
                 <meta
                     name="description"
-                    content="Pilih alamat pengiriman, kurir, voucher, dan metode pembayaran untuk pesanan UMKM Kossuma Kota Bogor."
+                    content="Pilih alamat pengiriman, kurir, voucher, dan metode pembayaran untuk pesanan Kossuma Bogor."
                 />
             </Head>
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -422,7 +421,7 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
                         {/* 2. Daftar Produk & Pengiriman */}
                         <section className="flex flex-col gap-5 rounded-xl border border-gray-200 bg-white p-5">
                             <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
-                                <Store className="h-5 w-5 text-[#7D3394]" />
+                                <ShoppingBag className="h-5 w-5 text-[#7D3394]" />
                                 <h2 className="text-base font-bold text-gray-900">
                                     Pesanan Produk &amp; Pengiriman
                                 </h2>
@@ -446,9 +445,6 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
                                             )}
                                         </div>
                                         <div className="flex flex-col gap-1">
-                                            <span className="text-xs text-gray-500">
-                                                {item.storeName}
-                                            </span>
                                             <span className="text-sm font-bold text-gray-900">
                                                 {item.name}
                                             </span>
@@ -477,13 +473,13 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
                                 </div>
                             ))}
 
-                            {/* Catatan Penjual */}
+                            {/* Catatan Pesanan */}
                             <div className="flex flex-col gap-1.5">
                                 <label
                                     htmlFor="checkout-note"
                                     className="text-xs font-semibold text-gray-700"
                                 >
-                                    Catatan untuk Penjual (Opsional)
+                                    Catatan Pesanan (Opsional)
                                 </label>
                                 <input
                                     id="checkout-note"

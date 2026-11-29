@@ -7,7 +7,6 @@ import {
     Compass,
     HeartHandshake,
     Newspaper,
-    Store,
     Users,
     UtensilsCrossed,
 } from 'lucide-react';
@@ -48,24 +47,17 @@ export const INSTITUTIONAL_NAV_ITEMS: NavigationItem[] = [
                 href: `${about.url()}#pengurus`,
                 icon: Users,
             },
-            {
-                id: 'about-stores',
-                label: 'Mitra UMKM',
-                description: 'Daftar usaha binaan di Bogor',
-                href: `${about.url()}#umkm`,
-                icon: Store,
-            },
         ],
     },
     {
         id: 'blog',
-        label: 'Blog',
+        label: 'Kabar & Tips',
         href: blog.url(),
         subItems: [
             {
                 id: 'blog-stories',
-                label: 'Cerita UMKM',
-                description: 'Kisah para ibu pelaku usaha',
+                label: 'Kabar Koperasi',
+                description: 'Berita terbaru dari Kossuma Bogor',
                 href: blog.url(),
                 icon: HeartHandshake,
             },

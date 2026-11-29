@@ -76,12 +76,7 @@ export interface CustomerOrder {
     totalAmount: number;
     customerNote: string | null;
     cancellationReason: string | null;
-    store: {
-        id: number;
-        name: string;
-        location: string;
-        whatsappUrl: string;
-    };
+    whatsappUrl: string;
     items: CustomerOrderItem[];
     histories: OrderTrackingEvent[];
     actions: {

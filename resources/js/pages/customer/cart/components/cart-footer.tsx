@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, Mail, MapPin, Phone } from "lucide-react";
+import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import { Link } from "@inertiajs/react";
 import { about, blog } from "@/routes";
 
@@ -11,14 +11,13 @@ export function CartFooter() {
                     <div className="flex flex-col gap-3">
                         <div className="flex items-center gap-2">
                             <span className="font-extrabold text-2xl text-[#7D3394] tracking-tight">
-                                Kossuma
+                                Kossuma Bogor
                             </span>
                         </div>
                         <p className="text-xs sm:text-sm text-gray-500 leading-relaxed">
-                            Koperasi Usaha Persaudaraan Muslimah Kota Bogor
-                            menghadirkan platform digital belanja produk halal
-                            dan kuliner khas UMKM perempuan tangguh di Kota
-                            Hujan.
+                            Koperasi Usaha Persaudaraan Muslimah Bogor
+                            menghadirkan platform belanja produk pangan halal,
+                            higienis, dan praktis langsung dari Kossuma Bogor.
                         </p>
                         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#7D3394] pt-1">
                             <Link href={about()} className="cursor-pointer">
@@ -61,7 +60,7 @@ export function CartFooter() {
                             Layanan Pelanggan
                         </h4>
                         <p className="text-xs sm:text-sm text-gray-600">
-                            Pusat Bantuan &amp; Pemesanan Katering UMKM:
+                            Pusat Bantuan &amp; Layanan Pelanggan Kossuma Bogor:
                         </p>
                         <div className="flex flex-col gap-1.5 text-xs sm:text-sm">
                             <a
@@ -87,8 +86,8 @@ export function CartFooter() {
                 {/* Copyright */}
                 <div className="mt-12 pt-6 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500">
                     <p>
-                        © 2025 Koperasi Usaha Persaudaraan Muslimah (Kossuma)
-                        Kota Bogor. Hak Cipta Dilindungi.
+                        © 2025 Kossuma Bogor — Koperasi Usaha Persaudaraan
+                        Muslimah. Hak Cipta Dilindungi.
                     </p>
                 </div>
             </div>

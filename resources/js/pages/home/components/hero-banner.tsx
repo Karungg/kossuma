@@ -14,14 +14,13 @@ export function HeroBanner() {
                     </div>
 
                     <h1 className="text-2xl font-extrabold tracking-tight text-[#1F2937] sm:text-3xl md:text-4xl lg:text-[2.5rem] lg:leading-[3rem]">
-                        Sajian Pangan Halal &amp; Praktis dari UMKM Muslimah
-                        Kota Bogor
+                        Sajian Pangan Halal &amp; Praktis dari Kossuma Bogor
                     </h1>
 
                     <p className="max-w-xl text-sm leading-relaxed text-gray-600 sm:text-base">
-                        Dukung kemandirian ekonomi keluarga dan nikmati aneka
-                        olahan frozen food, lauk siap saji, dan kue khas Bogor
-                        langsung dari dapur anggota koperasi berdaya.
+                        Nikmati aneka olahan frozen food, lauk siap saji, dan
+                        kue khas Bogor yang segar, higienis, dan dikelola
+                        langsung oleh Kossuma Bogor.
                     </p>
 
                     <div className="flex flex-col items-stretch gap-3 pt-2 sm:flex-row sm:items-center">
@@ -42,11 +41,11 @@ export function HeroBanner() {
                             <Store className="h-8 w-8" />
                         </div>
                         <span className="text-sm font-bold text-gray-700">
-                            Pusat Belanja Halal Kossuma
+                            Pusat Belanja Halal Kossuma Bogor
                         </span>
                         <span className="max-w-xs text-xs text-gray-500">
-                            Pilihan makanan siap saji, beku, dan kue basah khas
-                            ibu-ibu pelaku UMKM se-Kota Bogor
+                            Pilihan makanan siap saji, beku, dan kue khas yang
+                            terjamin higienis dan halal.
                         </span>
                     </div>
                 </div>

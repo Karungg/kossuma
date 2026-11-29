@@ -4,12 +4,11 @@ export interface CatalogProduct {
     title: string;
     description?: string;
     category: string;
+    categoryName?: string;
     price: number;
     originalPrice?: number | null;
     rating: number;
     soldCount: string;
-    storeName: string;
-    storeDistrict: string;
     imageUrl: string;
     imageFullUrl?: string;
     imageAlt: string;

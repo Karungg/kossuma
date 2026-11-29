@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Star, Store } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { StorefrontImage } from '@/components/media';
 import { show as showProduct } from '@/routes/products';
 import type { CatalogProduct } from '../types';
@@ -83,13 +83,6 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
                         ) : !hasRating ? (
                             <span className="text-gray-400">Produk baru</span>
                         ) : null}
-                    </div>
-
-                    <div className="flex items-center gap-1 truncate pt-0.5 text-[11px] text-gray-400">
-                        <Store className="h-3 w-3 shrink-0 text-gray-400" />
-                        <span className="truncate">
-                            {product.storeName} • {product.storeDistrict}
-                        </span>
                     </div>
                 </div>
             </div>

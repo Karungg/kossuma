@@ -59,9 +59,6 @@ export function CartRecommendations({
                                 </Link>
 
                                 <div className="flex flex-col gap-1">
-                                    <span className="truncate text-[11px] font-medium text-[#7D3394]">
-                                        {product.storeName}
-                                    </span>
                                     <Link
                                         href={showProduct({
                                             slug: product.slug,

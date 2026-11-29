@@ -216,10 +216,10 @@ export default function HomePage({
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
         >
-            <Head title="Kossuma Kota Bogor — Sajian Pangan Halal & Praktis UMKM Muslimah">
+            <Head title="Kossuma Bogor — Sajian Pangan Halal &amp; Praktis">
                 <meta
                     name="description"
-                    content="Koperasi Usaha Persaudaraan Muslimah Kota Bogor — Platform pilihan produk pangan halal, frozen food, dan kuliner khas UMKM perempuan tangguh di Kota Bogor."
+                    content="Kossuma Bogor — Koperasi Usaha Persaudaraan Muslimah Bogor. Pilihan produk pangan halal, frozen food, dan kuliner praktis terjamin higienis."
                 />
             </Head>
 
@@ -234,7 +234,7 @@ export default function HomePage({
                             value={searchQuery}
                             onChange={(e) => handleSearchChange(e.target.value)}
                             placeholder="Cari risol mayo, ayam ungkep, ikan nila..."
-                            aria-label="Cari produk UMKM Kossuma"
+                            aria-label="Cari produk Kossuma Bogor"
                             className="h-11 w-full rounded-full border border-gray-200 bg-white pr-10 pl-10 text-sm text-gray-900 placeholder:text-gray-400 focus:border-transparent focus:ring-2 focus:ring-[#7D3394] focus:outline-none"
                         />
                         {searchQuery !== '' && (
@@ -298,7 +298,7 @@ export default function HomePage({
                                 Belum ada produk tersedia
                             </h3>
                             <p className="max-w-sm text-sm text-gray-500">
-                                Katalog produk UMKM Kossuma sedang disiapkan.
+                                Katalog produk Kossuma Bogor sedang disiapkan.
                                 Silakan kunjungi kembali sebentar lagi.
                             </p>
                         </div>
@@ -313,7 +313,7 @@ export default function HomePage({
                             <p className="max-w-sm text-sm text-gray-500">
                                 Coba ubah kata kunci pencarian atau pilih
                                 kategori lainnya untuk melihat pilihan produk
-                                UMKM kami.
+                                kami.
                             </p>
                             {hasActiveFilter && (
                                 <button
