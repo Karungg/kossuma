@@ -4,7 +4,6 @@ use App\Jobs\Export\GenerateTabularExportJob;
 use App\Models\Category\Category;
 use App\Models\Product\Product;
 use App\Models\Role;
-use App\Models\Store\Store;
 use App\Models\User;
 use App\Services\Category\CategoryQueuedExportProvider;
 use Illuminate\Support\Facades\Queue;
@@ -182,10 +181,8 @@ test('admin can delete an empty category', function () {
 test('admin cannot delete a category that still has products', function () {
     $admin = createCategoryAdmin();
     $category = Category::factory()->create();
-    $store = Store::factory()->create();
     $product = Product::factory()->create([
         'category_id' => $category->id,
-        'store_id' => $store->id,
     ]);
 
     $this->actingAs($admin)
@@ -202,7 +199,6 @@ test('admin cannot delete a category that still has products', function () {
 
 test('admin can filter and sort categories by product status, description status, and columns including timestamps', function () {
     $admin = createCategoryAdmin();
-    $store = Store::factory()->create();
 
     $withProduct = Category::factory()->create([
         'name' => 'Beta Kategori',
@@ -212,7 +208,6 @@ test('admin can filter and sort categories by product status, description status
     ]);
     Product::factory()->create([
         'category_id' => $withProduct->id,
-        'store_id' => $store->id,
     ]);
 
     Category::factory()->create([
@@ -264,7 +259,6 @@ test('admin can filter and sort categories by product status, description status
 
 test('admin can bulk delete empty categories while skipping categories that still have products', function () {
     $admin = createCategoryAdmin();
-    $store = Store::factory()->create();
 
     $emptyOne = Category::factory()->create();
     $emptyTwo = Category::factory()->create();
@@ -272,7 +266,6 @@ test('admin can bulk delete empty categories while skipping categories that stil
 
     Product::factory()->create([
         'category_id' => $withProduct->id,
-        'store_id' => $store->id,
     ]);
 
     $this->actingAs($admin)

@@ -178,7 +178,7 @@ test('notification service can dispatch notifications to a single user or all us
 
     $service->notifyRole('Admin', new GeneralAppNotification(
         notificationTitle: 'Produk Baru Menunggu Review',
-        notificationMessage: 'UMKM Dapur Bogor menambahkan produk baru.',
+        notificationMessage: 'Kossuma Bogor menambahkan produk baru.',
         notificationCategory: NotificationCategory::Product,
         notificationLevel: NotificationLevel::Info,
     ));

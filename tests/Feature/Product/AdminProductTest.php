@@ -5,7 +5,6 @@ use App\Jobs\Import\ProcessTabularImportJob;
 use App\Models\Category\Category;
 use App\Models\Product\Product;
 use App\Models\Role;
-use App\Models\Store\Store;
 use App\Models\User;
 use App\Services\Product\ProductImportHandler;
 use App\Services\Product\ProductQueuedExportProvider;
@@ -111,11 +110,9 @@ test('admin can view paginated products with stats, search, filters, and sorting
     $admin = createProductAdmin();
     $catFrozen = Category::factory()->create(['name' => 'Frozen Food', 'slug' => 'frozen-food']);
     $catKue = Category::factory()->create(['name' => 'Kue Basah', 'slug' => 'kue-basah']);
-    $store = Store::factory()->create(['name' => 'Dapur Bogor']);
 
     Product::factory()->create([
         'category_id' => $catFrozen->id,
-        'store_id' => $store->id,
         'name' => 'Risol Mayo Spesial',
         'price' => 35000,
         'stock' => 20,
@@ -125,7 +122,6 @@ test('admin can view paginated products with stats, search, filters, and sorting
 
     Product::factory()->preorder(3)->inactive()->create([
         'category_id' => $catKue->id,
-        'store_id' => $store->id,
         'name' => 'Kue Lapis Legit',
         'price' => 75000,
         'stock' => 0,
@@ -157,7 +153,6 @@ test('admin can create, update with image management, delete, and bulk delete pr
 
     $admin = createProductAdmin();
     $category = Category::factory()->create();
-    $store = Store::factory()->create();
 
     $this->actingAs($admin);
 
@@ -170,7 +165,6 @@ test('admin can create, update with image management, delete, and bulk delete pr
 
     $this->post(route('admin.products.store'), [
         'category_id' => $category->id,
-        'store_id' => $store->id,
         'name' => 'Risol Mayo Premium',
         'slug' => '',
         'description' => 'Risol mayo gurih isi smoked beef halal.',
@@ -214,7 +208,6 @@ test('admin can create, update with image management, delete, and bulk delete pr
     $this->post(route('admin.products.update', $product), [
         '_method' => 'put',
         'category_id' => $category->id,
-        'store_id' => $store->id,
         'name' => 'Risol Mayo Premium Update',
         'slug' => 'risol-mayo-premium',
         'description' => 'Deskripsi terbaru risol mayo.',
@@ -242,7 +235,7 @@ test('admin can create, update with image management, delete, and bulk delete pr
     Storage::disk('public')->assertExists($thirdStoredRelative);
     expect($product->images[1]->is_primary)->toBeTrue();
 
-    $extraProduct = Product::factory()->create(['category_id' => $category->id, 'store_id' => $store->id]);
+    $extraProduct = Product::factory()->create(['category_id' => $category->id]);
 
     $this->delete(route('admin.products.destroy', $extraProduct))
         ->assertRedirect(route('admin.products.index'));
@@ -260,13 +253,11 @@ test('admin can create, update with image management, delete, and bulk delete pr
 test('product validation rejects invalid price, original price, and missing preorder days', function () {
     $admin = createProductAdmin();
     $category = Category::factory()->create();
-    $store = Store::factory()->create();
 
     $this->actingAs($admin)
         ->from(route('admin.products.create'))
         ->post(route('admin.products.store'), [
             'category_id' => $category->id,
-            'store_id' => $store->id,
             'name' => '',
             'description' => '',
             'price' => 30000,
@@ -329,10 +320,8 @@ test('admin can download product import template and run background import with 
 
     $admin = createProductAdmin();
     $category = Category::factory()->create(['name' => 'Frozen Food', 'slug' => 'frozen-food']);
-    $store = Store::factory()->create(['name' => 'Dapur Muslimah', 'slug' => 'dapur-muslimah']);
     $existing = Product::factory()->create([
         'category_id' => $category->id,
-        'store_id' => $store->id,
         'name' => 'Produk Lama',
         'slug' => 'produk-lama',
         'price' => 20000,
@@ -346,7 +335,7 @@ test('admin can download product import template and run background import with 
     expect(substr($templateResponse->streamedContent(), 0, 2))->toBe('PK');
 
     createXlsxFileOnDisk('local', 'imports/test-upload.xlsx', [
-        'name', 'slug', 'category_slug', 'store_slug', 'price', 'original_price',
+        'name', 'slug', 'category_slug', 'price', 'original_price',
         'stock', 'unit_label', 'weight_grams', 'is_preorder', 'preorder_days',
         'is_active', 'description', 'composition', 'cooking_instructions', 'image_files',
     ], [
@@ -354,7 +343,6 @@ test('admin can download product import template and run background import with 
             'Dimsum Ayam Halal',
             'dimsum-ayam-halal',
             'frozen-food',
-            'dapur-muslimah',
             32000,
             38000,
             40,
@@ -372,7 +360,6 @@ test('admin can download product import template and run background import with 
             'Produk Lama Diperbarui',
             'produk-lama',
             'frozen-food',
-            'dapur-muslimah',
             25000,
             '',
             10,
@@ -390,7 +377,6 @@ test('admin can download product import template and run background import with 
             'Produk Gagal Kategori',
             'produk-gagal',
             'kategori-tidak-ada',
-            'dapur-muslimah',
             15000,
             '',
             5,

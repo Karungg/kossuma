@@ -9,7 +9,6 @@ use App\Models\Order\Order;
 use App\Models\Order\OrderItem;
 use App\Models\Product\Product;
 use App\Models\Role;
-use App\Models\Store\Store;
 use App\Models\User;
 use App\Services\Report\AdminReportExportService;
 use Carbon\CarbonImmutable;
@@ -51,12 +50,9 @@ test('admin can view operational report filtered by Indonesian fiscal quarter Q1
     $buyer = createReportCustomer();
     $categoryA = Category::factory()->create(['name' => 'Frozen Food', 'slug' => 'frozen-food']);
     $categoryB = Category::factory()->create(['name' => 'Kue Basah', 'slug' => 'kue-basah']);
-    $storeA = Store::factory()->create(['name' => 'Dapur Ummi Salma']);
-    $storeB = Store::factory()->create(['name' => 'Pawon Ibu Fatimah']);
 
     $productA = Product::factory()->create([
         'category_id' => $categoryA->id,
-        'store_id' => $storeA->id,
         'name' => 'Kaki Naga Ayam',
         'price' => 30000,
         'stock' => 3,
@@ -64,7 +60,6 @@ test('admin can view operational report filtered by Indonesian fiscal quarter Q1
 
     $productB = Product::factory()->create([
         'category_id' => $categoryB->id,
-        'store_id' => $storeB->id,
         'name' => 'Risol Mayo',
         'price' => 25000,
         'stock' => 20,
@@ -75,7 +70,6 @@ test('admin can view operational report filtered by Indonesian fiscal quarter Q1
 
     $orderQ2 = Order::factory()->create([
         'user_id' => $buyer->id,
-        'store_id' => $storeA->id,
         'status' => OrderStatus::Completed,
         'payment_method' => 'qris',
         'payment_status' => 'paid',
@@ -103,7 +97,6 @@ test('admin can view operational report filtered by Indonesian fiscal quarter Q1
 
     $orderQ1 = Order::factory()->create([
         'user_id' => $buyer->id,
-        'store_id' => $storeB->id,
         'status' => OrderStatus::Completed,
         'payment_method' => 'bank_transfer',
         'payment_status' => 'paid',
@@ -128,7 +121,6 @@ test('admin can view operational report filtered by Indonesian fiscal quarter Q1
 
     $cancelledQ2 = Order::factory()->create([
         'user_id' => $buyer->id,
-        'store_id' => $storeA->id,
         'status' => OrderStatus::Cancelled,
         'payment_method' => 'cod',
         'subtotal' => 25000,
@@ -157,8 +149,8 @@ test('admin can view operational report filtered by Indonesian fiscal quarter Q1
             ->where('overview.financial.cancelled_amount', $cancelledQ2->total_amount)
             ->where('products.summary.total_units_sold', 2)
             ->where('products.summary.zero_sales_count', 1)
-            ->where('storesAndCategories.summary.active_transacting_stores', 1)
-            ->where('storesAndCategories.summary.inactive_stores_count', 1)
+            ->where('categoriesReport.summary.total_categories', 2)
+            ->where('categoriesReport.summary.active_categories_count', 1)
             ->where('operationsAndReviews.customers.returning_buyers', 1)
             ->where('operationsAndReviews.fulfillment.avg_hours_to_ship', 4)
         );
@@ -188,7 +180,7 @@ test('admin can view operational report filtered by Indonesian fiscal quarter Q1
         'period_type' => 'range',
         'date_from' => '2026-01-01',
         'date_to' => '2026-12-31',
-        'store_id' => $storeB->id,
+        'category_id' => $categoryB->id,
         'payment_method' => 'bank_transfer',
     ]))
         ->assertOk()
@@ -232,16 +224,13 @@ test('background report export job stores pdf, csv, and multi-sheet xlsx files a
     $admin = createReportAdmin();
     $buyer = createReportCustomer();
     $category = Category::factory()->create(['name' => 'Lauk Siap Masak']);
-    $store = Store::factory()->create(['name' => 'Dapur Berkah']);
     $product = Product::factory()->create([
         'category_id' => $category->id,
-        'store_id' => $store->id,
         'price' => 45000,
     ]);
 
     $order = Order::factory()->create([
         'user_id' => $buyer->id,
-        'store_id' => $store->id,
         'status' => OrderStatus::Completed,
         'payment_method' => 'qris',
         'subtotal' => 45000,
