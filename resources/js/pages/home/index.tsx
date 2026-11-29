@@ -13,6 +13,7 @@ import { HomeLayout } from '@/layouts/home-layout';
 import { home } from '@/routes';
 import { CategoryTabs } from './components/category-tabs';
 import { HeroBanner } from './components/hero-banner';
+import { HomeFaqSection } from './components/home-faq-section';
 import { ProductCard, ProductCardSkeleton } from './components/product-card';
 import type {
     CatalogPageData,
@@ -399,6 +400,8 @@ export default function HomePage({
                         </>
                     )}
                 </section>
+
+                <HomeFaqSection />
             </div>
         </HomeLayout>
     );
