@@ -4,7 +4,6 @@ namespace Database\Factories\Product;
 
 use App\Models\Category\Category;
 use App\Models\Product\Product;
-use App\Models\Store\Store;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -19,7 +18,6 @@ class ProductFactory extends Factory
 
         return [
             'category_id' => Category::factory(),
-            'store_id' => Store::factory(),
             'name' => $name,
             'slug' => Str::slug($name),
             'description' => fake()->paragraph(),

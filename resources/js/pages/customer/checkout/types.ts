@@ -13,7 +13,6 @@ export interface CheckoutAddress {
 
 export interface CheckoutItem {
     id: string;
-    storeName: string;
     name: string;
     variant: string;
     price: number;

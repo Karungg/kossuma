@@ -168,12 +168,6 @@ export function ProductTable({
                                     </th>
                                 )}
 
-                                {visibleColumns.store && (
-                                    <th className="px-4 py-3.5 text-xs font-semibold text-gray-600">
-                                        Toko UMKM
-                                    </th>
-                                )}
-
                                 {visibleColumns.price && (
                                     <DataTableSortHeader
                                         column="price"
@@ -340,12 +334,6 @@ export function ProductTable({
                                                 <td className="px-4 py-4 align-top text-sm whitespace-nowrap text-gray-600">
                                                     {product.category?.name ??
                                                         '-'}
-                                                </td>
-                                            )}
-
-                                            {visibleColumns.store && (
-                                                <td className="max-w-[180px] min-w-[130px] px-4 py-4 align-top text-sm break-words text-gray-600">
-                                                    {product.store?.name ?? '-'}
                                                 </td>
                                             )}
 
@@ -606,25 +594,17 @@ export function ProductTable({
                                                             {product.name}
                                                         </span>
                                                     )}
-                                                    {(visibleColumns.category ||
-                                                        visibleColumns.store) && (
-                                                        <span className="text-xs text-gray-500">
-                                                            {[
-                                                                visibleColumns.category
-                                                                    ? product
-                                                                          .category
-                                                                          ?.name
-                                                                    : null,
-                                                                visibleColumns.store
-                                                                    ? product
-                                                                          .store
-                                                                          ?.name
-                                                                    : null,
-                                                            ]
-                                                                .filter(Boolean)
-                                                                .join(' • ')}
-                                                        </span>
-                                                    )}
+                                                    {visibleColumns.category &&
+                                                        product.category
+                                                            ?.name && (
+                                                            <span className="text-xs text-gray-500">
+                                                                {
+                                                                    product
+                                                                        .category
+                                                                        .name
+                                                                }
+                                                            </span>
+                                                        )}
                                                 </div>
                                             </div>
 

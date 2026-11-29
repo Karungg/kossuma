@@ -3,7 +3,6 @@
 namespace App\Models\Product;
 
 use App\Models\Category\Category;
-use App\Models\Store\Store;
 use App\Policies\Product\ProductPolicy;
 use Database\Factories\Product\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,7 +17,6 @@ use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
     'category_id',
-    'store_id',
     'name',
     'slug',
     'description',
@@ -65,14 +63,12 @@ class Product extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<Category, $this>
+     */
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
-    }
-
-    public function store(): BelongsTo
-    {
-        return $this->belongsTo(Store::class);
     }
 
     public function images(): HasMany

@@ -124,12 +124,6 @@ export function ReviewTable({
                                     </th>
                                 )}
 
-                                {visibleColumns.store && (
-                                    <th className="px-4 py-3.5 text-xs font-semibold text-gray-600">
-                                        Toko UMKM
-                                    </th>
-                                )}
-
                                 {visibleColumns.author_name && (
                                     <th className="px-4 py-3.5 text-xs font-semibold text-gray-600">
                                         Pembeli
@@ -256,12 +250,6 @@ export function ReviewTable({
                                                             )}
                                                         </div>
                                                     </div>
-                                                </td>
-                                            )}
-
-                                            {visibleColumns.store && (
-                                                <td className="max-w-[150px] px-4 py-4 align-top text-xs text-gray-600">
-                                                    {review.store_name}
                                                 </td>
                                             )}
 
@@ -531,8 +519,7 @@ export function ReviewTable({
                                                         {review.product_name}
                                                     </span>
                                                     <span className="text-xs text-gray-500">
-                                                        {review.author_name} •{' '}
-                                                        {review.store_name}
+                                                        {review.author_name}
                                                     </span>
                                                 </div>
                                             </div>

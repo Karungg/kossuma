@@ -3,7 +3,6 @@ export type UnavailableReason = 'out_of_stock' | 'inactive' | null;
 export interface CartItem {
     id: string;
     productId: number;
-    storeId: string;
     slug: string;
     name: string;
     variant: string;
@@ -27,19 +26,10 @@ export interface CartItem {
     priceChanged: boolean;
 }
 
-export interface StoreGroup {
-    id: string;
-    name: string;
-    district: string;
-    city: string;
-}
-
 export interface RecommendationProduct {
     id: string;
     productId: number;
     slug: string;
-    storeId: string;
-    storeName: string;
     name: string;
     price: number;
     stock: number;

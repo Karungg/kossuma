@@ -12,7 +12,6 @@ return new class extends Migration
             $table->id();
             $table->string('order_number', 40)->unique();
             $table->foreignUuid('user_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('store_id')->constrained()->restrictOnDelete();
             $table->string('status', 30)->index();
             $table->string('payment_method', 30);
             $table->string('payment_channel', 60)->nullable();

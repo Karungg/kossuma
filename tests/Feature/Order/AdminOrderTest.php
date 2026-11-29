@@ -7,7 +7,6 @@ use App\Models\Order\OrderItem;
 use App\Models\Product\Product;
 use App\Models\Product\ProductReview;
 use App\Models\Role;
-use App\Models\Store\Store;
 use App\Models\User;
 use App\Services\Order\OrderQueuedExportProvider;
 use Illuminate\Support\Facades\Queue;
@@ -52,15 +51,13 @@ test('guests are redirected and customers are forbidden from admin order routes'
     $this->actingAs($customer)->post(route('admin.orders.cancel', $order), ['reason' => 'Test alasan'])->assertForbidden();
 });
 
-test('admin can list and filter transactions by status, product, store, payment, courier, and review status', function () {
+test('admin can list and filter transactions by status, product, payment, courier, and review status', function () {
     $admin = createOrderAdmin();
     $customer = createOrderCustomer();
-    $storeA = Store::factory()->create(['name' => 'Dapur Rendang A']);
-    $storeB = Store::factory()->create(['name' => 'Warung Kue B']);
-    $productA = Product::factory()->for($storeA)->create(['name' => 'Rendang Sapi Khas']);
-    $productB = Product::factory()->for($storeB)->create(['name' => 'Kue Nastar Premium']);
+    $productA = Product::factory()->create(['name' => 'Rendang Sapi Khas']);
+    $productB = Product::factory()->create(['name' => 'Kue Nastar Premium']);
 
-    $orderCompleted = Order::factory()->for($customer)->for($storeA)->create([
+    $orderCompleted = Order::factory()->for($customer)->create([
         'order_number' => 'KSM-20261122-0001',
         'status' => OrderStatus::Completed,
         'payment_method' => 'qris',
@@ -82,7 +79,7 @@ test('admin can list and filter transactions by status, product, store, payment,
         'comment' => 'Rendang empuk dan bumbunya meresap.',
     ]);
 
-    $orderPending = Order::factory()->for($customer)->for($storeB)->create([
+    $orderPending = Order::factory()->for($customer)->create([
         'order_number' => 'KSM-20261122-0002',
         'status' => OrderStatus::PendingPayment,
         'payment_method' => 'bank_transfer',
@@ -110,7 +107,6 @@ test('admin can list and filter transactions by status, product, store, payment,
         ->get(route('admin.orders.index', [
             'status' => OrderStatus::Completed->value,
             'product_id' => $productA->id,
-            'store_id' => $storeA->id,
             'payment_status' => 'paid',
             'payment_method' => 'qris',
             'shipping_courier' => 'Paxel',
@@ -129,16 +125,12 @@ test('admin can list and filter transactions by status, product, store, payment,
             ->where('orders.data.0.order_number', 'KSM-20261122-0002'));
 });
 
-test('admin can view order detail with three-party follow-up links and download pdf invoice', function () {
+test('admin can view order detail with follow-up links and download pdf invoice', function () {
     $admin = createOrderAdmin();
     $customer = createOrderCustomer();
-    $store = Store::factory()->create([
-        'name' => 'Dapur Ibu Salma',
-        'whatsapp_number' => '081299887766',
-    ]);
-    $product = Product::factory()->for($store)->create(['name' => 'Pempek Kapal Selam']);
+    $product = Product::factory()->create(['name' => 'Pempek Kapal Selam']);
 
-    $order = Order::factory()->for($customer)->for($store)->create([
+    $order = Order::factory()->for($customer)->create([
         'order_number' => 'KSM-20261122-0099',
         'status' => OrderStatus::Shipped,
         'shipping_courier' => 'Paxel',
@@ -155,7 +147,8 @@ test('admin can view order detail with three-party follow-up links and download 
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/orders/show')
             ->where('order.orderNumber', 'KSM-20261122-0099')
-            ->where('order.followUp.store.name', 'Dapur Ibu Salma')
+            ->missing('order.followUp.store')
+            ->where('order.followUp.customer.name', $order->shipping_address_snapshot['recipientName'])
             ->where('order.followUp.courier.trackingNumber', 'PXL-998877')
             ->where('order.followUp.courier.trackingUrl', 'https://paxel.co/id/lacak-pengiriman?awb=PXL-998877'));
 
@@ -248,7 +241,7 @@ test('admin cancellation restores product stock and records reason in timeline',
     $customer = createOrderCustomer();
     $product = Product::factory()->create(['stock' => 10]);
 
-    $order = Order::factory()->for($customer)->for($product->store)->create([
+    $order = Order::factory()->for($customer)->create([
         'status' => OrderStatus::Processing,
         'payment_status' => 'paid',
     ]);
@@ -258,7 +251,7 @@ test('admin cancellation restores product stock and records reason in timeline',
 
     $this->actingAs($admin)
         ->post(route('admin.orders.cancel', $order), [
-            'reason' => 'Bahan baku utama habis di dapur UMKM.',
+            'reason' => 'Bahan baku utama habis di dapur Kossuma Bogor.',
         ])
         ->assertRedirect();
 
@@ -267,7 +260,7 @@ test('admin cancellation restores product stock and records reason in timeline',
 
     expect($order->status)->toBe(OrderStatus::Cancelled)
         ->and($order->payment_status)->toBe('refunded')
-        ->and($order->cancellation_reason)->toBe('Bahan baku utama habis di dapur UMKM.')
+        ->and($order->cancellation_reason)->toBe('Bahan baku utama habis di dapur Kossuma Bogor.')
         ->and($product->stock)->toBe(13);
 });
 

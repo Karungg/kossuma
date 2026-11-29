@@ -9,7 +9,6 @@ use App\Models\Order\Order;
 use App\Models\Order\OrderItem;
 use App\Models\Product\Product;
 use App\Models\Product\ProductReview;
-use App\Models\Store\Store;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -60,14 +59,12 @@ class AdminReportService implements AdminReportServiceInterface
         $now = CarbonImmutable::now();
         $resolvedPeriod = $this->periodResolver->resolve($filters, $now);
 
-        $storeId = $this->normalizePositiveInt($filters['store_id'] ?? null);
         $categoryId = $this->normalizePositiveInt($filters['category_id'] ?? null);
         $paymentMethod = $this->normalizePaymentMethod((string) ($filters['payment_method'] ?? ''));
         $statusScope = $this->normalizeStatusScope((string) ($filters['status_scope'] ?? 'valid'));
         $activeTab = $this->normalizeTab((string) ($filters['tab'] ?? 'overview'));
 
         $dimensions = [
-            'store_id' => $storeId,
             'category_id' => $categoryId,
             'payment_method' => $paymentMethod,
             'status_scope' => $statusScope,
@@ -107,7 +104,6 @@ class AdminReportService implements AdminReportServiceInterface
                 'year' => $resolvedPeriod['year'],
                 'date_from' => $resolvedPeriod['date_from'],
                 'date_to' => $resolvedPeriod['date_to'],
-                'store_id' => $storeId ? (string) $storeId : '',
                 'category_id' => $categoryId ? (string) $categoryId : '',
                 'payment_method' => $paymentMethod ?? '',
                 'status_scope' => $statusScope,
@@ -141,12 +137,9 @@ class AdminReportService implements AdminReportServiceInterface
                 'rows' => $timeline['rows'],
                 'totals' => $timeline['totals'],
             ],
-            'products' => $this->buildProductsReport($currentItems, $storeId, $categoryId),
-            'storesAndCategories' => $this->buildStoresAndCategoriesReport(
-                allOrders: $currentAllOrders,
-                scopedOrders: $currentScopedOrders,
+            'products' => $this->buildProductsReport($currentItems, $categoryId),
+            'categoriesReport' => $this->buildCategoriesReport(
                 scopedItems: $currentItems,
-                storeId: $storeId,
                 categoryId: $categoryId,
             ),
             'operationsAndReviews' => $this->buildOperationsAndReviewsReport(
@@ -154,14 +147,13 @@ class AdminReportService implements AdminReportServiceInterface
                 scopedOrders: $currentScopedOrders,
                 currentStart: $currentStart,
                 currentEnd: $currentEnd,
-                storeId: $storeId,
                 categoryId: $categoryId,
             ),
         ];
     }
 
     /**
-     * @param  array{store_id: ?int, category_id: ?int, payment_method: ?string, status_scope: string}  $dimensions
+     * @param  array{category_id: ?int, payment_method: ?string, status_scope: string}  $dimensions
      * @return Collection<int, Order>
      */
     private function fetchOrdersInWindow(
@@ -175,7 +167,6 @@ class AdminReportService implements AdminReportServiceInterface
                 'id',
                 'order_number',
                 'user_id',
-                'store_id',
                 'status',
                 'payment_method',
                 'payment_status',
@@ -195,13 +186,8 @@ class AdminReportService implements AdminReportServiceInterface
             ])
             ->with([
                 'user:id,name,email',
-                'store:id,name,location',
             ])
             ->whereBetween('created_at', [$start, $end]);
-
-        if ($dimensions['store_id'] !== null) {
-            $query->where('store_id', $dimensions['store_id']);
-        }
 
         if ($dimensions['payment_method'] !== null) {
             $query->where('payment_method', $dimensions['payment_method']);
@@ -263,9 +249,8 @@ class AdminReportService implements AdminReportServiceInterface
                 'subtotal',
             ])
             ->with([
-                'product:id,name,slug,category_id,store_id,stock,price,is_preorder,preorder_days,rating_avg',
+                'product:id,name,slug,category_id,stock,price,is_preorder,preorder_days,rating_avg',
                 'product.category:id,name',
-                'product.store:id,name',
             ])
             ->whereIn('order_id', $orders->pluck('id')->all());
 
@@ -647,7 +632,7 @@ class AdminReportService implements AdminReportServiceInterface
      * @param  Collection<int, OrderItem>  $scopedItems
      * @return array<string, mixed>
      */
-    private function buildProductsReport(Collection $scopedItems, ?int $storeId, ?int $categoryId): array
+    private function buildProductsReport(Collection $scopedItems, ?int $categoryId): array
     {
         $productsQuery = Product::query()
             ->select([
@@ -655,7 +640,6 @@ class AdminReportService implements AdminReportServiceInterface
                 'name',
                 'slug',
                 'category_id',
-                'store_id',
                 'price',
                 'stock',
                 'is_preorder',
@@ -665,12 +649,7 @@ class AdminReportService implements AdminReportServiceInterface
             ])
             ->with([
                 'category:id,name',
-                'store:id,name',
             ]);
-
-        if ($storeId !== null) {
-            $productsQuery->where('store_id', $storeId);
-        }
 
         if ($categoryId !== null) {
             $productsQuery->where('category_id', $categoryId);
@@ -688,7 +667,6 @@ class AdminReportService implements AdminReportServiceInterface
             $product = $item->product;
             $hasProduct = $product instanceof Product;
             $category = $hasProduct ? $product->category : null;
-            $store = $hasProduct ? $product->store : null;
 
             if (! isset($salesByProduct[$key])) {
                 $salesByProduct[$key] = [
@@ -696,7 +674,6 @@ class AdminReportService implements AdminReportServiceInterface
                     'name' => $hasProduct ? $product->name : $item->product_name,
                     'slug' => $hasProduct ? $product->slug : $item->product_slug,
                     'category_name' => $category instanceof Category ? $category->name : '-',
-                    'store_name' => $store instanceof Store ? $store->name : '-',
                     'sold_qty' => 0,
                     'order_ids' => [],
                     'revenue' => 0,
@@ -732,7 +709,6 @@ class AdminReportService implements AdminReportServiceInterface
                 'name' => $row['name'],
                 'slug' => $row['slug'],
                 'category_name' => $row['category_name'],
-                'store_name' => $row['store_name'],
                 'sold_qty' => $row['sold_qty'],
                 'orders_count' => count($row['order_ids']),
                 'revenue' => $row['revenue'],
@@ -778,14 +754,12 @@ class AdminReportService implements AdminReportServiceInterface
             'topProducts' => $topProducts,
             'zeroSalesProducts' => $zeroSalesCollection->take(20)->map(static function (Product $product): array {
                 $category = $product->category;
-                $store = $product->store;
 
                 return [
                     'id' => $product->id,
                     'name' => $product->name,
                     'slug' => $product->slug,
                     'category_name' => $category instanceof Category ? $category->name : '-',
-                    'store_name' => $store instanceof Store ? $store->name : '-',
                     'price' => $product->price,
                     'stock' => $product->stock,
                     'is_preorder' => $product->is_preorder,
@@ -794,14 +768,12 @@ class AdminReportService implements AdminReportServiceInterface
             })->values()->all(),
             'lowStockProducts' => $lowStockCollection->take(20)->map(static function (Product $product): array {
                 $category = $product->category;
-                $store = $product->store;
 
                 return [
                     'id' => $product->id,
                     'name' => $product->name,
                     'slug' => $product->slug,
                     'category_name' => $category instanceof Category ? $category->name : '-',
-                    'store_name' => $store instanceof Store ? $store->name : '-',
                     'price' => $product->price,
                     'stock' => $product->stock,
                     'is_preorder' => $product->is_preorder,
@@ -812,128 +784,16 @@ class AdminReportService implements AdminReportServiceInterface
     }
 
     /**
-     * @param  Collection<int, Order>  $allOrders
-     * @param  Collection<int, Order>  $scopedOrders
      * @param  Collection<int, OrderItem>  $scopedItems
      * @return array<string, mixed>
      */
-    private function buildStoresAndCategoriesReport(
-        Collection $allOrders,
-        Collection $scopedOrders,
+    private function buildCategoriesReport(
         Collection $scopedItems,
-        ?int $storeId,
         ?int $categoryId,
     ): array {
-        $storesQuery = Store::query()
-            ->select(['id', 'name', 'location', 'is_verified'])
-            ->withCount([
-                'products as active_products_count' => function (Builder $query) use ($categoryId): void {
-                    $query->where('is_active', true);
-
-                    if ($categoryId !== null) {
-                        $query->where('category_id', $categoryId);
-                    }
-                },
-            ]);
-
-        if ($storeId !== null) {
-            $storesQuery->where('id', $storeId);
-        }
-
-        $stores = $storesQuery->orderBy('name')->get();
-
-        $itemsCountByOrder = [];
-        foreach ($scopedItems as $item) {
-            $itemsCountByOrder[$item->order_id] = ($itemsCountByOrder[$item->order_id] ?? 0) + (int) $item->quantity;
-        }
-
-        $storeMetrics = [];
-        foreach ($stores as $store) {
-            $storeMetrics[$store->id] = [
-                'id' => $store->id,
-                'name' => $store->name,
-                'location' => $store->location,
-                'all_orders_count' => 0,
-                'orders_count' => 0,
-                'completed_count' => 0,
-                'cancelled_count' => 0,
-                'items_sold' => 0,
-                'revenue' => 0,
-                'active_products_count' => (int) $store->getAttribute('active_products_count'),
-            ];
-        }
-
-        foreach ($allOrders as $order) {
-            if (! isset($storeMetrics[$order->store_id])) {
-                continue;
-            }
-
-            $storeMetrics[$order->store_id]['all_orders_count']++;
-
-            if ($order->status === OrderStatus::Completed) {
-                $storeMetrics[$order->store_id]['completed_count']++;
-            }
-
-            if ($order->status === OrderStatus::Cancelled) {
-                $storeMetrics[$order->store_id]['cancelled_count']++;
-            }
-        }
-
-        foreach ($scopedOrders as $order) {
-            if (! isset($storeMetrics[$order->store_id])) {
-                continue;
-            }
-
-            $storeMetrics[$order->store_id]['orders_count']++;
-            $storeMetrics[$order->store_id]['revenue'] += (int) $order->total_amount;
-            $storeMetrics[$order->store_id]['items_sold'] += $itemsCountByOrder[$order->id] ?? 0;
-        }
-
-        $activeStores = [];
-        $inactiveStores = [];
-
-        foreach ($storeMetrics as $row) {
-            if ($row['orders_count'] === 0) {
-                $inactiveStores[] = [
-                    'id' => $row['id'],
-                    'name' => $row['name'],
-                    'location' => $row['location'],
-                    'active_products_count' => $row['active_products_count'],
-                ];
-
-                continue;
-            }
-
-            $completionRate = $row['all_orders_count'] > 0
-                ? round(($row['completed_count'] / $row['all_orders_count']) * 100, 1)
-                : 0.0;
-
-            $activeStores[] = [
-                'id' => $row['id'],
-                'name' => $row['name'],
-                'location' => $row['location'],
-                'orders_count' => $row['orders_count'],
-                'completed_count' => $row['completed_count'],
-                'cancelled_count' => $row['cancelled_count'],
-                'completion_rate' => $completionRate,
-                'items_sold' => $row['items_sold'],
-                'revenue' => $row['revenue'],
-                'average_order_value' => (int) round($row['revenue'] / $row['orders_count']),
-                'active_products_count' => $row['active_products_count'],
-            ];
-        }
-
-        usort($activeStores, static fn (array $a, array $b): int => $b['revenue'] <=> $a['revenue']);
-
         $categoriesQuery = Category::query()
             ->select(['id', 'name', 'slug'])
-            ->withCount([
-                'products as products_count' => function (Builder $query) use ($storeId): void {
-                    if ($storeId !== null) {
-                        $query->where('store_id', $storeId);
-                    }
-                },
-            ]);
+            ->withCount('products');
 
         if ($categoryId !== null) {
             $categoriesQuery->where('id', $categoryId);
@@ -942,11 +802,16 @@ class AdminReportService implements AdminReportServiceInterface
         $categories = $categoriesQuery->orderBy('name')->get();
 
         $categoryMetrics = [];
+        $totalProductsCount = 0;
+
         foreach ($categories as $category) {
+            $productsCount = (int) $category->getAttribute('products_count');
+            $totalProductsCount += $productsCount;
+
             $categoryMetrics[$category->id] = [
                 'id' => $category->id,
                 'name' => $category->name,
-                'products_count' => (int) $category->getAttribute('products_count'),
+                'products_count' => $productsCount,
                 'order_ids' => [],
                 'items_sold' => 0,
                 'revenue' => 0,
@@ -985,15 +850,18 @@ class AdminReportService implements AdminReportServiceInterface
 
         usort($categoryRows, static fn (array $a, array $b): int => $b['revenue'] <=> $a['revenue']);
 
+        $activeCategoriesCount = count(array_filter(
+            $categoryRows,
+            static fn (array $row): bool => $row['orders_count'] > 0,
+        ));
+
         return [
             'summary' => [
-                'total_stores' => $stores->count(),
-                'active_transacting_stores' => count($activeStores),
-                'inactive_stores_count' => count($inactiveStores),
                 'total_categories' => $categories->count(),
+                'active_categories_count' => $activeCategoriesCount,
+                'total_products' => $totalProductsCount,
+                'total_revenue' => $totalCategoryRevenue,
             ],
-            'stores' => $activeStores,
-            'inactiveStores' => $inactiveStores,
             'categories' => $categoryRows,
         ];
     }
@@ -1008,7 +876,6 @@ class AdminReportService implements AdminReportServiceInterface
         Collection $scopedOrders,
         CarbonImmutable $currentStart,
         CarbonImmutable $currentEnd,
-        ?int $storeId,
         ?int $categoryId,
     ): array {
         $buyerIds = $scopedOrders->pluck('user_id')->filter()->unique()->values()->all();
@@ -1116,15 +983,9 @@ class AdminReportService implements AdminReportServiceInterface
             ->select(['id', 'product_id', 'rating', 'is_hidden', 'admin_reply'])
             ->whereBetween('created_at', [$currentStart, $currentEnd]);
 
-        if ($storeId !== null || $categoryId !== null) {
-            $reviewsQuery->whereHas('product', function (Builder $productQuery) use ($storeId, $categoryId): void {
-                if ($storeId !== null) {
-                    $productQuery->where('store_id', $storeId);
-                }
-
-                if ($categoryId !== null) {
-                    $productQuery->where('category_id', $categoryId);
-                }
+        if ($categoryId !== null) {
+            $reviewsQuery->whereHas('product', function (Builder $productQuery) use ($categoryId): void {
+                $productQuery->where('category_id', $categoryId);
             });
         }
 
@@ -1191,15 +1052,6 @@ class AdminReportService implements AdminReportServiceInterface
         }
 
         return [
-            'stores' => Store::query()
-                ->select(['id', 'name'])
-                ->orderBy('name')
-                ->get()
-                ->map(static fn (Store $store): array => [
-                    'id' => $store->id,
-                    'name' => $store->name,
-                ])
-                ->all(),
             'categories' => Category::query()
                 ->select(['id', 'name'])
                 ->orderBy('name')
@@ -1242,21 +1094,12 @@ class AdminReportService implements AdminReportServiceInterface
     }
 
     /**
-     * @param  array{store_id: ?int, category_id: ?int, payment_method: ?string, status_scope: string}  $dimensions
+     * @param  array{category_id: ?int, payment_method: ?string, status_scope: string}  $dimensions
      * @param  array<string, mixed>  $options
      */
     private function buildActiveFilterSummary(array $dimensions, array $options): string
     {
         $parts = [];
-
-        if ($dimensions['store_id'] !== null && is_array($options['stores'] ?? null)) {
-            foreach ($options['stores'] as $store) {
-                if (is_array($store) && ($store['id'] ?? null) === $dimensions['store_id'] && isset($store['name'])) {
-                    $parts[] = 'Toko: '.$store['name'];
-                    break;
-                }
-            }
-        }
 
         if ($dimensions['category_id'] !== null && is_array($options['categories'] ?? null)) {
             foreach ($options['categories'] as $category) {
@@ -1366,7 +1209,7 @@ class AdminReportService implements AdminReportServiceInterface
     private function normalizeTab(string $value): string
     {
         return match (trim($value)) {
-            'sales', 'products', 'stores', 'operations' => trim($value),
+            'sales', 'products', 'categories', 'operations' => trim($value),
             default => 'overview',
         };
     }

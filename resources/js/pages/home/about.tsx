@@ -4,22 +4,19 @@ import { home } from '@/routes';
 import {
     ArrowLeft,
     Award,
-    CheckCircle2,
     HeartHandshake,
-    MapPin,
-    Phone,
     ShieldCheck,
-    Sparkles,
+    ShoppingBag,
     Users,
 } from 'lucide-react';
 
 export default function About() {
     return (
         <HomeLayout>
-            <Head title="Tentang Kami - Kossuma Kota Bogor">
+            <Head title="Tentang Kami - Kossuma Bogor">
                 <meta
                     name="description"
-                    content="Tentang Kossuma Kota Bogor — Koperasi Usaha Persaudaraan Muslimah pemberdaya produk kuliner halal dan UMKM perempuan di Kota Bogor."
+                    content="Tentang Kossuma Bogor — Koperasi Usaha Persaudaraan Muslimah penyedia produk pangan halal, higienis, dan praktis di Kota Bogor."
                 />
             </Head>
 
@@ -34,7 +31,7 @@ export default function About() {
                         <span>Kembali ke Katalog</span>
                     </Link>
                     <span className="text-xs font-semibold text-gray-500">
-                        Tentang Kossuma
+                        Tentang Kossuma Bogor
                     </span>
                 </div>
 
@@ -42,27 +39,27 @@ export default function About() {
                 <section className="flex flex-col items-center gap-8 rounded-2xl border border-gray-100 bg-white p-8 shadow-xs sm:p-12 lg:flex-row lg:gap-12">
                     <div className="flex flex-1 flex-col gap-4">
                         <h1 className="text-2xl leading-tight font-extrabold tracking-tight text-gray-900 sm:text-4xl">
-                            Mewadahi Kuliner Halal &amp; Kemandirian UMKM
-                            Muslimah Kota Bogor
+                            Menghadirkan Kuliner Halal &amp; Praktis dari
+                            Kossuma Bogor
                         </h1>
                         <p className="text-sm leading-relaxed text-gray-600 sm:text-base">
-                            Kossuma lahir sebagai ikhtiar gotong royong para
-                            pengusaha kuliner muslimah di Kota Hujan untuk
-                            menghadirkan produk pangan halal, lezat, higienis,
-                            serta berdaya saing tinggi. Kami membina puluhan
-                            pelaku usaha rumahan mulai dari standarisasi mutu,
-                            sertifikasi halal BPJPH/MUI, hingga pemasaran
-                            digital bersama.
+                            Kossuma Bogor hadir sebagai Koperasi Usaha
+                            Persaudaraan Muslimah di Kota Hujan yang menyediakan
+                            produk pangan halal, lezat, higienis, serta praktis
+                            untuk keluarga. Seluruh katalog produk dikelola
+                            langsung oleh Kossuma Bogor mulai dari pengawasan
+                            mutu, standar kehalalan, hingga pengemasan dan
+                            pengiriman.
                         </p>
                     </div>
 
                     <div className="flex aspect-[4/3] w-full shrink-0 flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-gray-100 bg-gray-100 p-6 text-center text-gray-400 lg:w-96">
                         <Users className="h-10 w-10 text-gray-300" />
                         <span className="text-xs font-semibold text-gray-500">
-                            Dokumentasi UMKM Kossuma
+                            Dokumentasi Kossuma Bogor
                         </span>
                         <span className="text-[11px] text-gray-400">
-                            Pemberdayaan kuliner halal perempuan Kota Bogor
+                            Koperasi Usaha Persaudaraan Muslimah Bogor
                         </span>
                     </div>
                 </section>
@@ -87,11 +84,12 @@ export default function About() {
                             <HeartHandshake className="h-5 w-5" />
                         </div>
                         <h3 className="text-sm font-bold text-gray-900">
-                            Pemberdayaan Nyata
+                            Kemandirian Koperasi
                         </h3>
                         <p className="text-xs leading-relaxed text-gray-500">
-                            Mendukung kemandirian finansial ibu rumah tangga dan
-                            pelaku UMKM lokal berbasis kekeluargaan koperasi.
+                            Dibangun dengan semangat kekeluargaan koperasi
+                            muslimah untuk menghadirkan produk pangan amanah di
+                            Kota Bogor.
                         </p>
                     </div>
 
@@ -100,7 +98,7 @@ export default function About() {
                             <Award className="h-5 w-5" />
                         </div>
                         <h3 className="text-sm font-bold text-gray-900">
-                            Kurasi Higienis &amp; Mutu
+                            Pilihan Higienis &amp; Bermutu
                         </h3>
                         <p className="text-xs leading-relaxed text-gray-500">
                             Setiap kemasan frozen food dan kuliner melewati uji
@@ -110,14 +108,15 @@ export default function About() {
 
                     <div className="flex flex-col gap-2.5 rounded-xl border border-gray-100 bg-white p-5 shadow-2xs">
                         <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#F0E6F5] text-[#7D3394]">
-                            <Users className="h-5 w-5" />
+                            <ShoppingBag className="h-5 w-5" />
                         </div>
                         <h3 className="text-sm font-bold text-gray-900">
-                            Jaringan Multi-Toko
+                            Belanja Praktis Terpadu
                         </h3>
                         <p className="text-xs leading-relaxed text-gray-500">
-                            Memudahkan warga Kota &amp; Kabupaten Bogor memesan
-                            berbagai kuliner UMKM dalam satu keranjang pesanan.
+                            Seluruh produk dikelola langsung oleh Kossuma Bogor
+                            sehingga pesanan lebih mudah diproses dan dikirim
+                            dalam satu paket.
                         </p>
                     </div>
                 </section>

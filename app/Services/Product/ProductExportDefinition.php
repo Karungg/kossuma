@@ -11,7 +11,6 @@ class ProductExportDefinition implements TabularExportDefinitionInterface
         'name',
         'slug',
         'category',
-        'store',
         'price',
         'stock',
         'status',
@@ -24,7 +23,6 @@ class ProductExportDefinition implements TabularExportDefinitionInterface
     public const DEFAULT_COLUMNS = [
         'name',
         'category',
-        'store',
         'price',
         'stock',
         'status',
@@ -37,7 +35,7 @@ class ProductExportDefinition implements TabularExportDefinitionInterface
 
     public function documentTitle(): string
     {
-        return 'Daftar Produk UMKM — Kossuma Kota Bogor';
+        return 'Daftar Produk — Kossuma Bogor';
     }
 
     public function itemLabel(): string
@@ -51,7 +49,6 @@ class ProductExportDefinition implements TabularExportDefinitionInterface
             'name' => 'Nama Produk',
             'slug' => 'Slug',
             'category' => 'Kategori',
-            'store' => 'Toko UMKM',
             'price' => 'Harga',
             'stock' => 'Stok',
             'status' => 'Status',
@@ -77,7 +74,6 @@ class ProductExportDefinition implements TabularExportDefinitionInterface
             'name' => $record->name,
             'slug' => $record->slug,
             'category' => $record->category?->name ?? '-',
-            'store' => $record->store?->name ?? '-',
             'price' => 'Rp'.number_format((int) $record->price, 0, ',', '.'),
             'stock' => (int) $record->stock,
             'status' => $record->is_active ? 'Aktif' : 'Nonaktif',

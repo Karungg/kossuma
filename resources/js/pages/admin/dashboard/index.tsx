@@ -65,9 +65,9 @@ export default function AdminDashboard({
                             Dashboard Operasional
                         </h1>
                         <p className="text-sm text-gray-500">
-                            Pantau penjualan, status pesanan, stok produk UMKM,
-                            dan ulasan pelanggan dalam satu tempat. Diperbarui{' '}
-                            {generatedAtLabel} WIB.
+                            Pantau penjualan, status pesanan, stok produk, dan
+                            ulasan pelanggan Kossuma Bogor dalam satu tempat.
+                            Diperbarui {generatedAtLabel} WIB.
                         </p>
                     </div>
 

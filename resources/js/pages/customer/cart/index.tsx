@@ -13,18 +13,16 @@ import {
 } from '@/routes/cart/items';
 import { update as updateCartSelection } from '@/routes/cart/selection';
 import { CartBreadcrumbBar } from './components/cart-breadcrumb-bar';
+import { CartItemList } from './components/cart-item-list';
 import { CartRecommendations } from './components/cart-recommendations';
 import { OrderSummaryCard } from './components/order-summary-card';
-import { StoreCartGroup } from './components/store-cart-group';
 import type {
     CartCalculation,
     CartItem,
     RecommendationProduct,
-    StoreGroup,
 } from './types';
 
 interface CartPageProps {
-    stores: StoreGroup[];
     items: CartItem[];
     calculation: CartCalculation;
     recommendations: RecommendationProduct[];
@@ -33,7 +31,6 @@ interface CartPageProps {
 const QUANTITY_SYNC_DEBOUNCE_MS = 350;
 
 export default function CartPage({
-    stores,
     items,
     calculation,
     recommendations,
@@ -196,27 +193,7 @@ export default function CartPage({
             updateCartSelection.url(),
             { is_selected: checked },
             {
-                only: ['stores', 'items', 'calculation'],
-                preserveState: true,
-                preserveScroll: true,
-                showProgress: false,
-                onError: showFirstError,
-                onFinish: () => setIsGlobalBusy(false),
-            },
-        );
-    };
-
-    const handleToggleStore = (storeId: string, checked: boolean) => {
-        if (isGlobalBusy) {
-            return;
-        }
-
-        setIsGlobalBusy(true);
-        router.patch(
-            updateCartSelection.url(),
-            { store_id: Number(storeId), is_selected: checked },
-            {
-                only: ['stores', 'items', 'calculation'],
+                only: ['items', 'calculation'],
                 preserveState: true,
                 preserveScroll: true,
                 showProgress: false,
@@ -235,7 +212,7 @@ export default function CartPage({
             updateCartItem.url(Number(item.id)),
             { is_selected: !item.isSelected },
             {
-                only: ['stores', 'items', 'calculation'],
+                only: ['items', 'calculation'],
                 preserveState: true,
                 preserveScroll: true,
                 showProgress: false,
@@ -270,7 +247,7 @@ export default function CartPage({
                 updateCartItem.url(Number(item.id)),
                 { quantity: clamped },
                 {
-                    only: ['stores', 'items', 'calculation'],
+                    only: ['items', 'calculation'],
                     preserveState: true,
                     preserveScroll: true,
                     showProgress: false,
@@ -367,16 +344,12 @@ export default function CartPage({
 
     const formatRupiah = (val: number) => 'Rp' + val.toLocaleString('id-ID');
 
-    const visibleStores = stores.filter((store) =>
-        effectiveItems.some((item) => item.storeId === store.id),
-    );
-
     return (
         <HomeLayout cartCount={effectiveItems.length}>
-            <Head title="Keranjang Belanja - Kossuma Kota Bogor">
+            <Head title="Keranjang Belanja - Kossuma Bogor">
                 <meta
                     name="description"
-                    content="Keranjang Belanja Multi-Toko UMKM Kossuma Kota Bogor — Belanja Kuliner Halal & Produk UMKM Lokal"
+                    content="Keranjang Belanja Kossuma Bogor — Belanja Produk Pangan Halal & Praktis"
                 />
             </Head>
 
@@ -415,8 +388,8 @@ export default function CartPage({
                                         <span className="text-xs text-gray-500">
                                             (
                                             {effectiveCalculation.selectedCount}{' '}
-                                            terpilih dari {visibleStores.length}{' '}
-                                            toko UMKM)
+                                            terpilih dari{' '}
+                                            {effectiveItems.length} produk)
                                         </span>
                                     </div>
                                 </label>
@@ -462,7 +435,7 @@ export default function CartPage({
                             </div>
                         )}
 
-                        {visibleStores.length === 0 ? (
+                        {effectiveItems.length === 0 ? (
                             <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-gray-100 bg-white p-12 text-center shadow-xs">
                                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F0E6F5] text-[#7D3394]">
                                     <ShoppingBag className="h-7 w-7" />
@@ -472,8 +445,8 @@ export default function CartPage({
                                 </h3>
                                 <p className="max-w-sm text-sm text-gray-500">
                                     Yuk jelajahi aneka olahan pangan halal,
-                                    camilan, dan lauk siap saji dari UMKM binaan
-                                    Kossuma Kota Bogor.
+                                    camilan, dan lauk siap saji dari Kossuma
+                                    Bogor.
                                 </p>
                                 <Link
                                     href={home()}
@@ -483,24 +456,15 @@ export default function CartPage({
                                 </Link>
                             </div>
                         ) : (
-                            visibleStores.map((store) => (
-                                <StoreCartGroup
-                                    key={store.id}
-                                    store={store}
-                                    items={effectiveItems.filter(
-                                        (item) => item.storeId === store.id,
-                                    )}
-                                    deletingItemIds={deletingItemIds}
-                                    isGlobalBusy={isGlobalBusy}
-                                    onToggleStore={handleToggleStore}
-                                    onToggleItem={handleToggleItem}
-                                    onSetQuantity={handleSetQuantity}
-                                    onExceedStateChange={
-                                        handleExceedStateChange
-                                    }
-                                    onRemoveItem={handleRemoveItem}
-                                />
-                            ))
+                            <CartItemList
+                                items={effectiveItems}
+                                deletingItemIds={deletingItemIds}
+                                isGlobalBusy={isGlobalBusy}
+                                onToggleItem={handleToggleItem}
+                                onSetQuantity={handleSetQuantity}
+                                onExceedStateChange={handleExceedStateChange}
+                                onRemoveItem={handleRemoveItem}
+                            />
                         )}
 
                         <CartRecommendations

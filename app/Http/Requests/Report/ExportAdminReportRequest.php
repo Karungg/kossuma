@@ -19,7 +19,7 @@ class ExportAdminReportRequest extends FormRequest
     {
         return [
             'format' => ['required', 'string', Rule::in(['pdf', 'csv', 'xlsx'])],
-            'scope' => ['nullable', 'string', Rule::in(['all', 'sales', 'products', 'stores', 'operations'])],
+            'scope' => ['nullable', 'string', Rule::in(['all', 'sales', 'products', 'categories', 'operations'])],
             'period_type' => ['nullable', 'string', Rule::in(['day', 'month', 'quarter', 'year', 'range'])],
             'compare_mode' => ['nullable', 'string', Rule::in(['previous', 'yoy'])],
             'date' => ['nullable', 'date'],
@@ -28,7 +28,6 @@ class ExportAdminReportRequest extends FormRequest
             'year' => ['nullable', 'integer', 'between:2020,2100'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
-            'store_id' => ['nullable', 'integer', 'exists:stores,id'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'payment_method' => ['nullable', 'string', Rule::in(['qris', 'bank_transfer', 'cod'])],
             'status_scope' => ['nullable', 'string', Rule::in(['valid', 'completed', 'all'])],

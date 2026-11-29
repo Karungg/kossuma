@@ -42,7 +42,7 @@ const EXPORT_SCOPE_OPTIONS: Array<{ value: ReportExportScope; label: string }> =
         { value: 'all', label: 'Laporan Lengkap (Semua Bagian)' },
         { value: 'sales', label: 'Penjualan & Keuangan' },
         { value: 'products', label: 'Produk & Stok' },
-        { value: 'stores', label: 'Toko UMKM & Kategori' },
+        { value: 'categories', label: 'Kategori Produk' },
         { value: 'operations', label: 'Pelanggan, Pemenuhan & Ulasan' },
     ];
 
@@ -110,7 +110,6 @@ export function ReportFilterBar({
     };
 
     const hasCustomDimensions =
-        draft.store_id !== '' ||
         draft.category_id !== '' ||
         draft.payment_method !== '' ||
         draft.status_scope !== 'valid' ||
@@ -288,7 +287,7 @@ export function ReportFilterBar({
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 border-t border-gray-100 pt-4 sm:grid-cols-2 lg:grid-cols-6">
+                <div className="grid grid-cols-1 gap-3 border-t border-gray-100 pt-4 sm:grid-cols-2 lg:grid-cols-5">
                     {draft.period_type === 'day' && (
                         <div className="flex flex-col gap-1 lg:col-span-2">
                             <label
@@ -511,32 +510,6 @@ export function ReportFilterBar({
                         >
                             <option value="previous">Periode Sebelumnya</option>
                             <option value="yoy">Tahun Lalu (YoY)</option>
-                        </select>
-                    </div>
-
-                    <div className="flex flex-col gap-1">
-                        <label
-                            htmlFor="report-store-id"
-                            className="text-xs font-medium text-gray-600"
-                        >
-                            Toko UMKM
-                        </label>
-                        <select
-                            id="report-store-id"
-                            value={draft.store_id}
-                            onChange={(event) =>
-                                updateAndApply({
-                                    store_id: event.target.value,
-                                })
-                            }
-                            className="h-10 w-full cursor-pointer rounded-xl border border-gray-200 bg-white px-3 text-xs text-gray-800 focus:border-[#7D3394] focus:outline-none"
-                        >
-                            <option value="">Semua Toko UMKM</option>
-                            {options.stores.map((store) => (
-                                <option key={store.id} value={String(store.id)}>
-                                    {store.name}
-                                </option>
-                            ))}
                         </select>
                     </div>
 

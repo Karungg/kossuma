@@ -157,12 +157,6 @@ export function OrderTable({
                                 </th>
                             )}
 
-                            {visibleColumns.store && (
-                                <th className="px-4 py-3.5 text-xs font-semibold text-gray-600">
-                                    Toko UMKM
-                                </th>
-                            )}
-
                             {visibleColumns.items && (
                                 <th className="px-4 py-3.5 text-xs font-semibold text-gray-600">
                                     Produk
@@ -309,12 +303,6 @@ export function OrderTable({
                                                         </span>
                                                     )}
                                                 </div>
-                                            </td>
-                                        )}
-
-                                        {visibleColumns.store && (
-                                            <td className="max-w-[170px] min-w-[120px] px-4 py-4 align-top text-sm text-gray-600">
-                                                {order.store_name}
                                             </td>
                                         )}
 
@@ -528,8 +516,7 @@ export function OrderTable({
                                                     {order.order_number}
                                                 </Link>
                                                 <span className="text-xs text-gray-500">
-                                                    {order.customer_name} •{' '}
-                                                    {order.store_name}
+                                                    {order.customer_name}
                                                 </span>
                                             </div>
                                         </div>

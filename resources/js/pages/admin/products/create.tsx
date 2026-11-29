@@ -21,8 +21,8 @@ export default function ProductsCreate({ options }: Props) {
                             Tambah Produk
                         </h1>
                         <p className="text-sm text-gray-500">
-                            Tambahkan produk UMKM baru lengkap dengan foto,
-                            harga, stok, dan rincian penyajian.
+                            Tambahkan produk Kossuma Bogor baru lengkap dengan
+                            foto, harga, stok, dan rincian penyajian.
                         </p>
                     </div>
 

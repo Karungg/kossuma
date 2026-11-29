@@ -6,7 +6,6 @@ use App\Models\Order\OrderItem;
 use App\Models\Product\Product;
 use App\Models\Product\ProductReview;
 use App\Models\Role;
-use App\Models\Store\Store;
 use App\Models\User;
 use App\Services\Review\ReviewQueuedExportProvider;
 use Illuminate\Support\Facades\Queue;
@@ -52,15 +51,13 @@ test('guests are redirected and customers are forbidden from admin review routes
     $this->actingAs($customer)->post(route('admin.reviews.reply', $review), ['reply' => 'Halo'])->assertForbidden();
 });
 
-test('admin can list and filter product reviews by product, store, rating, visibility, and reply status', function () {
+test('admin can list and filter product reviews by product, rating, visibility, and reply status', function () {
     $admin = createReviewAdmin();
     $customer = createReviewCustomer();
-    $storeA = Store::factory()->create(['name' => 'Dapur Asri']);
-    $storeB = Store::factory()->create(['name' => 'Kue Makmur']);
-    $productA = Product::factory()->for($storeA)->create(['name' => 'Sosis Solo Frozen']);
-    $productB = Product::factory()->for($storeB)->create(['name' => 'Brownies Panggang']);
+    $productA = Product::factory()->create(['name' => 'Sosis Solo Frozen']);
+    $productB = Product::factory()->create(['name' => 'Brownies Panggang']);
 
-    $order = Order::factory()->for($customer)->for($storeA)->create([
+    $order = Order::factory()->for($customer)->create([
         'order_number' => 'KSM-20261122-0777',
     ]);
     $orderItem = OrderItem::factory()->for($order)->for($productA)->create();
@@ -99,7 +96,6 @@ test('admin can list and filter product reviews by product, store, rating, visib
     $this->actingAs($admin)
         ->get(route('admin.reviews.index', [
             'product_id' => $productA->id,
-            'store_id' => $storeA->id,
             'rating' => 'low',
             'visibility' => 'visible',
             'reply_status' => 'unreplied',
@@ -198,18 +194,18 @@ test('admin can post official reply that appears on storefront product detail', 
 
     $this->actingAs($admin)
         ->post(route('admin.reviews.reply', $review), [
-            'reply' => 'Mohon maaf atas ketidaknyamanannya. Kami telah mengevaluasi kemasan dengan mitra UMKM.',
+            'reply' => 'Mohon maaf atas ketidaknyamanannya. Kami telah mengevaluasi kemasan bersama tim Kossuma Bogor.',
         ])
         ->assertRedirect();
 
     $review->refresh();
-    expect($review->admin_reply)->toBe('Mohon maaf atas ketidaknyamanannya. Kami telah mengevaluasi kemasan dengan mitra UMKM.')
+    expect($review->admin_reply)->toBe('Mohon maaf atas ketidaknyamanannya. Kami telah mengevaluasi kemasan bersama tim Kossuma Bogor.')
         ->and($review->admin_replied_by)->toBe($admin->id);
 
     $this->get(route('products.show', ['slug' => $product->slug]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('product.reviews.0.adminReply', 'Mohon maaf atas ketidaknyamanannya. Kami telah mengevaluasi kemasan dengan mitra UMKM.'));
+            ->where('product.reviews.0.adminReply', 'Mohon maaf atas ketidaknyamanannya. Kami telah mengevaluasi kemasan bersama tim Kossuma Bogor.'));
 });
 
 test('admin can queue review export job', function () {

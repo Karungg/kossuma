@@ -106,7 +106,7 @@ export function AddressesTab({
                     </h3>
                     <p className="max-w-sm text-xs text-gray-500 sm:text-sm">
                         Tambahkan alamat rumah atau kantor Anda untuk
-                        mempercepat proses pengiriman produk UMKM Kossuma.
+                        mempercepat proses pengiriman produk Kossuma Bogor.
                     </p>
                     <button
                         type="button"

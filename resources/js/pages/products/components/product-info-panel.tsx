@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, MapPin, ShieldCheck, Star, Store, Truck } from 'lucide-react';
+import { CheckCircle2, MapPin, ShieldCheck, Star, Truck } from 'lucide-react';
 import type { ProductDetail } from '../types';
 
 interface ProductInfoPanelProps {
@@ -119,7 +119,7 @@ export function ProductInfoPanel({ product }: ProductInfoPanelProps) {
                             </div>
                             <div className="flex gap-2">
                                 <dt className="w-28 text-gray-500 shrink-0">Etalase:</dt>
-                                <dd className="font-semibold text-[#7D3394]">Produk UMKM Kossuma</dd>
+                                <dd className="font-semibold text-[#7D3394]">Katalog Resmi Kossuma Bogor</dd>
                             </div>
                         </dl>
 
@@ -217,26 +217,24 @@ export function ProductInfoPanel({ product }: ProductInfoPanelProps) {
                 )}
             </div>
 
-            {/* Profil Toko UMKM Produsen */}
+            {/* Identitas Pengelola Resmi */}
             <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                     <div className="w-11 h-11 rounded-full bg-[#F0E6F5] text-[#7D3394] flex items-center justify-center shrink-0 border border-[#E2C9EB]">
-                        <Store className="w-5 h-5" />
+                        <ShieldCheck className="w-5 h-5" />
                     </div>
                     <div className="flex flex-col min-w-0">
                         <div className="flex items-center gap-1.5">
                             <span className="text-sm font-bold text-gray-900 truncate">
-                                {product.producer.name}
+                                Kossuma Bogor
                             </span>
-                            {product.producer.verified && (
-                                <span title="UMKM Terverifikasi" className="inline-flex shrink-0">
-                                    <CheckCircle2 className="w-4 h-4 text-[#7D3394]" />
-                                </span>
-                            )}
+                            <span title="Katalog Resmi Kossuma Bogor" className="inline-flex shrink-0">
+                                <CheckCircle2 className="w-4 h-4 text-[#7D3394]" />
+                            </span>
                         </div>
                         <span className="text-xs text-gray-500 flex items-center gap-1 truncate">
                             <MapPin className="w-3 h-3 text-gray-400 shrink-0" />
-                            {product.producer.district}, {product.producer.city}
+                            Kota Bogor, Jawa Barat
                         </span>
                     </div>
                 </div>

@@ -87,10 +87,10 @@ export default function PaymentPage({
 
     return (
         <HomeLayout cartCount={isPaid ? 0 : 1}>
-            <Head title="Pembayaran Pesanan - Kossuma Kota Bogor">
+            <Head title="Pembayaran Pesanan - Kossuma Bogor">
                 <meta
                     name="description"
-                    content="Selesaikan pembayaran pesanan UMKM Kossuma Kota Bogor."
+                    content="Selesaikan pembayaran pesanan Kossuma Bogor."
                 />
             </Head>
             <div className="max-w-3xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
@@ -164,7 +164,7 @@ export default function PaymentPage({
 
                                 <div className="flex flex-col gap-1">
                                     <span className="text-sm font-bold text-gray-900">
-                                        Kossuma Kota Bogor
+                                        Kossuma Bogor
                                     </span>
                                     <span className="text-xs text-gray-500">
                                         NMID: ID1020304050607 (Contoh Demo)
@@ -202,7 +202,7 @@ export default function PaymentPage({
                                     <ol className="list-decimal pl-4 text-xs text-gray-600 space-y-1">
                                         <li>Buka aplikasi pembayaran atau m-Banking pilihan Anda.</li>
                                         <li>Pilih menu pindai QR / QRIS.</li>
-                                        <li>Arahkan kamera ke kode QR di atas, pastikan nama penerima Kossuma Kota Bogor.</li>
+                                        <li>Arahkan kamera ke kode QR di atas, pastikan nama penerima Kossuma Bogor.</li>
                                         <li>Periksa total nominal lalu masukkan PIN untuk menyelesaikan pembayaran.</li>
                                     </ol>
                                 </div>
@@ -272,7 +272,7 @@ export default function PaymentPage({
                                     </h1>
                                 </div>
                                 <p className="text-sm text-gray-600 leading-relaxed">
-                                    Pesanan Anda akan segera disiapkan oleh mitra UMKM Kossuma Kota Bogor. Silakan siapkan uang tunai sejumlah{' '}
+                                    Pesanan Anda akan segera disiapkan oleh tim Kossuma Bogor. Silakan siapkan uang tunai sejumlah{' '}
                                     <strong className="text-gray-900">{formatRupiah(total)}</strong>{' '}
                                     untuk dibayarkan langsung kepada kurir saat pesanan tiba.
                                 </p>
@@ -312,8 +312,8 @@ export default function PaymentPage({
                                     : 'Pembayaran Berhasil!'}
                             </h1>
                             <p className="text-sm text-gray-600 max-w-md">
-                                Terima kasih telah berbelanja produk UMKM halal di Kossuma Kota Bogor. Pesanan Anda dengan nomor{' '}
-                                <strong className="text-gray-900">{orderId}</strong> sedang diteruskan ke produsen untuk segera diproses.
+                                Terima kasih telah berbelanja produk halal di Kossuma Bogor. Pesanan Anda dengan nomor{' '}
+                                <strong className="text-gray-900">{orderId}</strong> sedang diteruskan ke tim kami untuk segera diproses.
                             </p>
                         </div>
 

@@ -44,7 +44,7 @@ export function OrderTrackingDialog({
                     </DialogTitle>
                     <DialogDescription className="text-xs text-gray-500">
                         {order
-                            ? `${order.orderNumber} • ${order.store.name}`
+                            ? `${order.orderNumber} • Kossuma Bogor`
                             : ''}
                     </DialogDescription>
                 </DialogHeader>

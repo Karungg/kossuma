@@ -136,7 +136,7 @@ export function ProfileTab({
                 </h2>
                 <p className="text-xs text-gray-500 sm:text-sm">
                     Kelola informasi diri dan foto profil untuk memudahkan
-                    pengiriman serta komunikasi dengan mitra UMKM.
+                    pengiriman serta komunikasi dengan tim Kossuma Bogor.
                 </p>
             </div>
 

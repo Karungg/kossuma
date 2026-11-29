@@ -29,7 +29,7 @@ export function RecentPurchaseActivitiesCard({ activities }: Props) {
                     </h2>
                     <p className="text-xs text-gray-500">
                         Klik transaksi untuk membuka detail pesanan dan tindak
-                        lanjut ke pembeli, toko UMKM, atau kurir.
+                        lanjut ke pembeli atau kurir.
                     </p>
                 </div>
                 <Link
@@ -86,8 +86,7 @@ export function RecentPurchaseActivitiesCard({ activities }: Props) {
                                 </p>
 
                                 <p className="truncate text-[11px] text-gray-400">
-                                    {activity.event_title} •{' '}
-                                    {activity.store_name}
+                                    {activity.event_title}
                                 </p>
                             </div>
 

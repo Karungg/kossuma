@@ -3,7 +3,6 @@
 namespace App\Models\Order;
 
 use App\Enums\Order\OrderStatus;
-use App\Models\Store\Store;
 use App\Models\User;
 use App\Policies\Order\OrderPolicy;
 use Database\Factories\Order\OrderFactory;
@@ -19,7 +18,6 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $order_number
  * @property string $user_id
- * @property int $store_id
  * @property OrderStatus $status
  * @property string $payment_method
  * @property string|null $payment_channel
@@ -46,7 +44,6 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'order_number',
     'user_id',
-    'store_id',
     'status',
     'payment_method',
     'payment_channel',
@@ -106,14 +103,6 @@ class Order extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
-    }
-
-    /**
-     * @return BelongsTo<Store, $this>
-     */
-    public function store(): BelongsTo
-    {
-        return $this->belongsTo(Store::class);
     }
 
     /**

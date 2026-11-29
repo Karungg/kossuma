@@ -45,7 +45,7 @@ export function OrderInternalNotesCard({ orderId, notes }: Props) {
                     rows={3}
                     value={data.note}
                     onChange={(event) => setData('note', event.target.value)}
-                    placeholder="Contoh: Sudah menghubungi Ibu Rina (Toko), paket dipickup kurir pukul 14.00 WIB."
+                    placeholder="Contoh: Sudah menghubungi tim dapur Kossuma Bogor, paket dipickup kurir pukul 14.00 WIB."
                     data-test="internal-note-input"
                     className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 focus:border-[#7D3394] focus:ring-2 focus:ring-[#7D3394]/20 focus:outline-none"
                 />

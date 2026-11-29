@@ -81,7 +81,7 @@ export function ReviewReplyDialog({ review, onClose }: Props) {
                                 onChange={(e) =>
                                     setData('reply', e.target.value)
                                 }
-                                placeholder="Contoh: Terima kasih atas ulasan dan masukannya, Ibu/Bapak. Tim Kossuma akan terus menjaga kualitas produk UMKM kami."
+                                placeholder="Contoh: Terima kasih atas ulasan dan masukannya, Ibu/Bapak. Tim Kossuma Bogor akan terus menjaga kualitas produk kami."
                                 data-test="admin-reply-input"
                                 className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 focus:border-[#7D3394] focus:ring-2 focus:ring-[#7D3394]/20 focus:outline-none"
                             />

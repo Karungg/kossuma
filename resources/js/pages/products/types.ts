@@ -28,7 +28,6 @@ export interface RelatedProduct {
     id: string;
     slug: string;
     name: string;
-    storeName: string;
     price: number;
     portion: string;
     badge: string;
@@ -56,13 +55,6 @@ export interface ProductDetail {
     unitLabel?: string;
     weight?: string;
     shippingFastInfo: string;
-    producer: {
-        name: string;
-        district: string;
-        city: string;
-        activeYears: number;
-        verified: boolean;
-    };
     images: ProductImage[];
     specifications: ProductSpecification[];
     composition: string;

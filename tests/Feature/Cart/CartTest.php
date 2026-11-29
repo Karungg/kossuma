@@ -5,7 +5,6 @@ use App\Models\Cart\Cart;
 use App\Models\Cart\CartItem;
 use App\Models\Category\Category;
 use App\Models\Product\Product;
-use App\Models\Store\Store;
 use App\Models\User;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -13,13 +12,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 test('authenticated user can add products to database cart, accumulate quantity, and see synced global cart count', function () {
     $user = User::factory()->create();
     $category = Category::factory()->create();
-    $store = Store::factory()->create([
-        'name' => 'Dapur Ummi Salma',
-        'location' => 'Tanah Sareal, Kota Bogor',
-    ]);
     $product = Product::factory()->create([
         'category_id' => $category->id,
-        'store_id' => $store->id,
         'name' => 'Risol Mayo Premium',
         'slug' => 'risol-mayo-premium',
         'price' => 35000,
@@ -62,9 +56,7 @@ test('authenticated user can add products to database cart, accumulate quantity,
         ->assertInertia(fn (Assert $page) => $page
             ->component('customer/cart/index')
             ->where('cart.count', 1)
-            ->has('stores', 1)
-            ->where('stores.0.name', 'Dapur Ummi Salma')
-            ->missing('stores.0.note')
+            ->missing('stores')
             ->has('items', 1)
             ->where('items.0.quantity', 5)
             ->where('items.0.stock', 10)
@@ -119,21 +111,17 @@ test('cannot add out-of-stock, inactive, or over-stock product quantities to car
 
 test('out-of-stock and inactive items in cart are flagged as uncheckoutable, excluded from subtotal, and removable in bulk', function () {
     $user = User::factory()->create();
-    $store = Store::factory()->create();
     $availableProduct = Product::factory()->create([
-        'store_id' => $store->id,
         'price' => 30000,
         'stock' => 5,
         'is_active' => true,
     ]);
     $outOfStockProduct = Product::factory()->create([
-        'store_id' => $store->id,
         'price' => 45000,
         'stock' => 0,
         'is_active' => true,
     ]);
     $inactiveProduct = Product::factory()->inactive()->create([
-        'store_id' => $store->id,
         'price' => 50000,
         'stock' => 10,
     ]);
@@ -243,13 +231,11 @@ test('cart flags items exceeding live stock, blocks checkout until adjusted, and
             ->where('calculation.subtotal', 50000));
 });
 
-test('users cannot modify or delete another users cart items and can toggle store selection or delete selected items', function () {
+test('users cannot modify or delete another users cart items and can toggle selection or delete selected items', function () {
     $owner = User::factory()->create();
     $otherUser = User::factory()->create();
-    $storeA = Store::factory()->create();
-    $storeB = Store::factory()->create();
-    $prodA = Product::factory()->create(['store_id' => $storeA->id, 'stock' => 10, 'is_active' => true]);
-    $prodB = Product::factory()->create(['store_id' => $storeB->id, 'stock' => 10, 'is_active' => true]);
+    $prodA = Product::factory()->create(['stock' => 10, 'is_active' => true]);
+    $prodB = Product::factory()->create(['stock' => 10, 'is_active' => true]);
 
     $ownerCart = Cart::factory()->create(['user_id' => $owner->id]);
     $itemA = CartItem::factory()->create([
@@ -276,8 +262,7 @@ test('users cannot modify or delete another users cart items and can toggle stor
         ->assertForbidden();
 
     $this->actingAs($owner)
-        ->patch(route('cart.selection.update'), [
-            'store_id' => $storeA->id,
+        ->patch(route('cart.items.update', $itemA), [
             'is_selected' => false,
         ])
         ->assertRedirect();

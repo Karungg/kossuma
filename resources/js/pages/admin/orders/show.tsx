@@ -5,8 +5,8 @@ import {
     MapPin,
     MessageSquareText,
     Receipt,
+    ShoppingBag,
     Star,
-    Store,
     Truck,
 } from 'lucide-react';
 import { dashboard } from '@/routes/admin';
@@ -84,8 +84,7 @@ export default function AdminOrderShow({ order, couriers }: Props) {
                             </span>
                         </div>
                         <p className="text-xs text-gray-500">
-                            Dipesan pada {order.createdAtLabel} • Toko:{' '}
-                            {order.store.name}
+                            Dipesan pada {order.createdAtLabel} • Kossuma Bogor
                         </p>
                     </div>
 
@@ -109,13 +108,13 @@ export default function AdminOrderShow({ order, couriers }: Props) {
                         <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-xs sm:p-6">
                             <div className="flex items-center justify-between gap-2 pb-4">
                                 <div className="flex items-center gap-2">
-                                    <Store className="h-4 w-4 text-[#7D3394]" />
+                                    <ShoppingBag className="h-4 w-4 text-[#7D3394]" />
                                     <h2 className="text-base font-bold text-gray-900">
                                         Daftar Produk &amp; Ulasan
                                     </h2>
                                 </div>
                                 <span className="text-xs text-gray-500">
-                                    {order.store.name}
+                                    {order.items.length} produk
                                 </span>
                             </div>
 

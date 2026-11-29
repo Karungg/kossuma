@@ -32,7 +32,7 @@ type Props = {
 
 const CANCEL_PRESET_REASONS = [
     'Pembeli melewati batas waktu pembayaran',
-    'Stok produk di toko UMKM sedang kosong',
+    'Stok produk sedang kosong',
     'Pembeli meminta pembatalan melalui WhatsApp',
     'Kendala pengiriman di area tujuan',
 ];

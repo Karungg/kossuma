@@ -4,7 +4,6 @@ import {
     ExternalLink,
     MessageCircle,
     Phone,
-    Store,
     Truck,
     User,
 } from 'lucide-react';
@@ -30,7 +29,7 @@ export function OrderFollowUpCard({ order }: Props) {
         }
     };
 
-    const { customer, store, courier } = order.followUp;
+    const { customer, courier } = order.followUp;
 
     return (
         <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-xs sm:p-6">
@@ -115,65 +114,7 @@ export function OrderFollowUpCard({ order }: Props) {
                     </div>
                 </div>
 
-                {/* 2. Toko UMKM */}
-                <div className="flex flex-col gap-2.5 py-4">
-                    <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-                            <Store className="h-4 w-4 text-[#7D3394]" />
-                            <span>Toko UMKM</span>
-                        </div>
-                        {store.phone && (
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    handleCopy(
-                                        'store-phone',
-                                        store.phone,
-                                        'Nomor WhatsApp toko',
-                                    )
-                                }
-                                className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#7D3394]"
-                            >
-                                {copiedKey === 'store-phone' ? (
-                                    <>
-                                        <Check className="h-3.5 w-3.5" />
-                                        <span>Tersalin</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <Copy className="h-3.5 w-3.5" />
-                                        <span>Salin HP</span>
-                                    </>
-                                )}
-                            </button>
-                        )}
-                    </div>
-
-                    <div className="flex flex-col gap-0.5 text-xs text-gray-600">
-                        <span className="font-medium text-gray-900">
-                            {store.name}
-                        </span>
-                        <span>{store.location}</span>
-                        {store.phone && (
-                            <span className="tabular-nums">{store.phone}</span>
-                        )}
-                    </div>
-
-                    <div className="flex flex-wrap gap-2 pt-1">
-                        <a
-                            href={store.whatsappUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            data-test="followup-store-wa"
-                            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#7D3394] px-3 py-2 text-xs font-semibold text-white"
-                        >
-                            <MessageCircle className="h-3.5 w-3.5" />
-                            <span>WhatsApp Toko UMKM</span>
-                        </a>
-                    </div>
-                </div>
-
-                {/* 3. Jasa Ekspedisi */}
+                {/* 2. Jasa Ekspedisi */}
                 <div className="flex flex-col gap-2.5 pt-4">
                     <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-sm font-semibold text-gray-900">

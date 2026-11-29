@@ -74,8 +74,8 @@ export default function CategoriesIndex({ categories, stats, filters }: Props) {
                         Kelola Kategori
                     </h1>
                     <p className="text-sm text-gray-500">
-                        Atur daftar kategori produk UMKM yang tampil di beranda
-                        dan katalog Kossuma.
+                        Atur daftar kategori produk yang tampil di beranda dan
+                        katalog Kossuma Bogor.
                     </p>
                 </div>
 

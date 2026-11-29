@@ -24,7 +24,6 @@ class ExportProductRequest extends FormRequest
                 allowedSorts: ['name', 'price', 'stock', 'sold_count', 'created_at', 'updated_at'],
             ),
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
-            'store_id' => ['nullable', 'integer', 'exists:stores,id'],
             'status' => ['nullable', 'string', 'in:active,inactive'],
             'stock_status' => ['nullable', 'string', 'in:in_stock,out_of_stock'],
             'preorder_status' => ['nullable', 'string', 'in:preorder,regular'],

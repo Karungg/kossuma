@@ -28,7 +28,6 @@ class StoreProductRequest extends FormRequest
     {
         return [
             'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'store_id' => ['required', 'integer', 'exists:stores,id'],
             'name' => ['required', 'string', 'max:200'],
             'slug' => ['nullable', 'string', 'max:220', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('products', 'slug')],
             'description' => ['required', 'string', 'max:5000'],
@@ -58,8 +57,6 @@ class StoreProductRequest extends FormRequest
         return [
             'category_id.required' => 'Kategori produk wajib dipilih.',
             'category_id.exists' => 'Kategori yang dipilih tidak valid.',
-            'store_id.required' => 'Toko UMKM wajib dipilih.',
-            'store_id.exists' => 'Toko UMKM yang dipilih tidak valid.',
             'name.required' => 'Nama produk wajib diisi.',
             'name.max' => 'Nama produk maksimal 200 karakter.',
             'slug.regex' => 'Format slug hanya boleh huruf kecil, angka, dan tanda hubung.',

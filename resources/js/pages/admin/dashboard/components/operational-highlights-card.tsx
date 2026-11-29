@@ -1,7 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { ArrowRight, Star } from 'lucide-react';
 import { useState } from 'react';
-import { index as ordersIndex } from '@/routes/admin/orders';
 import {
     edit as productEdit,
     index as productsIndex,
@@ -9,7 +8,7 @@ import {
 import { index as reviewsIndex } from '@/routes/admin/reviews';
 import type { DashboardHighlights } from '../types';
 
-type HighlightTab = 'top_products' | 'low_stock' | 'top_stores' | 'reviews';
+type HighlightTab = 'top_products' | 'low_stock' | 'reviews';
 
 type Props = {
     highlights: DashboardHighlights;
@@ -29,7 +28,6 @@ export function OperationalHighlightsCard({ highlights }: Props) {
             label: 'Stok Menipis',
             count: highlights.lowStockProducts.length,
         },
-        { key: 'top_stores', label: 'Toko UMKM' },
         { key: 'reviews', label: 'Ulasan' },
     ];
 
@@ -38,7 +36,7 @@ export function OperationalHighlightsCard({ highlights }: Props) {
             <div className="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 sm:px-6">
                 <div className="flex items-center justify-between gap-2">
                     <h2 className="text-base font-bold text-gray-900">
-                        Pantauan Katalog & Toko
+                        Pantauan Katalog &amp; Ulasan
                     </h2>
                     {activeTab === 'top_products' && (
                         <Link
@@ -62,15 +60,6 @@ export function OperationalHighlightsCard({ highlights }: Props) {
                             className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#7D3394]"
                         >
                             Cek Stok
-                            <ArrowRight className="h-3.5 w-3.5" />
-                        </Link>
-                    )}
-                    {activeTab === 'top_stores' && (
-                        <Link
-                            href={ordersIndex.url()}
-                            className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#7D3394]"
-                        >
-                            Semua Transaksi
                             <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
                     )}
@@ -144,7 +133,7 @@ export function OperationalHighlightsCard({ highlights }: Props) {
                                             {product.name}
                                         </span>
                                         <span className="truncate text-[11px] text-gray-400">
-                                            {product.store_name} • Sisa stok{' '}
+                                            {product.category_name} • Sisa stok{' '}
                                             {product.stock.toLocaleString(
                                                 'id-ID',
                                             )}
@@ -191,7 +180,7 @@ export function OperationalHighlightsCard({ highlights }: Props) {
                                             {product.name}
                                         </span>
                                         <span className="truncate text-[11px] text-gray-400">
-                                            {product.store_name} •{' '}
+                                            {product.category_name} •{' '}
                                             {formatRupiah(product.price)}
                                         </span>
                                     </div>
@@ -206,42 +195,6 @@ export function OperationalHighlightsCard({ highlights }: Props) {
                                     {product.stock === 0
                                         ? 'Stok Habis'
                                         : `Sisa ${product.stock}`}
-                                </span>
-                            </Link>
-                        ))
-                    ))}
-
-                {activeTab === 'top_stores' &&
-                    (highlights.topStores.length === 0 ? (
-                        <EmptyPanel message="Belum ada transaksi toko UMKM pada periode ini." />
-                    ) : (
-                        highlights.topStores.map((store, index) => (
-                            <Link
-                                key={store.id}
-                                href={ordersIndex.url({
-                                    query: { store_id: store.id },
-                                })}
-                                className="flex cursor-pointer items-center justify-between gap-3 px-5 py-3.5 sm:px-6"
-                            >
-                                <div className="flex min-w-0 items-center gap-3">
-                                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F0E6F5] text-xs font-bold text-[#7D3394] tabular-nums">
-                                        {index + 1}
-                                    </span>
-                                    <div className="flex min-w-0 flex-col gap-0.5">
-                                        <span className="truncate text-sm text-gray-900">
-                                            {store.name}
-                                        </span>
-                                        <span className="truncate text-[11px] text-gray-400">
-                                            {store.location} •{' '}
-                                            {store.orders_count.toLocaleString(
-                                                'id-ID',
-                                            )}{' '}
-                                            pesanan
-                                        </span>
-                                    </div>
-                                </div>
-                                <span className="shrink-0 text-sm font-extrabold text-[#DC2626] tabular-nums">
-                                    {formatRupiah(store.revenue)}
                                 </span>
                             </Link>
                         ))

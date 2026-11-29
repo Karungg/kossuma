@@ -4,7 +4,6 @@ namespace Database\Factories\Order;
 
 use App\Enums\Order\OrderStatus;
 use App\Models\Order\Order;
-use App\Models\Store\Store;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -28,7 +27,6 @@ class OrderFactory extends Factory
         return [
             'order_number' => 'KSM-'.now()->format('Ymd').'-'.strtoupper(Str::random(4)),
             'user_id' => User::factory(),
-            'store_id' => Store::factory(),
             'status' => OrderStatus::Processing,
             'payment_method' => 'qris',
             'payment_channel' => 'QRIS Instan',

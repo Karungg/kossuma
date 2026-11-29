@@ -54,7 +54,6 @@ export default function AdminReviewsIndex({
                     columns,
                     search: activeFilters.search,
                     product_id: activeFilters.product_id,
-                    store_id: activeFilters.store_id,
                     rating: activeFilters.rating,
                     visibility: activeFilters.visibility,
                     reply_status: activeFilters.reply_status,
@@ -74,7 +73,6 @@ export default function AdminReviewsIndex({
     const handleResetFilters = () => {
         table.applyQuery({
             product_id: null,
-            store_id: null,
             rating: null,
             visibility: null,
             reply_status: null,

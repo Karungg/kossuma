@@ -119,22 +119,6 @@ export function ReviewIndexToolbar({
                     reply_status: (value as ReviewReplyStatusFilter) || null,
                 }),
         },
-        {
-            key: 'store_id',
-            label: 'Toko UMKM',
-            value: filters.store_id ? String(filters.store_id) : '',
-            options: [
-                { value: '', label: 'Semua' },
-                ...options.stores.map((store) => ({
-                    value: String(store.id),
-                    label: store.name,
-                })),
-            ],
-            onChange: (value) =>
-                onApplyQuery({
-                    store_id: value || null,
-                }),
-        },
     ];
 
     const activeChips: DataTableActiveChip[] = [];
@@ -148,18 +132,6 @@ export function ReviewIndexToolbar({
             label: `Produk: ${matchedProduct?.name ?? filters.product_id}`,
             ariaLabel: 'Hapus filter produk',
             onRemove: () => onApplyQuery({ product_id: null }),
-        });
-    }
-
-    if (filters.store_id) {
-        const matchedStore = options.stores.find(
-            (store) => String(store.id) === String(filters.store_id),
-        );
-        activeChips.push({
-            key: 'store_id',
-            label: `Toko: ${matchedStore?.name ?? filters.store_id}`,
-            ariaLabel: 'Hapus filter toko',
-            onRemove: () => onApplyQuery({ store_id: null }),
         });
     }
 
@@ -212,7 +184,6 @@ export function ReviewIndexToolbar({
         filters.rating,
         filters.visibility,
         filters.reply_status,
-        filters.store_id,
     ].filter(Boolean).length;
 
     return (
@@ -230,9 +201,6 @@ export function ReviewIndexToolbar({
                                     search: term || undefined,
                                     product_id: filters.product_id
                                         ? String(filters.product_id)
-                                        : undefined,
-                                    store_id: filters.store_id
-                                        ? String(filters.store_id)
                                         : undefined,
                                     rating: filters.rating ?? undefined,
                                     visibility: filters.visibility ?? undefined,

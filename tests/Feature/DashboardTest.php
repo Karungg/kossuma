@@ -8,7 +8,6 @@ use App\Models\Order\OrderStatusHistory;
 use App\Models\Product\Product;
 use App\Models\Product\ProductReview;
 use App\Models\Role;
-use App\Models\Store\Store;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -51,11 +50,9 @@ test('admin users receive complete operational kpis, action queue, sales chart, 
     $buyerTwo->assignRole($customerRole);
 
     $category = Category::factory()->create(['name' => 'Frozen Food']);
-    $store = Store::factory()->create(['name' => 'Dapur Ibu Ani', 'location' => 'Bogor Utara']);
 
     $topProduct = Product::factory()->create([
         'category_id' => $category->id,
-        'store_id' => $store->id,
         'name' => 'Risol Mayo Lumer',
         'price' => 35000,
         'stock' => 25,
@@ -65,7 +62,6 @@ test('admin users receive complete operational kpis, action queue, sales chart, 
 
     $outOfStockProduct = Product::factory()->create([
         'category_id' => $category->id,
-        'store_id' => $store->id,
         'name' => 'Dimsum Ayam Udang',
         'price' => 40000,
         'stock' => 0,
@@ -74,7 +70,6 @@ test('admin users receive complete operational kpis, action queue, sales chart, 
 
     $lowStockProduct = Product::factory()->create([
         'category_id' => $category->id,
-        'store_id' => $store->id,
         'name' => 'Pempek Kapal Selam',
         'price' => 45000,
         'stock' => 3,
@@ -85,7 +80,6 @@ test('admin users receive complete operational kpis, action queue, sales chart, 
     $completedOrder = Order::factory()->create([
         'order_number' => 'KSM-20261122-0001',
         'user_id' => $buyerOne->id,
-        'store_id' => $store->id,
         'status' => OrderStatus::Completed,
         'payment_method' => 'qris',
         'payment_status' => 'paid',
@@ -115,7 +109,6 @@ test('admin users receive complete operational kpis, action queue, sales chart, 
     $staleProcessingOrder = Order::factory()->create([
         'order_number' => 'KSM-20261120-0002',
         'user_id' => $buyerTwo->id,
-        'store_id' => $store->id,
         'status' => OrderStatus::Processing,
         'payment_method' => 'bank_transfer',
         'payment_status' => 'paid',
@@ -138,7 +131,6 @@ test('admin users receive complete operational kpis, action queue, sales chart, 
     Order::factory()->create([
         'order_number' => 'KSM-20261122-0003',
         'user_id' => $buyerOne->id,
-        'store_id' => $store->id,
         'status' => OrderStatus::PendingPayment,
         'payment_method' => 'qris',
         'payment_status' => 'unpaid',
@@ -152,7 +144,6 @@ test('admin users receive complete operational kpis, action queue, sales chart, 
     Order::factory()->create([
         'order_number' => 'KSM-20261121-0004',
         'user_id' => $buyerTwo->id,
-        'store_id' => $store->id,
         'status' => OrderStatus::Cancelled,
         'payment_method' => 'cod',
         'payment_status' => 'cancelled',
@@ -165,7 +156,6 @@ test('admin users receive complete operational kpis, action queue, sales chart, 
     Order::factory()->create([
         'order_number' => 'KSM-20261110-0005',
         'user_id' => $buyerOne->id,
-        'store_id' => $store->id,
         'status' => OrderStatus::Completed,
         'payment_method' => 'qris',
         'payment_status' => 'paid',
@@ -229,8 +219,9 @@ test('admin users receive complete operational kpis, action queue, sales chart, 
             ->has('recentActivities', 5)
             ->where('recentActivities.0.order_number', 'KSM-20261122-0001')
             ->where('highlights.topProducts.0.id', $topProduct->id)
+            ->where('highlights.topProducts.0.category_name', 'Frozen Food')
             ->where('highlights.lowStockProducts.0.id', $outOfStockProduct->id)
-            ->where('highlights.topStores.0.id', $store->id)
+            ->missing('highlights.topStores')
             ->where('highlights.recentReviews.0.rating', 2));
 });
 

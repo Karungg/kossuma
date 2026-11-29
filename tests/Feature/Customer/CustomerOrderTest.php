@@ -6,7 +6,6 @@ use App\Models\Order\OrderItem;
 use App\Models\Order\OrderStatusHistory;
 use App\Models\Product\Product;
 use App\Models\Product\ProductReview;
-use App\Models\Store\Store;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\OrderSeeder;
@@ -21,15 +20,11 @@ test('customer sees only their own orders and can filter by status, date range, 
     $customer = User::factory()->create();
     $otherCustomer = User::factory()->create();
 
-    $storeA = Store::factory()->create(['name' => 'Dapur Ummi Salma']);
-    $storeB = Store::factory()->create(['name' => 'Kedai Berkah Bogor']);
-
-    $productA = Product::factory()->create(['store_id' => $storeA->id, 'name' => 'Risol Mayo Keju']);
-    $productB = Product::factory()->create(['store_id' => $storeB->id, 'name' => 'Ayam Ungkep Lengkuas']);
+    $productA = Product::factory()->create(['name' => 'Risol Mayo Keju']);
+    $productB = Product::factory()->create(['name' => 'Ayam Ungkep Lengkuas']);
 
     $recentCompleted = Order::factory()->completed()->create([
         'user_id' => $customer->id,
-        'store_id' => $storeA->id,
         'order_number' => 'KSM-20261120-1111',
         'created_at' => now()->subDays(5),
     ]);
@@ -42,7 +37,6 @@ test('customer sees only their own orders and can filter by status, date range, 
 
     $olderShipped = Order::factory()->shipped()->create([
         'user_id' => $customer->id,
-        'store_id' => $storeB->id,
         'order_number' => 'KSM-20260901-2222',
         'created_at' => now()->subDays(60),
     ]);
@@ -113,7 +107,6 @@ test('customer can buy again from past order and skips out-of-stock products', f
 
     $order = Order::factory()->completed()->create([
         'user_id' => $customer->id,
-        'store_id' => $available->store_id,
     ]);
 
     OrderItem::factory()->create([
@@ -190,7 +183,6 @@ test('customer can confirm shipped order as received and submit verified review 
 
     $order = Order::factory()->shipped()->create([
         'user_id' => $customer->id,
-        'store_id' => $product->store_id,
     ]);
 
     $orderItem = OrderItem::factory()->create([

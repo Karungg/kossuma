@@ -1,6 +1,6 @@
 # Design System — Kossuma Kota Bogor (`DESIGN.md`)
 
-Dokumen ini merupakan *single source of truth* untuk sistem desain antarmuka pada aplikasi **Kossuma Kota Bogor** (Koperasi Usaha Persaudaraan Muslimah Kota Bogor — Belanja Kuliner Halal & Produk UMKM Lokal), disusun berdasarkan implementasi aktual di kode saat ini — mencakup area **Storefront/Katalog** (`/`, `/products/*`, `/about`, `/blog`), **Transaksi Pelanggan** (`/cart`, `/checkout`, `/checkout/payment`), dan **Autentikasi** (`/login`, `/register`, `/forgot-password`, dll.).
+Dokumen ini merupakan *single source of truth* untuk sistem desain antarmuka pada aplikasi **Kossuma Bogor** (Koperasi Usaha Persaudaraan Muslimah Kota Bogor — Belanja Kuliner Halal & Produk Pilihan Resmi), disusun berdasarkan implementasi aktual di kode saat ini — mencakup area **Storefront/Katalog** (`/`, `/products/*`, `/about`, `/blog`), **Transaksi Pelanggan** (`/cart`, `/checkout`, `/checkout/payment`), dan **Autentikasi** (`/login`, `/register`, `/forgot-password`, dll.).
 
 > **Aturan Eksekusi untuk AI Agent**: Saat merancang, membuat, mengaudit, atau merefaktor halaman/komponen UI, AI **wajib** membaca dokumen ini secara menyeluruh, mematuhi protokol di `.agents/rules/design-system.md`, serta memeriksa minimal satu file komponen acuan pada **Bab 7** sebelum menulis kode.
 
@@ -8,11 +8,11 @@ Dokumen ini merupakan *single source of truth* untuk sistem desain antarmuka pad
 
 ## 1. Filosofi Desain & Identitas Visual
 
-Aplikasi ini menggunakan gaya **Clean & Seamless Community Marketplace** yang menggabungkan kanvas halaman terang yang tenang (`#F8F9FB`), kartu katalog produk *seamless* (tanpa bingkai/bayangan di sekeliling kartu sehingga foto dan teks langsung menyatu dengan latar belakang), serta kontainer transaksi putih bersih (`#FFFFFF`) yang mudah dipahami sekali lihat oleh semua kalangan pengguna, termasuk ibu rumah tangga dan pelaku UMKM.
+Aplikasi ini menggunakan gaya **Clean & Seamless Community Store** yang menggabungkan kanvas halaman terang yang tenang (`#F8F9FB`), kartu katalog produk *seamless* (tanpa bingkai/bayangan di sekeliling kartu sehingga foto dan teks langsung menyatu dengan latar belakang), serta kontainer transaksi putih bersih (`#FFFFFF`) yang mudah dipahami sekali lihat oleh semua kalangan pengguna, termasuk ibu rumah tangga dan anggota koperasi.
 
 - **Light-Mode First Clarity**: Seluruh halaman depan, transaksi, dan autentikasi mengutamakan permukaan terang (*light surface*) dengan kontras teks tinggi agar foto kuliner dan informasi harga tampil jernih serta menggugah selera.
 - **Dual-Accent Visual Hierarchy**:
-  - **Ungu Kossuma (`#7D3394` / `brand-600`) — Identitas Utama**: Digunakan untuk tombol aksi utama (CTA), tab kategori aktif, tautan interaktif, fokus input, kotak centang (*checkbox*), serta aksen lembut (`#F0E6F5` / `#E2C9EB`) pada penanda *pre-order* dan informasi toko UMKM.
+  - **Ungu Kossuma (`#7D3394` / `brand-600`) — Identitas Utama**: Digunakan untuk tombol aksi utama (CTA), tab kategori aktif, tautan interaktif, fokus input, kotak centang (*checkbox*), serta aksen lembut (`#F0E6F5` / `#E2C9EB`) pada penanda *pre-order* dan informasi koperasi.
   - **Merah Harga (`#DC2626`) — Fokus Transaksi**: Digunakan secara khusus untuk menampilkan nominal harga produk dan total tagihan belanja agar mata pengguna langsung menangkap informasi harga tanpa distraksi.
 
 ---
@@ -53,7 +53,7 @@ Token warna merek didefinisikan pada blok `@theme` di `resources/css/app.css` (`
 | **Soft Brand Surface** | `#F0E6F5` (`--color-brand-100`) | `bg-[#F0E6F5]` | Latar tab kategori aktif, badge *pre-order*, dan sorotan informasi koperasi |
 | **Skeleton / Muted Well** | `#F3F4F6` / `#F9FAFB` | `bg-gray-100` / `bg-gray-50` | Placeholder gambar produk/artikel dan latar kolom pencarian navbar |
 | **Neutral Border** | `#F3F4F6` / `#E5E7EB` | `border-gray-100` / `border-gray-200` | Garis tepi halus pada kartu kontainer putih, input field, dan pemisah baris |
-| **Brand Accent Border** | `#E2C9EB` (`--color-brand-200`) | `border-[#E2C9EB]` | Garis tepi pada penanda *pre-order*, kartu toko UMKM, dan tombol profil |
+| **Brand Accent Border** | `#E2C9EB` (`--color-brand-200`) | `border-[#E2C9EB]` | Garis tepi pada penanda *pre-order*, sorotan informasi koperasi, dan tombol profil |
 
 ### 3.2. Token Semantik & Status
 
@@ -65,7 +65,7 @@ Token warna merek didefinisikan pada blok `@theme` di `resources/css/app.css` (`
 | **Rating / Warning** | `#F59E0B` | `text-amber-500` / `fill-amber-400` | Ikon bintang ulasan produk dan pemberitahuan batas waktu pembayaran |
 | **Danger / Error** | `#DC2626` | `text-red-600` | Pesan validasi form gagal (`InputError`) dan aksi hapus barang |
 | **Text Primary** | `#1F2937` | `text-[#1F2937]` / `text-gray-900` | Judul halaman, nama produk, dan informasi utama |
-| **Text Secondary** | `#6B7280` | `text-gray-500` / `text-gray-600` | Deskripsi pendukung, label metadata, nama toko, dan kecamatan |
+| **Text Secondary** | `#6B7280` | `text-gray-500` / `text-gray-600` | Deskripsi pendukung, label metadata, kategori produk, dan jumlah terjual |
 | **Text Muted** | `#9CA3AF` | `text-gray-400` | Harga coret sebelum diskon, placeholder input, dan pemisah (`•`) |
 
 ---
@@ -77,7 +77,7 @@ Gunakan kombinasi class permukaan standar berikut agar tampilan antarmuka konsis
 | Kategori Komponen | Resep Class Standar | Radius & Karakteristik Visual |
 | :--- | :--- | :--- |
 | **Kartu Produk Katalog (*Seamless*)** | `flex flex-col h-full bg-transparent border-0 shadow-none` | Tanpa border dan tanpa shadow; foto produk menggunakan `aspect-square bg-gray-100/80 rounded-md sm:rounded-lg overflow-hidden` dan teks langsung menyatu dengan latar `#F8F9FB` |
-| **Kartu Kontainer Utama** | `bg-white rounded-2xl border border-gray-100 shadow-xs` | `rounded-2xl` (16px); digunakan untuk grup toko di keranjang, panel checkout, kartu ringkasan belanja, dan kartu autentikasi |
+| **Kartu Kontainer Utama** | `bg-white rounded-2xl border border-gray-100 shadow-xs` | `rounded-2xl` (16px); digunakan untuk daftar barang di keranjang, panel checkout, kartu ringkasan belanja, dan kartu autentikasi |
 | **Sub-Header / Breadcrumb Bar** | `bg-white rounded-xl px-4 py-3 border border-gray-100 shadow-2xs` | `rounded-xl` (12px); bilah penunjuk halaman dengan tombol kembali berbentuk pill (`rounded-full bg-gray-100`) |
 | **Input Field Form** | `h-11 rounded-xl border-gray-200 focus-visible:border-[#7D3394] focus-visible:ring-[#7D3394]/20` | `rounded-xl` (12px); tinggi nyaman disentuh (`44px`) dengan cincin fokus ungu lembut |
 | **Search Bar Navbar** | `w-full h-11 pl-11 pr-4 rounded-full bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-[#7D3394]` | `rounded-full`; kolom pencarian utama pada header |
@@ -103,7 +103,7 @@ Gunakan kombinasi class permukaan standar berikut agar tampilan antarmuka konsis
 <article className="rounded-2xl border bg-white p-4 shadow-md">
     <span className="text-xs font-bold uppercase text-purple-700">PRE-ORDER</span>
     <h3 className="font-bold uppercase text-gray-900">{product.title}</h3>
-    <p className="font-bold text-gray-600">{product.storeName}</p>
+    <p className="font-bold text-gray-600">{product.categoryName}</p>
 </article>
 
 // Baik: Kartu seamless menyatu dengan latar, tanpa uppercase, judul reguler yang nyaman dibaca, dan harga sebagai fokus utama
@@ -118,7 +118,7 @@ Gunakan kombinasi class permukaan standar berikut agar tampilan antarmuka konsis
         {formatRupiah(product.price)}
     </span>
     <span className="text-[11px] text-gray-400 truncate">
-        {product.storeName} • {product.storeDistrict}
+        {product.categoryName}
     </span>
 </article>
 ```
@@ -134,7 +134,7 @@ Gunakan kombinasi class permukaan standar berikut agar tampilan antarmuka konsis
 | **Harga Utama (Detail / Total)** | `text-2xl` (`24px`) | `text-xl` (`20px`) | `font-extrabold` (800) | Harga produk di halaman detail & total tagihan akhir |
 | **Harga di Kartu Katalog** | `text-base` (`16px`) | `text-sm` (`14px`) | `font-extrabold` (800) | Nominal harga merah `#DC2626` pada kartu katalog |
 | **Teks Isi (Body & Form Label)** | `text-sm` (`14px`) | `text-sm` (`14px`) | `font-normal` / `font-medium` | Deskripsi produk, alamat pengiriman, dan label input form |
-| **Metadata Kartu & Navigasi Atas** | `text-[11px]` – `text-xs` | `text-[11px]` – `text-xs` | `font-normal` / `font-medium` | Rating, jumlah terjual, nama toko UMKM, kecamatan, dan top bar |
+| **Metadata Kartu & Navigasi Atas** | `text-[11px]` – `text-xs` | `text-[11px]` – `text-xs` | `font-normal` / `font-medium` | Rating, jumlah terjual, kategori produk, dan top bar |
 
 ### 5.3. Konfigurasi Font Global (`resources/css/app.css`)
 - **Font Family**: `'Plus Jakarta Sans', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif` didefinisikan pada variabel `--font-sans` di dalam `@theme` pada `resources/css/app.css`.
@@ -148,7 +148,7 @@ Gunakan kombinasi class permukaan standar berikut agar tampilan antarmuka konsis
   - **Mikro (di dalam baris informasi / harga / rating)**: `gap-1` hingga `gap-1.5` (`4px–6px`).
   - **Komponen (di dalam kartu putih / form)**: padding kartu `p-5 sm:p-6` (atau `p-6 sm:p-8` untuk kartu autentikasi), jarak antar field `gap-4` hingga `gap-5`.
   - **Makro (antar seksi halaman di dalam kontainer utama)**: `py-6 flex flex-col gap-6 sm:gap-8`.
-- **Larangan *Box-in-Box***: Jangan membungkus informasi deskripsi, rincian toko, atau subtotal dengan kartu berbingkai (`border` + `shadow` + `p-6`) di dalam kartu lain yang sudah memiliki bingkai. Gunakan garis pemisah tipis (`border-t border-gray-100 pt-4`) untuk membagi bagian di dalam satu kartu yang sama.
+- **Larangan *Box-in-Box***: Jangan membungkus informasi deskripsi, metadata produk, atau subtotal dengan kartu berbingkai (`border` + `shadow` + `p-6`) di dalam kartu lain yang sudah memiliki bingkai. Gunakan garis pemisah tipis (`border-t border-gray-100 pt-4`) untuk membagi bagian di dalam satu kartu yang sama.
 
 ```tsx
 // Buruk: Box-in-box berlapis yang mempersempit ruang baca di layar ponsel
@@ -196,9 +196,9 @@ Sebelum membuat atau memodifikasi halaman, **wajib periksa (`read_file`) file ac
 ### A. Beranda & Katalog Produk (Storefront Exploration)
 - **File Acuan**: `resources/js/pages/home/index.tsx`, `resources/js/pages/home/components/product-card.tsx`, `resources/js/pages/home/components/hero-banner.tsx`, `resources/js/pages/home/components/category-tabs.tsx`.
 - **Struktur**:
-  1. `HeroBanner`: Banner sambutan utama dengan proposisi nilai kuliner halal UMKM Kota Bogor.
+  1. `HeroBanner`: Banner sambutan utama dengan proposisi nilai kuliner halal & produk resmi Kossuma Bogor.
   2. `CategoryTabs`: Baris filter kategori yang dapat digulir horizontal dengan tab aktif berwarna `bg-[#F0E6F5] text-[#7D3394]`.
-  3. Grid Produk 6 Kolom (`xl:grid-cols-6`): Merender `ProductCard` *seamless* (foto 1:1 `rounded-md sm:rounded-lg`, badge `Pre-order` opsional di kiri atas foto, judul reguler 2 baris, harga merah `font-extrabold`, rating bintang, dan nama toko UMKM + kecamatan).
+  3. Grid Produk 6 Kolom (`xl:grid-cols-6`): Merender `ProductCard` *seamless* (foto 1:1 `rounded-md sm:rounded-lg`, badge `Pre-order` opsional di kiri atas foto, judul reguler 2 baris, harga merah `font-extrabold`, rating bintang, jumlah terjual, dan nama kategori produk).
   4. Paginasi Inkremental: Penanda jumlah produk yang tampil (`Menampilkan X dari Y produk`) dan tombol **Muat Lebih Banyak** (+18 produk per klik).
 
 ### B. Detail Produk (3-Column / Sticky Action Pod)
@@ -207,16 +207,16 @@ Sebelum membuat atau memodifikasi halaman, **wajib periksa (`read_file`) file ac
   1. Sub-header kembali ke katalog (`Kembali` + breadcrumb ringkas).
   2. Layout 12 kolom pada desktop (`lg:grid-cols-12 gap-6 lg:gap-8 items-start`):
      - Kiri (`lg:col-span-4 lg:sticky lg:top-32`): `GalleryShowcase` (foto utama 1:1 + deretan *thumbnail*).
-     - Tengah (`lg:col-span-5`): `ProductInfoPanel` & `ProductAccordions` (judul produk, harga, info toko UMKM, rincian penyajian/penyimpanan).
+     - Tengah (`lg:col-span-5`): `ProductInfoPanel` & `ProductAccordions` (judul produk, harga, badge kategori, rincian penyajian/penyimpanan).
      - Kanan (`lg:col-span-3 lg:sticky lg:top-32`): `PurchaseActionPod` (pengaturan jumlah barang, catatan pesanan, subtotal, tombol **+ Keranjang** dan **Beli Langsung**; berubah menjadi bilah bawah tetap `fixed bottom-0 z-40` di layar ponsel).
   3. Bagian bawah: `ProductReviews` dan `RelatedProducts`.
 
 ### C. Alur Transaksi Pelanggan (Keranjang, Checkout & Pembayaran)
-- **File Acuan**: `resources/js/pages/customer/cart/index.tsx`, `resources/js/pages/customer/cart/components/store-cart-group.tsx`, `resources/js/pages/customer/cart/components/order-summary-card.tsx`, `resources/js/pages/customer/checkout/index.tsx`, `resources/js/pages/customer/payment/index.tsx`.
+- **File Acuan**: `resources/js/pages/customer/cart/index.tsx`, `resources/js/pages/customer/cart/components/cart-item-list.tsx`, `resources/js/pages/customer/cart/components/order-summary-card.tsx`, `resources/js/pages/customer/checkout/index.tsx`, `resources/js/pages/customer/payment/index.tsx`.
 - **Struktur**:
   1. **Halaman Keranjang (`/cart`)**:
      - `CartBreadcrumbBar` di bagian atas.
-     - Daftar barang yang dikelompokkan per toko UMKM (`StoreCartGroup`) di kiri (`lg:col-span-8`).
+     - Daftar barang terpadu (`CartItemList`) di kiri (`lg:col-span-8`).
      - `OrderSummaryCard` di kanan (`lg:col-span-4 lg:sticky lg:top-32`) yang **hanya** menampilkan total harga barang, diskon produk yang sudah aktif, estimasi subtotal, dan tombol **Lanjut ke Checkout** (tanpa form alamat, kurir, voucher, atau metode bayar).
   2. **Halaman Checkout (`/checkout`)**:
      - Memuat pemilihan alamat pengiriman (beserta dialog pilih/tambah alamat), opsi pengiriman per metode (Instan, Sameday, Ambil di Gerai), input kode voucher/promo, pemilihan metode pembayaran (QRIS, Transfer VA Bank, COD), dan ringkasan tagihan akhir untuk membuat pesanan.
@@ -252,7 +252,7 @@ Sebelum membuat atau memodifikasi halaman, **wajib periksa (`read_file`) file ac
 - **Navigasi Route Berbasis Wayfinder**:
   - Dilarang menulis string URL secara manual (`href="/cart"` atau `href="/login"`). Selalu impor helper route dari `@/routes` (contoh: `href={home()}`, `href={cart()}`, `href={login()}`, `href={showProduct({ slug: product.slug })}`).
 - **Penggunaan Ikon (`lucide-react`)**:
-  - Gunakan ikon hanya jika memperjelas fungsi kontrol (pencarian, keranjang, panah kembali, bintang rating, lokasi toko). Jangan menaruh ikon dekoratif pada setiap judul paragraf atau baris tabel.
+  - Gunakan ikon hanya jika memperjelas fungsi kontrol (pencarian, keranjang, panah kembali, bintang rating, lokasi gerai). Jangan menaruh ikon dekoratif pada setiap judul paragraf atau baris tabel.
 
 ---
 

@@ -200,10 +200,10 @@ export default function CustomerOrdersPage({
 
     return (
         <HomeLayout>
-            <Head title="Daftar Pembelian - Kossuma Kota Bogor">
+            <Head title="Daftar Pembelian - Kossuma Bogor">
                 <meta
                     name="description"
-                    content="Pantau riwayat pembelian, lacak pengiriman, tulis ulasan, dan belanja kembali produk UMKM Kossuma Kota Bogor."
+                    content="Pantau riwayat pembelian, lacak pengiriman, tulis ulasan, dan belanja kembali produk Kossuma Bogor."
                 />
             </Head>
 
@@ -253,7 +253,7 @@ export default function CustomerOrdersPage({
                         <p className="max-w-md text-sm text-gray-500">
                             {hasActiveFilters
                                 ? 'Coba ubah kata kunci pencarian, status pesanan, atau rentang tanggal yang dipilih.'
-                                : 'Yuk mulai belanja kuliner halal dan aneka produk segar dari UMKM binaan Kossuma Kota Bogor.'}
+                                : 'Yuk mulai belanja kuliner halal dan aneka produk segar dari Kossuma Bogor.'}
                         </p>
                         {hasActiveFilters ? (
                             <button

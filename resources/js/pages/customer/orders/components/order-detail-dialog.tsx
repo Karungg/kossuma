@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { MapPin, Receipt, Store, Truck } from 'lucide-react';
+import { MapPin, Receipt, ShoppingBag, Truck } from 'lucide-react';
 import {
     Dialog,
     DialogContent,
@@ -50,8 +50,8 @@ export function OrderDetailDialog({ order, onClose }: OrderDetailDialogProps) {
 
                         <div className="flex flex-col gap-3 border-b border-gray-100 pb-4">
                             <div className="flex items-center gap-2 font-bold text-gray-900">
-                                <Store className="h-4 w-4 text-[#7D3394]" />
-                                <span>{order.store.name}</span>
+                                <ShoppingBag className="h-4 w-4 text-[#7D3394]" />
+                                <span>Kossuma Bogor</span>
                             </div>
 
                             <div className="flex flex-col gap-3">

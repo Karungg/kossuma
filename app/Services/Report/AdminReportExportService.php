@@ -18,7 +18,7 @@ class AdminReportExportService
         'all' => 'Laporan Operasional Lengkap',
         'sales' => 'Laporan Penjualan dan Keuangan',
         'products' => 'Laporan Performa Produk dan Stok',
-        'stores' => 'Laporan Toko UMKM dan Kategori',
+        'categories' => 'Laporan Kategori Produk',
         'operations' => 'Laporan Pelanggan, Pemenuhan, dan Ulasan',
     ];
 
@@ -43,7 +43,7 @@ class AdminReportExportService
         $slugPrefix = match ($normalizedScope) {
             'sales' => 'laporan-penjualan',
             'products' => 'laporan-produk',
-            'stores' => 'laporan-toko-kategori',
+            'categories' => 'laporan-kategori-produk',
             'operations' => 'laporan-operasional-ulasan',
             default => 'laporan-operasional-lengkap',
         };
@@ -74,7 +74,7 @@ class AdminReportExportService
     {
         $sheet = match ($scope) {
             'products' => $this->buildProductsSheet($reportData),
-            'stores' => $this->buildStoresSheet($reportData),
+            'categories' => $this->buildCategoriesSheet($reportData),
             'operations' => $this->buildCustomersSheet($reportData),
             default => $this->buildSalesSheet($reportData),
         };
@@ -110,8 +110,7 @@ class AdminReportExportService
                 $this->buildProductsSheet($reportData),
                 $this->buildLowStockSheet($reportData),
             ],
-            'stores' => [
-                $this->buildStoresSheet($reportData),
+            'categories' => [
                 $this->buildCategoriesSheet($reportData),
             ],
             'operations' => [
@@ -122,7 +121,6 @@ class AdminReportExportService
                 $this->buildSummarySheet($reportData),
                 $this->buildSalesSheet($reportData),
                 $this->buildProductsSheet($reportData),
-                $this->buildStoresSheet($reportData),
                 $this->buildCategoriesSheet($reportData),
                 $this->buildCustomersSheet($reportData),
                 $this->buildReviewsSheet($reportData),
@@ -285,7 +283,6 @@ class AdminReportExportService
             $rows[] = [
                 (string) $product['name'],
                 (string) $product['category_name'],
-                (string) $product['store_name'],
                 (int) $product['sold_qty'],
                 (int) $product['orders_count'],
                 (int) $product['revenue'],
@@ -303,7 +300,6 @@ class AdminReportExportService
             'headers' => [
                 'Nama Produk',
                 'Kategori',
-                'Toko UMKM',
                 'Unit Terjual',
                 'Jumlah Pesanan',
                 'Omzet Produk (Rp)',
@@ -328,7 +324,6 @@ class AdminReportExportService
             $rows[] = [
                 (string) $product['name'],
                 (string) $product['category_name'],
-                (string) $product['store_name'],
                 (int) $product['price'],
                 (int) $product['stock'],
                 $product['stock'] === 0 ? 'Stok Habis' : 'Stok Menipis',
@@ -337,48 +332,7 @@ class AdminReportExportService
 
         return [
             'name' => 'Stok Menipis',
-            'headers' => ['Nama Produk', 'Kategori', 'Toko UMKM', 'Harga (Rp)', 'Sisa Stok', 'Status Stok'],
-            'rows' => $rows,
-        ];
-    }
-
-    /**
-     * @param  array<string, mixed>  $reportData
-     * @return array{name: string, headers: list<string>, rows: list<list<int|float|string>>}
-     */
-    private function buildStoresSheet(array $reportData): array
-    {
-        $rows = [];
-
-        foreach ($reportData['storesAndCategories']['stores'] as $store) {
-            $rows[] = [
-                (string) $store['name'],
-                (string) $store['location'],
-                (int) $store['orders_count'],
-                (int) $store['completed_count'],
-                (int) $store['cancelled_count'],
-                $store['completion_rate'].'%',
-                (int) $store['items_sold'],
-                (int) $store['revenue'],
-                (int) $store['average_order_value'],
-                (int) $store['active_products_count'],
-            ];
-        }
-
-        return [
-            'name' => 'Toko UMKM',
-            'headers' => [
-                'Nama Toko UMKM',
-                'Lokasi',
-                'Pesanan',
-                'Selesai',
-                'Batal',
-                'Tingkat Selesai',
-                'Unit Terjual',
-                'Omzet (Rp)',
-                'Rata-rata Pesanan (Rp)',
-                'Produk Aktif',
-            ],
+            'headers' => ['Nama Produk', 'Kategori', 'Harga (Rp)', 'Sisa Stok', 'Status Stok'],
             'rows' => $rows,
         ];
     }
@@ -391,7 +345,7 @@ class AdminReportExportService
     {
         $rows = [];
 
-        foreach ($reportData['storesAndCategories']['categories'] as $category) {
+        foreach ($reportData['categoriesReport']['categories'] as $category) {
             $rows[] = [
                 (string) $category['name'],
                 (int) $category['products_count'],

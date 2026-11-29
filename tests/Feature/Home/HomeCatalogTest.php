@@ -2,7 +2,6 @@
 
 use App\Models\Category\Category;
 use App\Models\Product\Product;
-use App\Models\Store\Store;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -11,14 +10,9 @@ test('home renders active storefront products and categories from backend while 
 
     $catFrozen = Category::factory()->create(['name' => 'Frozen Food', 'slug' => 'frozen-food']);
     $catKue = Category::factory()->create(['name' => 'Kue Basah', 'slug' => 'kue-basah']);
-    $store = Store::factory()->create([
-        'name' => 'Dapur Ummi Salma',
-        'location' => 'Tanah Sareal, Kota Bogor',
-    ]);
 
     $activeProduct = Product::factory()->create([
         'category_id' => $catFrozen->id,
-        'store_id' => $store->id,
         'name' => 'Kaki Naga Ayam',
         'slug' => 'kaki-naga-ayam',
         'price' => 28000,
@@ -37,7 +31,6 @@ test('home renders active storefront products and categories from backend while 
 
     Product::factory()->inactive()->create([
         'category_id' => $catKue->id,
-        'store_id' => $store->id,
         'name' => 'Produk Nonaktif',
         'slug' => 'produk-nonaktif',
     ]);
@@ -56,26 +49,22 @@ test('home renders active storefront products and categories from backend while 
             ->where('catalog.total', 1)
             ->where('catalog.has_more', false)
             ->where('catalog.data.0.slug', 'kaki-naga-ayam')
-            ->where('catalog.data.0.storeDistrict', 'Tanah Sareal')
+            ->where('catalog.data.0.categoryName', 'Frozen Food')
             ->where('catalog.data.0.imageUrl', '/assets/images/products/kaki-naga-ayam.jpg')
             ->where('catalog.data.0.imageFullUrl', '/assets/images/products/kaki-naga-ayam.jpg'));
 });
 
-test('home supports category filtering, search across name description and store, and incremental pagination', function () {
+test('home supports category filtering, search across name description and category, and incremental pagination', function () {
     $catFrozen = Category::factory()->create(['name' => 'Frozen Food', 'slug' => 'frozen-food']);
     $catLauk = Category::factory()->create(['name' => 'Lauk Matang', 'slug' => 'lauk-matang']);
-    $storeA = Store::factory()->create(['name' => 'Pawon Ibu Fatimah']);
-    $storeB = Store::factory()->create(['name' => 'Warung Teh Rina']);
 
     Product::factory()->count(20)->create([
         'category_id' => $catFrozen->id,
-        'store_id' => $storeA->id,
         'is_active' => true,
     ]);
 
     Product::factory()->create([
         'category_id' => $catLauk->id,
-        'store_id' => $storeB->id,
         'name' => 'Rendang Sapi Minang',
         'description' => 'Rempah asli khas Padang dimasak santan murni.',
         'is_active' => true,
@@ -97,10 +86,10 @@ test('home supports category filtering, search across name description and store
             ->where('catalog.has_more', false)
             ->has('catalog.data', 2));
 
-    $this->get(route('home', ['search' => 'Teh Rina']))
+    $this->get(route('home', ['search' => 'santan murni']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('filters.search', 'Teh Rina')
+            ->where('filters.search', 'santan murni')
             ->where('catalog.total', 1)
             ->where('catalog.data.0.title', 'Rendang Sapi Minang'));
 
@@ -128,11 +117,9 @@ test('product detail resolves full and thumbnail image urls across local, storag
     Storage::disk('public')->put('products/thumbs/sample.webp', 'thumb-bytes');
 
     $category = Category::factory()->create(['name' => 'Frozen Food', 'slug' => 'frozen-food']);
-    $store = Store::factory()->create(['name' => 'Dapur Muslimah']);
 
     $product = Product::factory()->create([
         'category_id' => $category->id,
-        'store_id' => $store->id,
         'slug' => 'risol-mayo-spesial',
         'is_active' => true,
     ]);

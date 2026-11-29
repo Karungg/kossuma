@@ -87,7 +87,6 @@ export type RecentPurchaseActivity = {
     payment_status: string;
     event_title: string;
     customer_name: string;
-    store_name: string;
     primary_item_name: string;
     other_items_count: number;
     total_quantity: number;
@@ -100,7 +99,7 @@ export type RecentPurchaseActivity = {
 export type DashboardTopProduct = {
     id: number;
     name: string;
-    store_name: string;
+    category_name: string;
     image_url: string | null;
     sold_qty: number;
     revenue: number;
@@ -110,24 +109,15 @@ export type DashboardTopProduct = {
 export type DashboardLowStockProduct = {
     id: number;
     name: string;
-    store_name: string;
+    category_name: string;
     image_url: string | null;
     stock: number;
     price: number;
 };
 
-export type DashboardTopStore = {
-    id: number;
-    name: string;
-    location: string;
-    orders_count: number;
-    revenue: number;
-};
-
 export type DashboardRecentReview = {
     id: number;
     product_name: string;
-    store_name: string;
     author_name: string;
     rating: number;
     comment: string;
@@ -138,7 +128,6 @@ export type DashboardRecentReview = {
 export type DashboardHighlights = {
     topProducts: DashboardTopProduct[];
     lowStockProducts: DashboardLowStockProduct[];
-    topStores: DashboardTopStore[];
     recentReviews: DashboardRecentReview[];
 };
 

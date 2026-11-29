@@ -24,8 +24,6 @@ interface CartServiceInterface
 
     public function toggleItemSelection(Cart $cart, CartItem $item, bool $isSelected): void;
 
-    public function toggleStoreSelection(Cart $cart, int $storeId, bool $isSelected): void;
-
     public function toggleAllSelection(Cart $cart, bool $isSelected): void;
 
     public function removeItem(Cart $cart, CartItem $item): void;

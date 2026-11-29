@@ -26,7 +26,6 @@ return new class extends Migration
         Schema::table('orders', function (Blueprint $table) {
             $table->index(['status', 'created_at']);
             $table->index(['payment_status', 'created_at']);
-            $table->index(['store_id', 'status']);
         });
     }
 
@@ -35,7 +34,6 @@ return new class extends Migration
         Schema::table('orders', function (Blueprint $table) {
             $table->dropIndex(['status', 'created_at']);
             $table->dropIndex(['payment_status', 'created_at']);
-            $table->dropIndex(['store_id', 'status']);
         });
 
         Schema::table('order_status_histories', function (Blueprint $table) {

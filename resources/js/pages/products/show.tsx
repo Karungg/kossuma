@@ -17,7 +17,7 @@ interface ProductShowPageProps {
 export default function ProductShowPage({ product }: ProductShowPageProps) {
     return (
         <HomeLayout>
-            <Head title={`${product.name} - Kossuma Kota Bogor`}>
+            <Head title={`${product.name} - Kossuma Bogor`}>
                 <meta name="description" content={product.description} />
             </Head>
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-6 sm:px-6 lg:px-8">

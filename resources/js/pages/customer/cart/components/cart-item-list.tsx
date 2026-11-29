@@ -1,16 +1,14 @@
 import { Link } from '@inertiajs/react';
-import { AlertCircle, MapPin, Trash2 } from 'lucide-react';
+import { AlertCircle, Trash2 } from 'lucide-react';
 import { QuantityStepper } from '@/components/commerce';
 import { StorefrontImage } from '@/components/media';
 import { show as showProduct } from '@/routes/products';
-import type { CartItem, StoreGroup } from '../types';
+import type { CartItem } from '../types';
 
-interface StoreCartGroupProps {
-    store: StoreGroup;
+interface CartItemListProps {
     items: CartItem[];
     deletingItemIds: Record<string, boolean>;
     isGlobalBusy: boolean;
-    onToggleStore: (storeId: string, checked: boolean) => void;
     onToggleItem: (item: CartItem) => void;
     onSetQuantity: (item: CartItem, nextQuantity: number) => void;
     onExceedStateChange: (itemId: string, isExceeding: boolean) => void;
@@ -21,60 +19,21 @@ function formatRupiah(value: number): string {
     return 'Rp' + value.toLocaleString('id-ID');
 }
 
-export function StoreCartGroup({
-    store,
+export function CartItemList({
     items,
     deletingItemIds,
     isGlobalBusy,
-    onToggleStore,
     onToggleItem,
     onSetQuantity,
     onExceedStateChange,
     onRemoveItem,
-}: StoreCartGroupProps) {
+}: CartItemListProps) {
     if (items.length === 0) {
         return null;
     }
 
-    const availableItems = items.filter((item) => item.isAvailable);
-    const hasAvailableItems = availableItems.length > 0;
-    const isStoreChecked =
-        hasAvailableItems && availableItems.every((item) => item.isSelected);
-
     return (
-        <div className="flex flex-col gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-xs">
-            <div className="-mx-5 -mt-5 flex flex-wrap items-center justify-between gap-2 rounded-t-2xl border-b border-gray-100 bg-gray-50/70 px-5 pt-4 pb-3.5">
-                <label
-                    className={`flex items-center gap-3 select-none ${
-                        hasAvailableItems && !isGlobalBusy
-                            ? 'cursor-pointer'
-                            : 'cursor-not-allowed opacity-60'
-                    }`}
-                >
-                    <input
-                        type="checkbox"
-                        checked={isStoreChecked}
-                        disabled={!hasAvailableItems || isGlobalBusy}
-                        onChange={(event) =>
-                            onToggleStore(store.id, event.target.checked)
-                        }
-                        aria-label={`Pilih semua produk tersedia dari ${store.name}`}
-                        className="h-4 w-4 cursor-pointer rounded text-[#7D3394] accent-[#7D3394] focus:ring-[#7D3394] disabled:cursor-not-allowed"
-                    />
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
-                        <span className="text-sm font-bold text-gray-900 sm:text-base">
-                            {store.name}
-                        </span>
-                        <div className="flex items-center gap-1 text-xs text-gray-500">
-                            <MapPin className="h-3.5 w-3.5 text-[#7D3394]" />
-                            <span>
-                                {store.district}, {store.city}
-                            </span>
-                        </div>
-                    </div>
-                </label>
-            </div>
-
+        <div className="flex flex-col rounded-2xl border border-gray-100 bg-white p-5 shadow-xs sm:p-6">
             <div className="flex flex-col divide-y divide-gray-100">
                 {items.map((item) => {
                     const itemSubtotal = item.price * item.quantity;

@@ -34,7 +34,6 @@ class UpdateProductRequest extends FormRequest
 
         return [
             'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'store_id' => ['required', 'integer', 'exists:stores,id'],
             'name' => ['required', 'string', 'max:200'],
             'slug' => ['nullable', 'string', 'max:220', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('products', 'slug')->ignore($productId)],
             'description' => ['required', 'string', 'max:5000'],
@@ -67,7 +66,6 @@ class UpdateProductRequest extends FormRequest
     {
         return [
             'category_id.required' => 'Kategori produk wajib dipilih.',
-            'store_id.required' => 'Toko UMKM wajib dipilih.',
             'name.required' => 'Nama produk wajib diisi.',
             'slug.regex' => 'Format slug hanya boleh huruf kecil, angka, dan tanda hubung.',
             'slug.unique' => 'Slug produk sudah digunakan.',
