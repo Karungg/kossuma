@@ -2,13 +2,13 @@ import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { dashboard } from '@/routes/admin';
 import { exportMethod, index as reportsIndex } from '@/routes/admin/reports';
+import { ReportCategoriesTab } from './components/report-categories-tab';
 import { ReportFilterBar } from './components/report-filter-bar';
 import { ReportKpiCards } from './components/report-kpi-cards';
 import { ReportOperationsReviewsTab } from './components/report-operations-reviews-tab';
 import { ReportOverviewTab } from './components/report-overview-tab';
 import { ReportProductsTab } from './components/report-products-tab';
 import { ReportSalesTab } from './components/report-sales-tab';
-import { ReportStoresCategoriesTab } from './components/report-stores-categories-tab';
 import type {
     AdminReportPageProps,
     ReportExportFormat,
@@ -21,7 +21,7 @@ const REPORT_TABS: Array<{ id: ReportTab; label: string }> = [
     { id: 'overview', label: 'Ringkasan' },
     { id: 'sales', label: 'Penjualan & Keuangan' },
     { id: 'products', label: 'Produk & Stok' },
-    { id: 'stores', label: 'Toko UMKM & Kategori' },
+    { id: 'categories', label: 'Kategori Produk' },
     { id: 'operations', label: 'Pelanggan, Pemenuhan & Ulasan' },
 ];
 
@@ -51,10 +51,6 @@ function buildQueryFromFilters(
         query.date_to = filters.date_to;
     }
 
-    if (filters.store_id !== '') {
-        query.store_id = filters.store_id;
-    }
-
     if (filters.category_id !== '') {
         query.category_id = filters.category_id;
     }
@@ -74,7 +70,7 @@ export default function AdminReportsPage({
     overview,
     salesTimeline,
     products,
-    storesAndCategories,
+    categoriesReport,
     operationsAndReviews,
 }: AdminReportPageProps) {
     const [currentTab, setCurrentTab] = useState<ReportTab>(activeTab);
@@ -128,7 +124,6 @@ export default function AdminReportsPage({
             year: filters.year,
             date_from: filters.date_from,
             date_to: filters.date_to,
-            store_id: filters.store_id !== '' ? Number(filters.store_id) : null,
             category_id:
                 filters.category_id !== '' ? Number(filters.category_id) : null,
             payment_method:
@@ -228,8 +223,8 @@ export default function AdminReportsPage({
                     <ReportProductsTab products={products} />
                 )}
 
-                {currentTab === 'stores' && (
-                    <ReportStoresCategoriesTab data={storesAndCategories} />
+                {currentTab === 'categories' && (
+                    <ReportCategoriesTab data={categoriesReport} />
                 )}
 
                 {currentTab === 'operations' && (

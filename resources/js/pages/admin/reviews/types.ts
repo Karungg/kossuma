@@ -14,7 +14,6 @@ export type ReviewSortField = 'created_at' | 'rating';
 
 export type ReviewColumnKey =
     | 'product'
-    | 'store'
     | 'author_name'
     | 'order_number'
     | 'rating'
@@ -27,7 +26,6 @@ export type ReviewColumnVisibility = Record<ReviewColumnKey, boolean>;
 
 export const REVIEW_COLUMNS: DataTableColumnDef<ReviewColumnKey>[] = [
     { key: 'product', label: 'Produk', defaultVisible: true },
-    { key: 'store', label: 'Toko UMKM', defaultVisible: true },
     { key: 'author_name', label: 'Pembeli', defaultVisible: true },
     { key: 'order_number', label: 'Nomor Pesanan', defaultVisible: true },
     { key: 'rating', label: 'Rating', defaultVisible: true },
@@ -43,7 +41,6 @@ export type AdminReviewRow = {
     product_name: string;
     product_slug: string | null;
     product_image_url: string | null;
-    store_name: string;
     order_id: number | null;
     order_number: string | null;
     author_name: string;
@@ -75,13 +72,11 @@ export type AdminReviewStats = {
 
 export type AdminReviewFilterOptions = {
     products: Array<{ id: number; name: string }>;
-    stores: Array<{ id: number; name: string }>;
 };
 
 export type AdminReviewFilters = {
     search?: string | null;
     product_id?: string | number | null;
-    store_id?: string | number | null;
     rating?: ReviewRatingFilter | null;
     visibility?: ReviewVisibilityFilter | null;
     reply_status?: ReviewReplyStatusFilter | null;

@@ -55,7 +55,6 @@ export default function ProductsIndex({
                     columns,
                     search: activeFilters.search,
                     category_id: activeFilters.category_id,
-                    store_id: activeFilters.store_id,
                     status: activeFilters.status,
                     stock_status: activeFilters.stock_status,
                     preorder_status: activeFilters.preorder_status,
@@ -73,7 +72,6 @@ export default function ProductsIndex({
     const handleResetFilters = () => {
         table.applyQuery({
             category_id: null,
-            store_id: null,
             status: null,
             stock_status: null,
             preorder_status: null,
@@ -90,8 +88,8 @@ export default function ProductsIndex({
                         Kelola Produk
                     </h1>
                     <p className="text-sm text-gray-500">
-                        Kelola katalog produk UMKM, foto, stok, harga, ekspor,
-                        dan impor massal Kossuma.
+                        Kelola katalog produk, foto, stok, harga, ekspor, dan
+                        impor massal Kossuma Bogor.
                     </p>
                 </div>
 

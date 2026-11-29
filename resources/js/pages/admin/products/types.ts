@@ -13,7 +13,6 @@ export type ProductOptionItem = {
 
 export type ProductFormOptions = {
     categories: ProductOptionItem[];
-    stores: ProductOptionItem[];
 };
 
 export type ProductImageItem = {
@@ -37,7 +36,6 @@ export type ProductSpecificationItem = {
 export type ProductItem = {
     id: number;
     category_id: number;
-    store_id: number;
     name: string;
     slug: string;
     description: string;
@@ -58,7 +56,6 @@ export type ProductItem = {
     created_at: string;
     updated_at: string;
     category?: ProductOptionItem | null;
-    store?: ProductOptionItem | null;
     primary_image?: ProductImageItem | null;
     images?: ProductImageItem[];
 };
@@ -82,7 +79,6 @@ export type ProductColumnKey =
     | 'name'
     | 'slug'
     | 'category'
-    | 'store'
     | 'price'
     | 'stock'
     | 'status'
@@ -97,7 +93,6 @@ export const PRODUCT_COLUMNS: DataTableColumnDef<ProductColumnKey>[] = [
     { key: 'name', label: 'Produk', defaultVisible: true },
     { key: 'slug', label: 'Slug', defaultVisible: false },
     { key: 'category', label: 'Kategori', defaultVisible: true },
-    { key: 'store', label: 'Toko UMKM', defaultVisible: true },
     { key: 'price', label: 'Harga', defaultVisible: true },
     { key: 'stock', label: 'Stok', defaultVisible: true },
     { key: 'status', label: 'Status', defaultVisible: true },
@@ -114,7 +109,6 @@ export type ProductPreorderFilter = 'preorder' | 'regular';
 export type ProductFilters = {
     search?: string | null;
     category_id?: string | number | null;
-    store_id?: string | number | null;
     status?: ProductStatusFilter | null;
     stock_status?: ProductStockFilter | null;
     preorder_status?: ProductPreorderFilter | null;

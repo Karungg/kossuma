@@ -118,22 +118,6 @@ export function OrderIndexToolbar({
                 }),
         },
         {
-            key: 'store_id',
-            label: 'Toko UMKM',
-            value: filters.store_id ? String(filters.store_id) : '',
-            options: [
-                { value: '', label: 'Semua' },
-                ...options.stores.map((store) => ({
-                    value: String(store.id),
-                    label: store.name,
-                })),
-            ],
-            onChange: (value) =>
-                onApplyQuery({
-                    store_id: value || null,
-                }),
-        },
-        {
             key: 'shipping_courier',
             label: 'Jasa Ekspedisi / Kurir',
             value: filters.shipping_courier ?? '',
@@ -162,18 +146,6 @@ export function OrderIndexToolbar({
             label: `Produk: ${matchedProduct?.name ?? filters.product_id}`,
             ariaLabel: 'Hapus filter produk',
             onRemove: () => onApplyQuery({ product_id: null }),
-        });
-    }
-
-    if (filters.store_id) {
-        const matchedStore = options.stores.find(
-            (store) => String(store.id) === String(filters.store_id),
-        );
-        activeChips.push({
-            key: 'store_id',
-            label: `Toko: ${matchedStore?.name ?? filters.store_id}`,
-            ariaLabel: 'Hapus filter toko',
-            onRemove: () => onApplyQuery({ store_id: null }),
         });
     }
 
@@ -244,7 +216,6 @@ export function OrderIndexToolbar({
         filters.payment_status,
         filters.payment_method,
         filters.review_status,
-        filters.store_id,
         filters.shipping_courier,
     ].filter(Boolean).length;
 
@@ -253,7 +224,7 @@ export function OrderIndexToolbar({
             <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                 <DataTableSearch
                     value={filters.search ?? ''}
-                    placeholder="Cari no. pesanan, pembeli, toko, produk, atau resi..."
+                    placeholder="Cari no. pesanan, pembeli, produk, atau resi..."
                     ariaLabel="Cari transaksi"
                     dataTest="order-search-input"
                     onSearch={(term, callbacks) => {
@@ -266,9 +237,6 @@ export function OrderIndexToolbar({
                                         filters.payment_status ?? undefined,
                                     payment_method:
                                         filters.payment_method ?? undefined,
-                                    store_id: filters.store_id
-                                        ? String(filters.store_id)
-                                        : undefined,
                                     product_id: filters.product_id
                                         ? String(filters.product_id)
                                         : undefined,

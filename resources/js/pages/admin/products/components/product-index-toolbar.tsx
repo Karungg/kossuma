@@ -123,22 +123,6 @@ export function ProductIndexToolbar({
                     category_id: value || null,
                 }),
         },
-        {
-            key: 'store_id',
-            label: 'Toko UMKM',
-            value: filters.store_id ? String(filters.store_id) : '',
-            options: [
-                { value: '', label: 'Semua' },
-                ...options.stores.map((store) => ({
-                    value: String(store.id),
-                    label: store.name,
-                })),
-            ],
-            onChange: (value) =>
-                onApplyQuery({
-                    store_id: value || null,
-                }),
-        },
     ];
 
     const activeChips: DataTableActiveChip[] = [];
@@ -182,18 +166,6 @@ export function ProductIndexToolbar({
         });
     }
 
-    if (filters.store_id) {
-        const matchedStore = options.stores.find(
-            (store) => String(store.id) === String(filters.store_id),
-        );
-        activeChips.push({
-            key: 'store_id',
-            label: `Toko: ${matchedStore?.name ?? filters.store_id}`,
-            ariaLabel: 'Hapus filter toko',
-            onRemove: () => onApplyQuery({ store_id: null }),
-        });
-    }
-
     return (
         <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
@@ -209,9 +181,6 @@ export function ProductIndexToolbar({
                                     search: term || undefined,
                                     category_id: filters.category_id
                                         ? String(filters.category_id)
-                                        : undefined,
-                                    store_id: filters.store_id
-                                        ? String(filters.store_id)
                                         : undefined,
                                     status: filters.status ?? undefined,
                                     stock_status:

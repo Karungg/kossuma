@@ -2,7 +2,7 @@ export type ReportTab =
     | 'overview'
     | 'sales'
     | 'products'
-    | 'stores'
+    | 'categories'
     | 'operations';
 
 export type ReportPeriodType = 'day' | 'month' | 'quarter' | 'year' | 'range';
@@ -17,7 +17,7 @@ export type ReportExportScope =
     | 'all'
     | 'sales'
     | 'products'
-    | 'stores'
+    | 'categories'
     | 'operations';
 
 export type ReportFilters = {
@@ -29,7 +29,6 @@ export type ReportFilters = {
     year: number;
     date_from: string;
     date_to: string;
-    store_id: string;
     category_id: string;
     payment_method: string;
     status_scope: ReportStatusScope;
@@ -44,7 +43,6 @@ export type ReportPeriodMeta = {
 };
 
 export type ReportFilterOptions = {
-    stores: Array<{ id: number; name: string }>;
     categories: Array<{ id: number; name: string }>;
     years: number[];
     months: Array<{ value: number; label: string }>;
@@ -167,7 +165,6 @@ export type ReportTopProduct = {
     name: string;
     slug: string;
     category_name: string;
-    store_name: string;
     sold_qty: number;
     orders_count: number;
     revenue: number;
@@ -183,7 +180,6 @@ export type ReportCatalogProduct = {
     name: string;
     slug: string;
     category_name: string;
-    store_name: string;
     price: number;
     stock: number;
     is_preorder: boolean;
@@ -206,27 +202,6 @@ export type ReportProductsData = {
     lowStockProducts: ReportCatalogProduct[];
 };
 
-export type ReportStorePerformance = {
-    id: number;
-    name: string;
-    location: string;
-    orders_count: number;
-    completed_count: number;
-    cancelled_count: number;
-    completion_rate: number;
-    items_sold: number;
-    revenue: number;
-    average_order_value: number;
-    active_products_count: number;
-};
-
-export type ReportInactiveStore = {
-    id: number;
-    name: string;
-    location: string;
-    active_products_count: number;
-};
-
 export type ReportCategoryPerformance = {
     id: number;
     name: string;
@@ -237,15 +212,13 @@ export type ReportCategoryPerformance = {
     revenue_share: number;
 };
 
-export type ReportStoresAndCategoriesData = {
+export type ReportCategoriesData = {
     summary: {
-        total_stores: number;
-        active_transacting_stores: number;
-        inactive_stores_count: number;
         total_categories: number;
+        active_categories_count: number;
+        total_products: number;
+        total_revenue: number;
     };
-    stores: ReportStorePerformance[];
-    inactiveStores: ReportInactiveStore[];
     categories: ReportCategoryPerformance[];
 };
 
@@ -311,6 +284,6 @@ export type AdminReportPageProps = {
         totals: ReportSalesTimelineTotals;
     };
     products: ReportProductsData;
-    storesAndCategories: ReportStoresAndCategoriesData;
+    categoriesReport: ReportCategoriesData;
     operationsAndReviews: ReportOperationsAndReviewsData;
 };

@@ -102,11 +102,11 @@ export function ProductImportDialog({ open, onClose }: Props) {
                 <div className="flex flex-col gap-3 rounded-xl border border-[#E2C9EB] bg-[#F9F5FB] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex flex-col gap-0.5">
                         <span className="text-xs font-semibold text-[#7D3394]">
-                            Gunakan template resmi Kossuma
+                            Gunakan template resmi Kossuma Bogor
                         </span>
                         <span className="text-xs text-gray-600">
                             Sudah dilengkapi panduan kolom dan daftar slug
-                            kategori & toko aktif.
+                            kategori aktif.
                         </span>
                     </div>
 

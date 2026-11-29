@@ -61,7 +61,6 @@ export default function AdminOrdersIndex({
                     status: activeFilters.status,
                     payment_status: activeFilters.payment_status,
                     payment_method: activeFilters.payment_method,
-                    store_id: activeFilters.store_id,
                     product_id: activeFilters.product_id,
                     shipping_courier: activeFilters.shipping_courier,
                     review_status: activeFilters.review_status,
@@ -86,7 +85,6 @@ export default function AdminOrdersIndex({
         table.applyQuery({
             payment_status: null,
             payment_method: null,
-            store_id: null,
             product_id: null,
             shipping_courier: null,
             review_status: null,
@@ -108,7 +106,7 @@ export default function AdminOrdersIndex({
                     <p className="text-sm text-gray-500">
                         Pantau seluruh pesanan pelanggan, pembayaran,
                         pengiriman, ulasan, dan lakukan tindak lanjut cepat ke
-                        pembeli, toko UMKM, maupun kurir.
+                        pembeli maupun kurir.
                     </p>
                 </div>
 

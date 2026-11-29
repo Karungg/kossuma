@@ -59,9 +59,6 @@ export function ProductForm({ product, options }: Props) {
     const [categoryId, setCategoryId] = useState(
         product?.category_id ? String(product.category_id) : '',
     );
-    const [storeId, setStoreId] = useState(
-        product?.store_id ? String(product.store_id) : '',
-    );
     const [description, setDescription] = useState(product?.description ?? '');
     const [composition, setComposition] = useState(product?.composition ?? '');
     const [price, setPrice] = useState(
@@ -126,7 +123,6 @@ export function ProductForm({ product, options }: Props) {
 
         const payload = {
             category_id: categoryId,
-            store_id: storeId,
             name,
             slug,
             description,
@@ -252,61 +248,30 @@ export function ProductForm({ product, options }: Props) {
                         <InputError message={errors.slug} />
                     </div>
 
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
-                            <Label className="text-sm font-medium text-gray-700">
-                                Kategori
-                            </Label>
-                            <Select
-                                value={categoryId}
-                                onValueChange={setCategoryId}
+                    <div className="grid gap-2">
+                        <Label className="text-sm font-medium text-gray-700">
+                            Kategori
+                        </Label>
+                        <Select value={categoryId} onValueChange={setCategoryId}>
+                            <SelectTrigger
+                                data-test="product-category-select"
+                                className="h-11 w-full cursor-pointer rounded-xl border-gray-200 bg-white"
                             >
-                                <SelectTrigger
-                                    data-test="product-category-select"
-                                    className="h-11 w-full cursor-pointer rounded-xl border-gray-200 bg-white"
-                                >
-                                    <SelectValue placeholder="Pilih kategori" />
-                                </SelectTrigger>
-                                <SelectContent className="rounded-xl border-gray-100 bg-white">
-                                    {options.categories.map((category) => (
-                                        <SelectItem
-                                            key={category.id}
-                                            value={String(category.id)}
-                                            className="cursor-pointer"
-                                        >
-                                            {category.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <InputError message={errors.category_id} />
-                        </div>
-
-                        <div className="grid gap-2">
-                            <Label className="text-sm font-medium text-gray-700">
-                                Toko UMKM
-                            </Label>
-                            <Select value={storeId} onValueChange={setStoreId}>
-                                <SelectTrigger
-                                    data-test="product-store-select"
-                                    className="h-11 w-full cursor-pointer rounded-xl border-gray-200 bg-white"
-                                >
-                                    <SelectValue placeholder="Pilih toko UMKM" />
-                                </SelectTrigger>
-                                <SelectContent className="rounded-xl border-gray-100 bg-white">
-                                    {options.stores.map((storeItem) => (
-                                        <SelectItem
-                                            key={storeItem.id}
-                                            value={String(storeItem.id)}
-                                            className="cursor-pointer"
-                                        >
-                                            {storeItem.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <InputError message={errors.store_id} />
-                        </div>
+                                <SelectValue placeholder="Pilih kategori" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl border-gray-100 bg-white">
+                                {options.categories.map((category) => (
+                                    <SelectItem
+                                        key={category.id}
+                                        value={String(category.id)}
+                                        className="cursor-pointer"
+                                    >
+                                        {category.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <InputError message={errors.category_id} />
                     </div>
 
                     <div className="grid gap-2">

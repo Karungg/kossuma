@@ -92,7 +92,7 @@ export function ReportProductsTab({ products }: Props) {
                             <thead>
                                 <tr className="border-b border-gray-200 text-xs text-gray-600">
                                     <th className="py-3 pr-3 font-semibold">
-                                        Produk &amp; Toko UMKM
+                                        Produk
                                     </th>
                                     <th className="px-3 py-3 font-semibold">
                                         Kategori
@@ -121,22 +121,17 @@ export function ReportProductsTab({ products }: Props) {
                                         className="text-gray-700"
                                     >
                                         <td className="py-3 pr-3">
-                                            <div className="flex flex-col gap-0.5">
-                                                <div className="flex flex-wrap items-center gap-1.5">
-                                                    <span className="text-gray-900">
-                                                        {item.name}
-                                                    </span>
-                                                    {item.is_preorder && (
-                                                        <span className="rounded border border-[#E2C9EB] bg-[#F0E6F5] px-1.5 py-0.5 text-[10px] font-medium text-[#7D3394]">
-                                                            {item.preorder_days
-                                                                ? `Pre-order ${item.preorder_days} hari`
-                                                                : 'Pre-order'}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <span className="text-xs text-gray-500">
-                                                    {item.store_name}
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className="text-gray-900">
+                                                    {item.name}
                                                 </span>
+                                                {item.is_preorder && (
+                                                    <span className="rounded border border-[#E2C9EB] bg-[#F0E6F5] px-1.5 py-0.5 text-[10px] font-medium text-[#7D3394]">
+                                                        {item.preorder_days
+                                                            ? `Pre-order ${item.preorder_days} hari`
+                                                            : 'Pre-order'}
+                                                    </span>
+                                                )}
                                             </div>
                                         </td>
                                         <td className="px-3 py-3 text-gray-600">
@@ -209,7 +204,7 @@ export function ReportProductsTab({ products }: Props) {
                                             {item.name}
                                         </p>
                                         <p className="truncate text-gray-500">
-                                            {item.store_name} •{' '}
+                                            {item.category_name} •{' '}
                                             {formatRupiah(item.price)}
                                         </p>
                                     </div>
@@ -260,7 +255,6 @@ export function ReportProductsTab({ products }: Props) {
                                             {item.name}
                                         </p>
                                         <p className="truncate text-gray-500">
-                                            {item.store_name} •{' '}
                                             {item.category_name}
                                         </p>
                                     </div>

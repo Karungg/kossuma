@@ -28,7 +28,6 @@ export type AdminOrderSortField =
 export type OrderColumnKey =
     | 'order_number'
     | 'customer'
-    | 'store'
     | 'items'
     | 'total_amount'
     | 'payment_status'
@@ -42,7 +41,6 @@ export type OrderColumnVisibility = Record<OrderColumnKey, boolean>;
 export const ORDER_COLUMNS: DataTableColumnDef<OrderColumnKey>[] = [
     { key: 'order_number', label: 'Nomor Pesanan', defaultVisible: true },
     { key: 'customer', label: 'Pembeli', defaultVisible: true },
-    { key: 'store', label: 'Toko UMKM', defaultVisible: true },
     { key: 'items', label: 'Produk', defaultVisible: true },
     { key: 'total_amount', label: 'Total Belanja', defaultVisible: true },
     { key: 'payment_status', label: 'Pembayaran', defaultVisible: true },
@@ -64,7 +62,6 @@ export type AdminOrderRow = {
     tracking_number: string | null;
     customer_name: string;
     customer_phone: string;
-    store_name: string;
     primary_item_name: string;
     other_items_count: number;
     total_quantity: number;
@@ -92,7 +89,6 @@ export type AdminOrderStats = {
 export type AdminOrderStatusCounts = Record<AdminOrderStatusFilter, number>;
 
 export type AdminOrderFilterOptions = {
-    stores: Array<{ id: number; name: string }>;
     products: Array<{ id: number; name: string }>;
     couriers: string[];
 };
@@ -102,7 +98,6 @@ export type AdminOrderFilters = {
     status?: AdminOrderStatusFilter | null;
     payment_status?: PaymentStatusFilter | null;
     payment_method?: PaymentMethodFilter | null;
-    store_id?: string | number | null;
     product_id?: string | number | null;
     shipping_courier?: string | null;
     review_status?: OrderReviewFilter | null;
@@ -198,24 +193,12 @@ export type AdminOrderDetail = {
         email: string;
         phone: string;
     };
-    store: {
-        id: number;
-        name: string;
-        location: string;
-        whatsappNumber: string;
-    };
     followUp: {
         customer: {
             name: string;
             phone: string;
             email: string;
             whatsappUrl: string | null;
-        };
-        store: {
-            name: string;
-            location: string;
-            phone: string;
-            whatsappUrl: string;
         };
         courier: {
             name: string;

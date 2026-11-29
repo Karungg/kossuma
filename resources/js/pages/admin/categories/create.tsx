@@ -16,8 +16,8 @@ export default function CategoriesCreate() {
                             Tambah Kategori
                         </h1>
                         <p className="text-sm text-gray-500">
-                            Buat kategori baru untuk mengelompokkan produk UMKM
-                            Kossuma.
+                            Buat kategori baru untuk mengelompokkan produk
+                            Kossuma Bogor.
                         </p>
                     </div>
 
