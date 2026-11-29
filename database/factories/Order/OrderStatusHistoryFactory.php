@@ -21,9 +21,9 @@ class OrderStatusHistoryFactory extends Factory
         return [
             'order_id' => Order::factory(),
             'status' => 'processing',
-            'title' => 'Pesanan sedang disiapkan penjual',
-            'description' => 'Produk sedang dikemas rapi oleh mitra UMKM Kossuma.',
-            'location' => 'Gerai Kossuma Kota Bogor',
+            'title' => 'Pesanan sedang disiapkan',
+            'description' => 'Produk sedang dikemas rapi oleh tim Kossuma Bogor.',
+            'location' => 'Kossuma Bogor',
             'occurred_at' => now(),
         ];
     }

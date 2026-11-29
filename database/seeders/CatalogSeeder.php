@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Category\Category;
 use App\Models\Product\Product;
-use App\Models\Store\Store;
 use Illuminate\Database\Seeder;
 
 class CatalogSeeder extends Seeder
@@ -25,7 +24,7 @@ class CatalogSeeder extends Seeder
             [
                 'name' => 'Kue & Camilan',
                 'slug' => 'kue-camilan',
-                'description' => 'Kue tradisional, jajanan pasar, dan camilan halal UMKM Kota Bogor.',
+                'description' => 'Kue tradisional, jajanan pasar, dan camilan halal Kossuma Bogor.',
             ],
             [
                 'name' => 'Sambal & Bumbu',
@@ -36,43 +35,9 @@ class CatalogSeeder extends Seeder
             $cat['slug'] => Category::query()->updateOrCreate(['slug' => $cat['slug']], $cat),
         ]);
 
-        $stores = collect([
-            [
-                'name' => 'Dapur Ummi Salma',
-                'slug' => 'dapur-ummi-salma',
-                'description' => 'Produsen olahan ayam dan ikan beku higienis binaan Kossuma di Tanah Sareal.',
-                'location' => 'Tanah Sareal, Kota Bogor',
-                'is_verified' => true,
-            ],
-            [
-                'name' => 'Pawon Ibu Fatimah',
-                'slug' => 'pawon-ibu-fatimah',
-                'description' => 'Spesialis lumpia, risoles, dan camilan gurih rumahan.',
-                'location' => 'Bogor Barat, Kota Bogor',
-                'is_verified' => true,
-            ],
-            [
-                'name' => 'Dapur Berkah Aisyah',
-                'slug' => 'dapur-berkah-aisyah',
-                'description' => 'Lauk ungkep dan masakan tradisional bumbu rempah asli.',
-                'location' => 'Bogor Tengah, Kota Bogor',
-                'is_verified' => true,
-            ],
-            [
-                'name' => 'Warung Teh Rina',
-                'slug' => 'warung-teh-rina',
-                'description' => 'Aneka masakan Minang, ikan bumbu kuning, dan sambal rumahan.',
-                'location' => 'Bogor Timur, Kota Bogor',
-                'is_verified' => true,
-            ],
-        ])->mapWithKeys(fn (array $store) => [
-            $store['slug'] => Store::query()->updateOrCreate(['slug' => $store['slug']], $store),
-        ]);
-
         $products = [
             [
                 'category_slug' => 'frozen-food',
-                'store_slug' => 'dapur-ummi-salma',
                 'name' => 'Kaki Naga Ayam',
                 'slug' => 'kaki-naga-ayam',
                 'description' => 'Olahan daging ayam segar pilihan dengan bumbu rempah gurih berbalut tepung roti renyah dan stik kayu praktis. Higienis, bergizi, dan cocok untuk camilan atau lauk keluarga.',
@@ -104,7 +69,6 @@ class CatalogSeeder extends Seeder
             ],
             [
                 'category_slug' => 'frozen-food',
-                'store_slug' => 'pawon-ibu-fatimah',
                 'name' => 'Lumpia Ayam',
                 'slug' => 'lumpia-ayam',
                 'description' => 'Lumpia isi daging ayam cincang berbumbu gurih dengan sayuran segar, dibalut kulit lumpia tipis yang renyah saat digoreng.',
@@ -133,7 +97,6 @@ class CatalogSeeder extends Seeder
             ],
             [
                 'category_slug' => 'frozen-food',
-                'store_slug' => 'pawon-ibu-fatimah',
                 'name' => 'Lumpia Udang',
                 'slug' => 'lumpia-udang',
                 'description' => 'Lumpia renyah dengan isian udang segar cincang dan daging ayam pilihan. Gurih alami tanpa pengawet.',
@@ -161,7 +124,6 @@ class CatalogSeeder extends Seeder
             ],
             [
                 'category_slug' => 'lauk-siap-masak',
-                'store_slug' => 'dapur-berkah-aisyah',
                 'name' => 'Ayam Ungkep Bumbu Kuning',
                 'slug' => 'ayam-ungkep-bumbu-kuning',
                 'description' => 'Ayam potong segar diungkep perlahan dengan kunyit, lengkuas, serai, dan daun salam hingga bumbu meresap sampai ke tulang.',
@@ -187,7 +149,6 @@ class CatalogSeeder extends Seeder
             ],
             [
                 'category_slug' => 'lauk-siap-masak',
-                'store_slug' => 'warung-teh-rina',
                 'name' => 'Rendang Daging Sapi Padang',
                 'slug' => 'rendang-daging-sapi-padang',
                 'description' => 'Rendang daging sapi has dalam dimasak lama dengan santan murni dan rempah Minang autentik. Dibuat segar sesuai pesanan.',
@@ -232,7 +193,7 @@ class CatalogSeeder extends Seeder
                 'author_location' => 'Bogor Tengah',
                 'rating' => 5,
                 'variant' => '1 Pack',
-                'comment' => 'Sudah langganan produk UMKM Kossuma. Kebersihan dan kehalalannya terjaga, cocok buat bekal sekolah maupun sarapan.',
+                'comment' => 'Sudah langganan produk Kossuma Bogor. Kebersihan dan kehalalannya terjaga, cocok buat bekal sekolah maupun sarapan.',
             ],
         ];
 
@@ -241,15 +202,13 @@ class CatalogSeeder extends Seeder
             unset($item['images']);
 
             $category = $categories[$item['category_slug']];
-            $store = $stores[$item['store_slug']];
-            unset($item['category_slug'], $item['store_slug']);
+            unset($item['category_slug']);
 
             $product = Product::query()->updateOrCreate(
                 ['slug' => $item['slug']],
                 [
                     ...$item,
                     'category_id' => $category->id,
-                    'store_id' => $store->id,
                     'is_active' => true,
                 ],
             );

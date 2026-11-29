@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Enums\Order\OrderStatus;
 use App\Models\Order\Order;
 use App\Models\Product\Product;
-use App\Models\Store\Store;
 use App\Models\User;
 use App\Models\UserAddress;
 use Illuminate\Database\Seeder;
@@ -14,10 +13,6 @@ class OrderSeeder extends Seeder
 {
     public function run(): void
     {
-        Store::query()
-            ->whereNull('whatsapp_number')
-            ->update(['whatsapp_number' => '6281289005544']);
-
         $customer = User::query()->where('email', 'customer@example.com')->first();
 
         if (! $customer instanceof User) {
@@ -61,7 +56,7 @@ class OrderSeeder extends Seeder
         }
 
         $products = Product::query()
-            ->with(['store', 'primaryImage'])
+            ->with(['primaryImage'])
             ->where('is_active', true)
             ->orderBy('id')
             ->limit(6)
@@ -145,8 +140,8 @@ class OrderSeeder extends Seeder
                     [
                         'status' => OrderStatus::Processing->value,
                         'title' => 'Pembayaran terverifikasi & pesanan disiapkan',
-                        'description' => 'Mitra UMKM sedang menyiapkan dan mengemas pesanan Anda.',
-                        'location' => 'Gerai UMKM Kossuma Kota Bogor',
+                        'description' => 'Tim Kossuma Bogor sedang menyiapkan dan mengemas pesanan Anda.',
+                        'location' => 'Kossuma Bogor',
                         'occurred_at' => now()->subHours(22),
                     ],
                 ],
@@ -181,9 +176,9 @@ class OrderSeeder extends Seeder
                     ],
                     [
                         'status' => OrderStatus::Processing->value,
-                        'title' => 'Pesanan dikemas oleh penjual',
+                        'title' => 'Pesanan dikemas oleh Kossuma Bogor',
                         'description' => 'Produk telah melewati pengecekan kesegaran dan dikemas rapi.',
-                        'location' => 'Gerai Kossuma, Bogor Timur',
+                        'location' => 'Kossuma Bogor',
                         'occurred_at' => now()->subDays(2)->addHours(2),
                     ],
                     [
@@ -218,9 +213,9 @@ class OrderSeeder extends Seeder
                 'histories' => [
                     [
                         'status' => OrderStatus::Processing->value,
-                        'title' => 'Pesanan disiapkan penjual',
-                        'description' => 'Mitra UMKM menyiapkan paket pesanan Anda.',
-                        'location' => 'Gerai UMKM Kossuma Kota Bogor',
+                        'title' => 'Pesanan disiapkan oleh Kossuma Bogor',
+                        'description' => 'Tim Kossuma Bogor menyiapkan paket pesanan Anda.',
+                        'location' => 'Kossuma Bogor',
                         'occurred_at' => now()->subDays(7)->addHours(1),
                     ],
                     [
@@ -321,7 +316,6 @@ class OrderSeeder extends Seeder
             $order = Order::query()->create([
                 'order_number' => $scenario['order_number'],
                 'user_id' => $customer->id,
-                'store_id' => $firstProduct->store_id,
                 'status' => $scenario['status'],
                 'payment_method' => $scenario['payment_method'],
                 'payment_channel' => $scenario['payment_channel'],
