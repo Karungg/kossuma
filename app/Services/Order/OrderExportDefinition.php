@@ -5,7 +5,6 @@ namespace App\Services\Order;
 use App\Contracts\Export\TabularExportDefinitionInterface;
 use App\Models\Order\Order;
 use App\Models\Order\OrderItem;
-use App\Models\Store\Store;
 use App\Models\User;
 
 class OrderExportDefinition implements TabularExportDefinitionInterface
@@ -13,7 +12,6 @@ class OrderExportDefinition implements TabularExportDefinitionInterface
     public const ALL_COLUMNS = [
         'order_number',
         'customer',
-        'store',
         'items',
         'total_amount',
         'payment_status',
@@ -26,7 +24,6 @@ class OrderExportDefinition implements TabularExportDefinitionInterface
     public const DEFAULT_COLUMNS = [
         'order_number',
         'customer',
-        'store',
         'items',
         'total_amount',
         'payment_status',
@@ -41,7 +38,7 @@ class OrderExportDefinition implements TabularExportDefinitionInterface
 
     public function documentTitle(): string
     {
-        return 'Daftar Transaksi — Kossuma Kota Bogor';
+        return 'Daftar Transaksi — Kossuma Bogor';
     }
 
     public function itemLabel(): string
@@ -57,7 +54,6 @@ class OrderExportDefinition implements TabularExportDefinitionInterface
         return [
             'order_number' => 'Nomor Pesanan',
             'customer' => 'Pembeli',
-            'store' => 'Toko UMKM',
             'items' => 'Produk',
             'total_amount' => 'Total Belanja',
             'payment_status' => 'Status Pembayaran',
@@ -89,7 +85,6 @@ class OrderExportDefinition implements TabularExportDefinitionInterface
         return match ($column) {
             'order_number' => $record->order_number,
             'customer' => $customerName,
-            'store' => $record->store instanceof Store ? $record->store->name : '-',
             'items' => $record->items
                 ->map(fn (OrderItem $item): string => "{$item->product_name} ({$item->quantity}x)")
                 ->implode(', ') ?: '-',

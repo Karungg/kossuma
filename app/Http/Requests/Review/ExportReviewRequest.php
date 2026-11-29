@@ -26,7 +26,6 @@ class ExportReviewRequest extends FormRequest
             'columns.*' => ['string', Rule::in(ReviewExportDefinition::ALL_COLUMNS)],
             'search' => ['nullable', 'string', 'max:200'],
             'product_id' => ['nullable', 'integer'],
-            'store_id' => ['nullable', 'integer'],
             'rating' => ['nullable', 'string', Rule::in(['1', '2', '3', '4', '5', 'low'])],
             'visibility' => ['nullable', 'string', Rule::in(['visible', 'hidden'])],
             'reply_status' => ['nullable', 'string', Rule::in(['replied', 'unreplied'])],

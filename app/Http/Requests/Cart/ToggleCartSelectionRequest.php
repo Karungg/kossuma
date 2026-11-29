@@ -15,7 +15,6 @@ class ToggleCartSelectionRequest extends FormRequest
     {
         return [
             'is_selected' => ['required', 'boolean'],
-            'store_id' => ['nullable', 'integer', 'exists:stores,id'],
         ];
     }
 
@@ -24,7 +23,6 @@ class ToggleCartSelectionRequest extends FormRequest
         return [
             'is_selected.required' => 'Status pilihan wajib diisi.',
             'is_selected.boolean' => 'Status pilihan tidak valid.',
-            'store_id.exists' => 'Toko UMKM tidak ditemukan.',
         ];
     }
 }

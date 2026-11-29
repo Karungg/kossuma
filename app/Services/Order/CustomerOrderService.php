@@ -12,7 +12,6 @@ use App\Models\Order\OrderItem;
 use App\Models\Order\OrderStatusHistory;
 use App\Models\Product\Product;
 use App\Models\Product\ProductReview;
-use App\Models\Store\Store;
 use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -41,7 +40,6 @@ class CustomerOrderService implements CustomerOrderServiceInterface
         $query = Order::query()
             ->where('user_id', $user->id)
             ->with([
-                'store:id,name,slug,location,whatsapp_number,is_verified',
                 'items' => fn ($itemQuery) => $itemQuery->with([
                     'product' => fn ($productQuery) => $productQuery
                         ->select(['id', 'slug', 'stock', 'is_active'])
@@ -62,7 +60,6 @@ class CustomerOrderService implements CustomerOrderServiceInterface
             $query->where(function (Builder $searchQuery) use ($like): void {
                 $searchQuery
                     ->where('order_number', 'like', $like)
-                    ->orWhereHas('store', fn (Builder $storeQuery) => $storeQuery->where('name', 'like', $like))
                     ->orWhereHas('items', fn (Builder $itemQuery) => $itemQuery->where('product_name', 'like', $like));
             });
         }
@@ -233,7 +230,7 @@ class CustomerOrderService implements CustomerOrderServiceInterface
             $order->statusHistories()->create([
                 'status' => OrderStatus::Completed->value,
                 'title' => 'Pesanan dikonfirmasi diterima oleh pembeli',
-                'description' => 'Terima kasih sudah berbelanja produk UMKM binaan Kossuma Kota Bogor.',
+                'description' => 'Terima kasih sudah berbelanja di Kossuma Bogor.',
                 'location' => $district,
                 'actor_type' => 'customer',
                 'actor_id' => $user->id,
@@ -343,11 +340,6 @@ class CustomerOrderService implements CustomerOrderServiceInterface
      */
     private function formatOrder(Order $order): array
     {
-        $store = $order->store;
-        $storeName = $store instanceof Store ? $store->name : 'Mitra UMKM Kossuma';
-        $storeLocation = $store instanceof Store ? $store->location : 'Kota Bogor';
-        $storeWhatsapp = $store instanceof Store ? $store->resolvedWhatsappNumber() : '6281289005544';
-
         $items = $order->items
             ->map(function (OrderItem $item): array {
                 $product = $item->product;
@@ -384,9 +376,9 @@ class CustomerOrderService implements CustomerOrderServiceInterface
             ->filter(fn (array $item): bool => ! $item['isReviewed'] && $item['productId'] !== null)
             ->count();
 
-        $firstItemName = $items[0]['productName'] ?? 'Pesanan Kossuma';
+        $firstItemName = $items[0]['productName'] ?? 'Pesanan Kossuma Bogor';
         $waText = rawurlencode(
-            "Assalamu'alaikum {$storeName}, saya ingin bertanya mengenai pesanan {$order->order_number} ({$firstItemName})."
+            "Assalamu'alaikum Kossuma Bogor, saya ingin bertanya mengenai pesanan {$order->order_number} ({$firstItemName})."
         );
 
         $histories = $order->statusHistories
@@ -436,12 +428,7 @@ class CustomerOrderService implements CustomerOrderServiceInterface
             'totalAmount' => $order->total_amount,
             'customerNote' => $order->customer_note,
             'cancellationReason' => $order->cancellation_reason,
-            'store' => [
-                'id' => $store instanceof Store ? $store->id : $order->store_id,
-                'name' => $storeName,
-                'location' => $storeLocation,
-                'whatsappUrl' => "https://wa.me/{$storeWhatsapp}?text={$waText}",
-            ],
+            'whatsappUrl' => "https://wa.me/6281289005544?text={$waText}",
             'items' => $items,
             'histories' => $histories,
             'actions' => [

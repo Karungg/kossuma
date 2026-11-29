@@ -47,7 +47,6 @@ class ProductController extends Controller
         $filters = $request->only([
             'search',
             'category_id',
-            'store_id',
             'status',
             'stock_status',
             'preorder_status',
@@ -98,7 +97,6 @@ class ProductController extends Controller
         return Inertia::render('admin/products/edit', [
             'product' => $product->load([
                 'category:id,name,slug',
-                'store:id,name,slug',
                 'images',
             ]),
             'options' => $this->productService->getFormOptions(),
@@ -175,7 +173,6 @@ class ProductController extends Controller
             filters: [
                 'search' => $validated['search'] ?? null,
                 'category_id' => $validated['category_id'] ?? null,
-                'store_id' => $validated['store_id'] ?? null,
                 'status' => $validated['status'] ?? null,
                 'stock_status' => $validated['stock_status'] ?? null,
                 'preorder_status' => $validated['preorder_status'] ?? null,

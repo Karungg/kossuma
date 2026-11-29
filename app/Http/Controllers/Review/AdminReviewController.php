@@ -31,7 +31,6 @@ class AdminReviewController extends Controller
         $filters = $request->only([
             'search',
             'product_id',
-            'store_id',
             'rating',
             'visibility',
             'reply_status',
@@ -126,7 +125,6 @@ class AdminReviewController extends Controller
             filters: [
                 'search' => $validated['search'] ?? null,
                 'product_id' => $validated['product_id'] ?? null,
-                'store_id' => $validated['store_id'] ?? null,
                 'rating' => $validated['rating'] ?? null,
                 'visibility' => $validated['visibility'] ?? null,
                 'reply_status' => $validated['reply_status'] ?? null,

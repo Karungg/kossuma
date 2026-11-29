@@ -4,12 +4,12 @@ namespace App\Services\Dashboard;
 
 use App\Contracts\Dashboard\AdminDashboardServiceInterface;
 use App\Enums\Order\OrderStatus;
+use App\Models\Category\Category;
 use App\Models\Order\Order;
 use App\Models\Order\OrderItem;
 use App\Models\Order\OrderStatusHistory;
 use App\Models\Product\Product;
 use App\Models\Product\ProductReview;
-use App\Models\Store\Store;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -76,7 +76,6 @@ class AdminDashboardService implements AdminDashboardServiceInterface
             'highlights' => [
                 'topProducts' => $this->buildTopProducts($currentStart, $currentEnd),
                 'lowStockProducts' => $this->buildLowStockProducts(),
-                'topStores' => $this->buildTopStores($currentStart, $currentEnd),
                 'recentReviews' => $this->buildRecentReviews($now),
             ],
         ];
@@ -536,7 +535,6 @@ class AdminDashboardService implements AdminDashboardServiceInterface
         $orders = Order::query()
             ->with([
                 'user:id,name',
-                'store:id,name',
                 'items:id,order_id,product_name,quantity',
                 'statusHistories' => static function ($query): void {
                     $query->limit(1);
@@ -587,7 +585,6 @@ class AdminDashboardService implements AdminDashboardServiceInterface
                 'payment_status' => $order->payment_status,
                 'event_title' => $eventTitle,
                 'customer_name' => $customerName,
-                'store_name' => $order->store instanceof Store ? $order->store->name : 'UMKM Kossuma',
                 'primary_item_name' => $firstItem instanceof OrderItem ? $firstItem->product_name : 'Produk Kossuma',
                 'other_items_count' => $otherItemsCount,
                 'total_quantity' => $totalQuantity,
@@ -620,7 +617,7 @@ class AdminDashboardService implements AdminDashboardServiceInterface
         if ($periodRows->isNotEmpty()) {
             $productIds = $periodRows->pluck('product_id')->map(static fn (mixed $id): int => (int) $id)->all();
             $products = Product::query()
-                ->with(['store:id,name', 'primaryImage:id,product_id,image_path,is_primary,sort_order'])
+                ->with(['category:id,name', 'primaryImage:id,product_id,image_path,is_primary,sort_order'])
                 ->whereIn('id', $productIds)
                 ->get()
                 ->keyBy('id');
@@ -637,7 +634,7 @@ class AdminDashboardService implements AdminDashboardServiceInterface
                 $items[] = [
                     'id' => $product->id,
                     'name' => $product->name,
-                    'store_name' => $product->store instanceof Store ? $product->store->name : 'UMKM Kossuma',
+                    'category_name' => $product->category instanceof Category ? $product->category->name : 'Produk Kossuma',
                     'image_url' => $product->getPrimaryImageUrl(true),
                     'sold_qty' => (int) $row->sold_qty,
                     'revenue' => (int) $row->revenue_total,
@@ -652,7 +649,7 @@ class AdminDashboardService implements AdminDashboardServiceInterface
 
         return array_values(
             Product::query()
-                ->with(['store:id,name', 'primaryImage:id,product_id,image_path,is_primary,sort_order'])
+                ->with(['category:id,name', 'primaryImage:id,product_id,image_path,is_primary,sort_order'])
                 ->where('is_active', true)
                 ->orderByDesc('sold_count')
                 ->orderByDesc('id')
@@ -661,7 +658,7 @@ class AdminDashboardService implements AdminDashboardServiceInterface
                 ->map(static fn (Product $product): array => [
                     'id' => $product->id,
                     'name' => $product->name,
-                    'store_name' => $product->store instanceof Store ? $product->store->name : 'UMKM Kossuma',
+                    'category_name' => $product->category instanceof Category ? $product->category->name : 'Produk Kossuma',
                     'image_url' => $product->getPrimaryImageUrl(true),
                     'sold_qty' => $product->sold_count,
                     'revenue' => $product->sold_count * $product->price,
@@ -678,7 +675,7 @@ class AdminDashboardService implements AdminDashboardServiceInterface
     {
         return array_values(
             Product::query()
-                ->with(['store:id,name', 'primaryImage:id,product_id,image_path,is_primary,sort_order'])
+                ->with(['category:id,name', 'primaryImage:id,product_id,image_path,is_primary,sort_order'])
                 ->where('is_active', true)
                 ->where('stock', '<=', self::LOW_STOCK_THRESHOLD)
                 ->orderBy('stock')
@@ -688,7 +685,7 @@ class AdminDashboardService implements AdminDashboardServiceInterface
                 ->map(static fn (Product $product): array => [
                     'id' => $product->id,
                     'name' => $product->name,
-                    'store_name' => $product->store instanceof Store ? $product->store->name : 'UMKM Kossuma',
+                    'category_name' => $product->category instanceof Category ? $product->category->name : 'Produk Kossuma',
                     'image_url' => $product->getPrimaryImageUrl(true),
                     'stock' => $product->stock,
                     'price' => $product->price,
@@ -700,38 +697,12 @@ class AdminDashboardService implements AdminDashboardServiceInterface
     /**
      * @return list<array<string, mixed>>
      */
-    private function buildTopStores(CarbonImmutable $start, CarbonImmutable $end): array
-    {
-        $rows = DB::table('orders')
-            ->join('stores', 'stores.id', '=', 'orders.store_id')
-            ->whereIn('orders.status', self::SALES_STATUSES)
-            ->whereBetween('orders.created_at', [$start, $end])
-            ->selectRaw('stores.id, stores.name, stores.location, COUNT(orders.id) as orders_count, COALESCE(SUM(orders.total_amount), 0) as revenue_total')
-            ->groupBy('stores.id', 'stores.name', 'stores.location')
-            ->orderByDesc('revenue_total')
-            ->limit(5)
-            ->get();
-
-        return array_values(
-            $rows->map(static fn (object $row): array => [
-                'id' => (int) $row->id,
-                'name' => (string) $row->name,
-                'location' => is_string($row->location) && trim($row->location) !== '' ? $row->location : 'Kota Bogor',
-                'orders_count' => (int) $row->orders_count,
-                'revenue' => (int) $row->revenue_total,
-            ])->all(),
-        );
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
     private function buildRecentReviews(CarbonImmutable $now): array
     {
         return array_values(
             ProductReview::query()
                 ->visible()
-                ->with(['product:id,name,store_id', 'product.store:id,name'])
+                ->with(['product:id,name'])
                 ->orderByRaw('CASE WHEN admin_reply IS NULL THEN 0 ELSE 1 END')
                 ->orderByRaw('CASE WHEN rating <= 2 THEN 0 ELSE 1 END')
                 ->orderByDesc('created_at')
@@ -743,9 +714,6 @@ class AdminDashboardService implements AdminDashboardServiceInterface
                     return [
                         'id' => $review->id,
                         'product_name' => $review->product instanceof Product ? $review->product->name : 'Produk Kossuma',
-                        'store_name' => $review->product instanceof Product && $review->product->store instanceof Store
-                            ? $review->product->store->name
-                            : 'UMKM Kossuma',
                         'author_name' => $review->author_name,
                         'rating' => $review->rating,
                         'comment' => $review->comment,

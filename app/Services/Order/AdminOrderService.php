@@ -10,7 +10,6 @@ use App\Models\Order\OrderItem;
 use App\Models\Order\OrderStatusHistory;
 use App\Models\Product\Product;
 use App\Models\Product\ProductReview;
-use App\Models\Store\Store;
 use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -134,14 +133,6 @@ class AdminOrderService implements AdminOrderServiceInterface
             ->all();
 
         return [
-            'stores' => Store::query()
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->map(fn (Store $store): array => [
-                    'id' => $store->id,
-                    'name' => $store->name,
-                ])
-                ->all(),
             'products' => Product::query()
                 ->orderBy('name')
                 ->get(['id', 'name'])
@@ -158,7 +149,6 @@ class AdminOrderService implements AdminOrderServiceInterface
     {
         $order->load([
             'user:id,name,email,phone',
-            'store:id,name,slug,location,whatsapp_number,is_verified',
             'items' => fn ($itemQuery) => $itemQuery->with([
                 'product' => fn ($productQuery) => $productQuery
                     ->select(['id', 'name', 'slug', 'stock', 'is_active'])
@@ -169,17 +159,12 @@ class AdminOrderService implements AdminOrderServiceInterface
             'internalNotes.admin:id,name',
         ]);
 
-        $store = $order->store;
         $user = $order->user;
 
         $address = $this->formatShippingAddress($order);
         $customerName = $address['recipientName'] !== '' ? $address['recipientName'] : ($user instanceof User ? $user->name : 'Pembeli Kossuma');
         $customerPhone = $address['phone'] !== '' ? $address['phone'] : ($user instanceof User ? (string) ($user->phone ?? '') : '');
         $customerWaNumber = $this->normalizeWhatsappNumber($customerPhone);
-
-        $storeName = $store instanceof Store ? $store->name : 'Mitra UMKM Kossuma';
-        $storeLocation = $store instanceof Store ? $store->location : 'Kota Bogor';
-        $storeWaNumber = $store instanceof Store ? $store->resolvedWhatsappNumber() : '6281289005544';
 
         $items = $order->items
             ->map(function (OrderItem $item): array {
@@ -214,15 +199,7 @@ class AdminOrderService implements AdminOrderServiceInterface
             ->values()
             ->all();
 
-        $itemSummary = collect($items)
-            ->map(fn (array $item): string => "{$item['productName']} ({$item['quantity']}x)")
-            ->take(3)
-            ->implode(', ');
-
-        $customerWaText = rawurlencode($this->buildCustomerFollowUpMessage($order, $customerName, $storeName));
-        $storeWaText = rawurlencode(
-            "Assalamu'alaikum {$storeName}, saya Admin Kossuma Kota Bogor ingin menindaklanjuti pesanan {$order->order_number} ({$itemSummary}) dengan status {$order->status->label()}."
-        );
+        $customerWaText = rawurlencode($this->buildCustomerFollowUpMessage($order, $customerName));
 
         $courierInfo = $this->resolveCourierInfo($order);
 
@@ -284,24 +261,12 @@ class AdminOrderService implements AdminOrderServiceInterface
                 'email' => $user instanceof User ? $user->email : '',
                 'phone' => $customerPhone,
             ],
-            'store' => [
-                'id' => $store instanceof Store ? $store->id : $order->store_id,
-                'name' => $storeName,
-                'location' => $storeLocation,
-                'whatsappNumber' => $store instanceof Store ? ($store->whatsapp_number ?? $storeWaNumber) : $storeWaNumber,
-            ],
             'followUp' => [
                 'customer' => [
                     'name' => $customerName,
                     'phone' => $customerPhone,
                     'email' => $user instanceof User ? $user->email : '',
                     'whatsappUrl' => $customerWaNumber !== null ? "https://wa.me/{$customerWaNumber}?text={$customerWaText}" : null,
-                ],
-                'store' => [
-                    'name' => $storeName,
-                    'location' => $storeLocation,
-                    'phone' => $store instanceof Store ? ($store->whatsapp_number ?? $storeWaNumber) : $storeWaNumber,
-                    'whatsappUrl' => "https://wa.me/{$storeWaNumber}?text={$storeWaText}",
                 ],
                 'courier' => $courierInfo,
             ],
@@ -339,8 +304,8 @@ class AdminOrderService implements AdminOrderServiceInterface
             $order->statusHistories()->create([
                 'status' => OrderStatus::Processing->value,
                 'title' => 'Pembayaran dikonfirmasi oleh Admin Kossuma',
-                'description' => $cleanNote !== '' ? $cleanNote : 'Pembayaran telah diverifikasi dan pesanan diteruskan ke toko UMKM untuk disiapkan.',
-                'location' => 'Admin Koperasi Kossuma',
+                'description' => $cleanNote !== '' ? $cleanNote : 'Pembayaran telah diverifikasi dan pesanan sedang disiapkan oleh tim Kossuma Bogor.',
+                'location' => 'Kossuma Bogor',
                 'actor_type' => 'admin',
                 'actor_id' => $admin->id,
                 'occurred_at' => $now,
@@ -385,7 +350,7 @@ class AdminOrderService implements AdminOrderServiceInterface
                 'description' => $cleanNote !== ''
                     ? "Nomor resi: {$cleanTracking}. {$cleanNote}"
                     : "Nomor resi pengiriman: {$cleanTracking}.",
-                'location' => $order->store instanceof Store ? $order->store->location : 'Kota Bogor',
+                'location' => 'Kossuma Bogor',
                 'actor_type' => 'admin',
                 'actor_id' => $admin->id,
                 'occurred_at' => $now,
@@ -520,7 +485,6 @@ class AdminOrderService implements AdminOrderServiceInterface
         $query = Order::query()
             ->with([
                 'user:id,name,email,phone',
-                'store:id,name,location,whatsapp_number',
                 'items' => fn ($itemQuery) => $itemQuery->with([
                     'product:id,name,slug',
                     'review:id,order_item_id,rating,is_hidden',
@@ -540,7 +504,6 @@ class AdminOrderService implements AdminOrderServiceInterface
                         ->where('name', 'like', $like)
                         ->orWhere('phone', 'like', $like)
                         ->orWhere('email', 'like', $like))
-                    ->orWhereHas('store', fn (Builder $storeQuery) => $storeQuery->where('name', 'like', $like))
                     ->orWhereHas('items', fn (Builder $itemQuery) => $itemQuery->where('product_name', 'like', $like));
             });
         }
@@ -558,10 +521,6 @@ class AdminOrderService implements AdminOrderServiceInterface
         $paymentMethod = is_string($filters['payment_method'] ?? null) ? trim($filters['payment_method']) : '';
         if ($paymentMethod !== '' && in_array($paymentMethod, ['qris', 'bank_transfer', 'cod'], true)) {
             $query->where('payment_method', $paymentMethod);
-        }
-
-        if (isset($filters['store_id']) && is_numeric($filters['store_id'])) {
-            $query->where('store_id', (int) $filters['store_id']);
         }
 
         if (isset($filters['product_id']) && is_numeric($filters['product_id'])) {
@@ -633,7 +592,6 @@ class AdminOrderService implements AdminOrderServiceInterface
     {
         $address = $this->formatShippingAddress($order);
         $user = $order->user;
-        $store = $order->store;
         $items = $order->items;
 
         $firstItem = $items->first();
@@ -670,7 +628,6 @@ class AdminOrderService implements AdminOrderServiceInterface
             'tracking_number' => $order->tracking_number,
             'customer_name' => $customerName,
             'customer_phone' => $customerPhone,
-            'store_name' => $store instanceof Store ? $store->name : 'Mitra UMKM Kossuma',
             'primary_item_name' => $firstItem instanceof OrderItem ? $firstItem->product_name : '-',
             'other_items_count' => max(0, $itemsCount - 1),
             'total_quantity' => $totalQuantity,
@@ -754,14 +711,14 @@ class AdminOrderService implements AdminOrderServiceInterface
         ];
     }
 
-    private function buildCustomerFollowUpMessage(Order $order, string $customerName, string $storeName): string
+    private function buildCustomerFollowUpMessage(Order $order, string $customerName): string
     {
         return match ($order->status) {
-            OrderStatus::PendingPayment => "Assalamu'alaikum Ibu/Bapak {$customerName}, kami dari Admin Kossuma Kota Bogor ingin mengonfirmasi pesanan {$order->order_number} di {$storeName} yang masih menunggu pembayaran. Apakah ada kendala saat melakukan pembayaran?",
-            OrderStatus::Processing => "Assalamu'alaikum Ibu/Bapak {$customerName}, kami dari Admin Kossuma Kota Bogor menginformasikan bahwa pesanan {$order->order_number} di {$storeName} sedang disiapkan. Mohon kesediaannya menunggu informasi pengiriman.",
-            OrderStatus::Shipped => "Assalamu'alaikum Ibu/Bapak {$customerName}, kami dari Admin Kossuma Kota Bogor ingin memastikan status pengiriman pesanan {$order->order_number} (resi: ".($order->tracking_number ?? '-').'). Apakah paket sudah diterima dengan baik?',
-            OrderStatus::Completed => "Assalamu'alaikum Ibu/Bapak {$customerName}, terima kasih telah berbelanja di Kossuma Kota Bogor (pesanan {$order->order_number}). Kami siap membantu jika ada masukan atau kendala terkait pesanan Anda.",
-            OrderStatus::Cancelled => "Assalamu'alaikum Ibu/Bapak {$customerName}, kami dari Admin Kossuma Kota Bogor ingin menindaklanjuti pembatalan pesanan {$order->order_number}. Silakan hubungi kami jika membutuhkan bantuan lebih lanjut.",
+            OrderStatus::PendingPayment => "Assalamu'alaikum Ibu/Bapak {$customerName}, kami dari Admin Kossuma Bogor ingin mengonfirmasi pesanan {$order->order_number} yang masih menunggu pembayaran. Apakah ada kendala saat melakukan pembayaran?",
+            OrderStatus::Processing => "Assalamu'alaikum Ibu/Bapak {$customerName}, kami dari Admin Kossuma Bogor menginformasikan bahwa pesanan {$order->order_number} sedang disiapkan. Mohon kesediaannya menunggu informasi pengiriman.",
+            OrderStatus::Shipped => "Assalamu'alaikum Ibu/Bapak {$customerName}, kami dari Admin Kossuma Bogor ingin memastikan status pengiriman pesanan {$order->order_number} (resi: ".($order->tracking_number ?? '-').'). Apakah paket sudah diterima dengan baik?',
+            OrderStatus::Completed => "Assalamu'alaikum Ibu/Bapak {$customerName}, terima kasih telah berbelanja di Kossuma Bogor (pesanan {$order->order_number}). Kami siap membantu jika ada masukan atau kendala terkait pesanan Anda.",
+            OrderStatus::Cancelled => "Assalamu'alaikum Ibu/Bapak {$customerName}, kami dari Admin Kossuma Bogor ingin menindaklanjuti pembatalan pesanan {$order->order_number}. Silakan hubungi kami jika membutuhkan bantuan lebih lanjut.",
         };
     }
 

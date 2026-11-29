@@ -7,7 +7,6 @@ use App\Models\Order\Order;
 use App\Models\Order\OrderItem;
 use App\Models\Product\Product;
 use App\Models\Product\ProductReview;
-use App\Models\Store\Store;
 use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -93,14 +92,6 @@ class AdminReviewService implements AdminReviewServiceInterface
                     'name' => $product->name,
                 ])
                 ->all(),
-            'stores' => Store::query()
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->map(fn (Store $store): array => [
-                    'id' => $store->id,
-                    'name' => $store->name,
-                ])
-                ->all(),
         ];
     }
 
@@ -172,8 +163,8 @@ class AdminReviewService implements AdminReviewServiceInterface
         $query = ProductReview::query()
             ->with([
                 'product' => fn ($productQuery) => $productQuery
-                    ->select(['id', 'store_id', 'name', 'slug'])
-                    ->with(['store:id,name', 'primaryImage']),
+                    ->select(['id', 'name', 'slug'])
+                    ->with(['primaryImage']),
                 'orderItem.order:id,order_number',
                 'moderator:id,name',
                 'replier:id,name',
@@ -193,11 +184,6 @@ class AdminReviewService implements AdminReviewServiceInterface
 
         if (isset($filters['product_id']) && is_numeric($filters['product_id'])) {
             $query->where('product_id', (int) $filters['product_id']);
-        }
-
-        if (isset($filters['store_id']) && is_numeric($filters['store_id'])) {
-            $storeId = (int) $filters['store_id'];
-            $query->whereHas('product', fn (Builder $productQuery) => $productQuery->where('store_id', $storeId));
         }
 
         $rating = is_string($filters['rating'] ?? null) || is_int($filters['rating'] ?? null)
@@ -248,7 +234,6 @@ class AdminReviewService implements AdminReviewServiceInterface
     private function formatReviewRow(ProductReview $review): array
     {
         $product = $review->product;
-        $store = $product instanceof Product ? $product->store : null;
         $orderItem = $review->orderItem;
         $order = $orderItem instanceof OrderItem ? $orderItem->order : null;
 
@@ -258,7 +243,6 @@ class AdminReviewService implements AdminReviewServiceInterface
             'product_name' => $product instanceof Product ? $product->name : 'Produk dihapus',
             'product_slug' => $product instanceof Product ? $product->slug : null,
             'product_image_url' => $product instanceof Product ? $product->getPrimaryImageUrl(true) : null,
-            'store_name' => $store instanceof Store ? $store->name : '-',
             'order_id' => $order instanceof Order ? $order->id : null,
             'order_number' => $order instanceof Order ? $order->order_number : null,
             'author_name' => $review->author_name,

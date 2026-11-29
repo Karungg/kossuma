@@ -6,7 +6,6 @@ use App\Contracts\Cart\CartServiceInterface;
 use App\Models\Cart\Cart;
 use App\Models\Cart\CartItem;
 use App\Models\Product\Product;
-use App\Models\Store\Store;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -120,14 +119,12 @@ class CartService implements CartServiceInterface
             $cart->load([
                 'items.product' => static function ($query): void {
                     $query->with([
-                        'store:id,name,slug,location',
                         'primaryImage:id,product_id,image_path,alt,is_primary,sort_order',
                     ]);
                 },
             ]);
         }
 
-        $storesMap = [];
         $itemsPayload = [];
         $excludedProductIds = [];
 
@@ -146,24 +143,11 @@ class CartService implements CartServiceInterface
 
                 $product = $cartItem->product;
 
-                if (! $product instanceof Product || ! $product->store instanceof Store) {
+                if (! $product instanceof Product) {
                     continue;
                 }
 
                 $excludedProductIds[] = $product->id;
-                $store = $product->store;
-                $storeKey = (string) $store->id;
-
-                if (! isset($storesMap[$storeKey])) {
-                    [$district, $city] = $this->parseStoreLocation($store->location);
-
-                    $storesMap[$storeKey] = [
-                        'id' => $storeKey,
-                        'name' => $store->name,
-                        'district' => $district,
-                        'city' => $city,
-                    ];
-                }
 
                 $isActive = $product->is_active;
                 $stock = $product->stock;
@@ -210,7 +194,6 @@ class CartService implements CartServiceInterface
                 $itemsPayload[] = [
                     'id' => (string) $cartItem->id,
                     'productId' => $product->id,
-                    'storeId' => $storeKey,
                     'slug' => $product->slug,
                     'name' => $product->name,
                     'variant' => $product->unit_label ?? '1 Pack',
@@ -237,7 +220,6 @@ class CartService implements CartServiceInterface
         }
 
         return [
-            'stores' => array_values($storesMap),
             'items' => $itemsPayload,
             'calculation' => [
                 'selectedCount' => $selectedCount,
@@ -386,19 +368,6 @@ class CartService implements CartServiceInterface
         $item->update(['is_selected' => $isSelected]);
     }
 
-    public function toggleStoreSelection(Cart $cart, int $storeId, bool $isSelected): void
-    {
-        $query = $cart->items()->whereHas('product', static function (Builder $productQuery) use ($storeId, $isSelected): void {
-            $productQuery->where('store_id', $storeId);
-
-            if ($isSelected) {
-                $productQuery->where('is_active', true)->where('stock', '>', 0);
-            }
-        });
-
-        $query->update(['is_selected' => $isSelected]);
-    }
-
     public function toggleAllSelection(Cart $cart, bool $isSelected): void
     {
         if (! $isSelected) {
@@ -452,7 +421,6 @@ class CartService implements CartServiceInterface
     {
         $query = Product::query()
             ->with([
-                'store:id,name',
                 'primaryImage:id,product_id,image_path,alt,is_primary,sort_order',
             ])
             ->where('is_active', true)
@@ -471,8 +439,6 @@ class CartService implements CartServiceInterface
                 'id' => (string) $product->id,
                 'productId' => $product->id,
                 'slug' => $product->slug,
-                'storeId' => (string) $product->store_id,
-                'storeName' => $product->store instanceof Store ? $product->store->name : 'UMKM Kossuma',
                 'name' => $product->name,
                 'price' => $product->price,
                 'stock' => $product->stock,
@@ -483,15 +449,5 @@ class CartService implements CartServiceInterface
             ])
             ->values()
             ->all();
-    }
-
-    private function parseStoreLocation(string $location): array
-    {
-        $parts = array_map('trim', explode(',', $location, 2));
-
-        return [
-            $parts[0] ?: 'Kota Bogor',
-            $parts[1] ?? 'Kota Bogor',
-        ];
     }
 }

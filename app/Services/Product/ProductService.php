@@ -9,7 +9,6 @@ use App\Models\Category\Category;
 use App\Models\Product\Product;
 use App\Models\Product\ProductImage;
 use App\Models\Product\ProductReview;
-use App\Models\Store\Store;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -48,7 +47,6 @@ class ProductService implements ProductServiceInterface
         $query = Product::query()
             ->with([
                 'category:id,name,slug',
-                'store:id,name,slug,location',
                 'primaryImage:id,product_id,image_path,alt,is_primary,sort_order',
             ])
             ->where('is_active', true);
@@ -68,8 +66,8 @@ class ProductService implements ProductServiceInterface
                 $searchQuery
                     ->where('name', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%")
-                    ->orWhereHas('store', static function (Builder $storeQuery) use ($search): void {
-                        $storeQuery->where('name', 'like', "%{$search}%");
+                    ->orWhereHas('category', static function (Builder $categoryQuery) use ($search): void {
+                        $categoryQuery->where('name', 'like', "%{$search}%");
                     });
             });
         }
@@ -87,9 +85,6 @@ class ProductService implements ProductServiceInterface
                 continue;
             }
 
-            $storeLocation = $product->store instanceof Store ? $product->store->location : 'Kota Bogor';
-            [$district] = $this->parseStoreLocation($storeLocation);
-
             $originalPrice = (int) ($product->original_price ?? 0);
             $primaryThumbUrl = $product->getPrimaryImageUrl(true) ?? '';
             $primaryFullUrl = $product->getPrimaryImageUrl(false) ?? '';
@@ -100,12 +95,11 @@ class ProductService implements ProductServiceInterface
                 'title' => $product->name,
                 'description' => $product->description,
                 'category' => $product->category instanceof Category ? $product->category->slug : '',
+                'categoryName' => $product->category instanceof Category ? $product->category->name : '',
                 'price' => $product->price,
                 'originalPrice' => $originalPrice > $product->price ? $originalPrice : null,
                 'rating' => (float) $product->rating_avg,
                 'soldCount' => $this->formatCatalogSoldCount($product->sold_count),
-                'storeName' => $product->store instanceof Store ? $product->store->name : 'UMKM Kossuma',
-                'storeDistrict' => $district,
                 'imageUrl' => $primaryThumbUrl,
                 'imageFullUrl' => $primaryFullUrl,
                 'imageAlt' => $product->primaryImage instanceof ProductImage && is_string($product->primaryImage->alt) && trim($product->primaryImage->alt) !== ''
@@ -137,7 +131,6 @@ class ProductService implements ProductServiceInterface
         $product = Product::query()
             ->with([
                 'category:id,name,slug',
-                'store:id,name,slug,location,is_verified',
                 'images:id,product_id,image_path,alt,label,is_primary,sort_order',
                 'reviews' => fn ($reviewQuery) => $reviewQuery
                     ->visible()
@@ -164,8 +157,6 @@ class ProductService implements ProductServiceInterface
             ? (int) round((($originalPrice - $product->price) / $originalPrice) * 100)
             : 0;
 
-        [$district, $city] = $this->parseStoreLocation($product->store->location);
-
         $relatedProducts = $this->getRelatedProducts($product);
 
         return [
@@ -186,13 +177,6 @@ class ProductService implements ProductServiceInterface
             'unitLabel' => $product->unit_label ?? '1 Pack',
             'weight' => $product->weight_grams ? "{$product->weight_grams} gram" : null,
             'shippingFastInfo' => 'Kirim Hari yang Sama & Instan seluruh wilayah Kota & Kab Bogor.',
-            'producer' => [
-                'name' => $product->store->name,
-                'district' => $district,
-                'city' => $city,
-                'activeYears' => 2,
-                'verified' => $product->store->is_verified,
-            ],
             'images' => $product->images->map(fn (ProductImage $image): array => [
                 'id' => (string) $image->id,
                 'url' => $image->resolveUrl(false) ?? '',
@@ -205,7 +189,7 @@ class ProductService implements ProductServiceInterface
             'cookingInstructions' => $product->cooking_instructions ?? [
                 'Diamkan di suhu ruang sebelum digoreng atau dimasak.',
             ],
-            'halalAudit' => 'Diproduksi oleh UMKM Muslimah binaan Kossuma Kota Bogor dengan standar pengolahan higienis, bahan teruji halal, dan tanpa pengawet buatan.',
+            'halalAudit' => 'Dikelola langsung oleh Kossuma Bogor dengan standar pengolahan higienis, bahan teruji halal, dan tanpa pengawet buatan.',
             'reviews' => $product->reviews->map(fn (ProductReview $review): array => [
                 'id' => (string) $review->id,
                 'authorName' => $review->author_name,
@@ -221,7 +205,6 @@ class ProductService implements ProductServiceInterface
                 'id' => (string) $related->id,
                 'slug' => $related->slug,
                 'name' => $related->name,
-                'storeName' => $related->store->name,
                 'price' => $related->price,
                 'portion' => $related->unit_label ?? '1 Pack',
                 'badge' => $related->is_preorder
@@ -264,10 +247,6 @@ class ProductService implements ProductServiceInterface
                 ->orderBy('name')
                 ->get(['id', 'name', 'slug'])
                 ->all(),
-            'stores' => Store::query()
-                ->orderBy('name')
-                ->get(['id', 'name', 'slug'])
-                ->all(),
         ];
     }
 
@@ -291,7 +270,7 @@ class ProductService implements ProductServiceInterface
                 primaryImageKey: is_string($data['primary_image_key'] ?? null) ? $data['primary_image_key'] : null,
             );
 
-            return $product->load(['category:id,name,slug', 'store:id,name,slug', 'images']);
+            return $product->load(['category:id,name,slug', 'images']);
         });
     }
 
@@ -319,7 +298,7 @@ class ProductService implements ProductServiceInterface
                 primaryImageKey: is_string($data['primary_image_key'] ?? null) ? $data['primary_image_key'] : null,
             );
 
-            return $product->refresh()->load(['category:id,name,slug', 'store:id,name,slug', 'images']);
+            return $product->refresh()->load(['category:id,name,slug', 'images']);
         });
     }
 
@@ -367,7 +346,6 @@ class ProductService implements ProductServiceInterface
     {
         $query = Product::query()->with([
             'category:id,name,slug',
-            'store:id,name,slug',
             'primaryImage:id,product_id,image_path,alt,is_primary,sort_order',
         ]);
 
@@ -375,10 +353,6 @@ class ProductService implements ProductServiceInterface
 
         if (! empty($filters['category_id'])) {
             $query->where('category_id', (int) $filters['category_id']);
-        }
-
-        if (! empty($filters['store_id'])) {
-            $query->where('store_id', (int) $filters['store_id']);
         }
 
         $status = $filters['status'] ?? null;
@@ -453,7 +427,6 @@ class ProductService implements ProductServiceInterface
 
         return [
             'category_id' => (int) $data['category_id'],
-            'store_id' => (int) $data['store_id'],
             'name' => $data['name'],
             'slug' => $slug,
             'description' => $data['description'],
@@ -564,7 +537,6 @@ class ProductService implements ProductServiceInterface
     {
         return Product::query()
             ->with([
-                'store:id,name',
                 'primaryImage:id,product_id,image_path,alt,is_primary,sort_order',
             ])
             ->where('is_active', true)
@@ -573,16 +545,6 @@ class ProductService implements ProductServiceInterface
             ->orderByDesc('sold_count')
             ->limit(4)
             ->get();
-    }
-
-    private function parseStoreLocation(string $location): array
-    {
-        $parts = array_map('trim', explode(',', $location, 2));
-
-        return [
-            $parts[0] ?: 'Kota Bogor',
-            $parts[1] ?? 'Kota Bogor',
-        ];
     }
 
     private function formatSoldCount(int $soldCount): string

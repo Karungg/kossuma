@@ -104,11 +104,7 @@ class CartController extends Controller
         $validated = $request->validated();
         $isSelected = (bool) $validated['is_selected'];
 
-        if (isset($validated['store_id']) && $validated['store_id'] !== null) {
-            $this->cartService->toggleStoreSelection($cart, (int) $validated['store_id'], $isSelected);
-        } else {
-            $this->cartService->toggleAllSelection($cart, $isSelected);
-        }
+        $this->cartService->toggleAllSelection($cart, $isSelected);
 
         return back();
     }

@@ -126,7 +126,7 @@
     @endphp
 
     <div class="header">
-        <p class="brand">Kossuma Kota Bogor — Koperasi Usaha Persaudaraan Muslimah</p>
+        <p class="brand">Kossuma Bogor — Koperasi Usaha Persaudaraan Muslimah</p>
         <p class="title">{{ $documentTitle }}</p>
         <p class="meta">
             Periode: {{ $meta['period_label'] }} ({{ $meta['comparison_label'] }})<br>
@@ -241,7 +241,6 @@
                 <tr>
                     <th>Produk</th>
                     <th>Kategori</th>
-                    <th>Toko UMKM</th>
                     <th class="text-right">Terjual</th>
                     <th class="text-right">Omzet</th>
                     <th class="text-right">Kontribusi</th>
@@ -253,7 +252,6 @@
                     <tr>
                         <td>{{ $product['name'] }}</td>
                         <td>{{ $product['category_name'] }}</td>
-                        <td>{{ $product['store_name'] }}</td>
                         <td class="text-right">{{ $product['sold_qty'] }}</td>
                         <td class="text-right price">{{ $rp($product['revenue']) }}</td>
                         <td class="text-right">{{ $product['revenue_share'] }}%</td>
@@ -261,46 +259,14 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="empty">Belum ada produk terjual pada periode ini.</td>
+                        <td colspan="6" class="empty">Belum ada produk terjual pada periode ini.</td>
                     </tr>
                 @endforelse
             </tbody>
         </table>
     @endif
 
-    @if ($scope === 'all' || $scope === 'stores')
-        <p class="section-title">Performa Toko UMKM</p>
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th>Toko UMKM</th>
-                    <th>Lokasi</th>
-                    <th class="text-right">Pesanan</th>
-                    <th class="text-right">Tingkat Selesai</th>
-                    <th class="text-right">Unit Terjual</th>
-                    <th class="text-right">Rata-rata Pesanan</th>
-                    <th class="text-right">Omzet</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($report['storesAndCategories']['stores'] as $store)
-                    <tr>
-                        <td>{{ $store['name'] }}</td>
-                        <td>{{ $store['location'] }}</td>
-                        <td class="text-right">{{ $store['orders_count'] }}</td>
-                        <td class="text-right">{{ $store['completion_rate'] }}%</td>
-                        <td class="text-right">{{ $store['items_sold'] }}</td>
-                        <td class="text-right">{{ $rp($store['average_order_value']) }}</td>
-                        <td class="text-right price">{{ $rp($store['revenue']) }}</td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="7" class="empty">Belum ada transaksi toko UMKM pada periode ini.</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-
+    @if ($scope === 'all' || $scope === 'categories')
         <p class="section-title">Kontribusi Penjualan per Kategori</p>
         <table class="data-table">
             <thead>
@@ -314,7 +280,7 @@
                 </tr>
             </thead>
             <tbody>
-                @forelse ($report['storesAndCategories']['categories'] as $category)
+                @forelse ($report['categoriesReport']['categories'] as $category)
                     <tr>
                         <td>{{ $category['name'] }}</td>
                         <td class="text-right">{{ $category['products_count'] }}</td>

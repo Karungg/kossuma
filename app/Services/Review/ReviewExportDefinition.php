@@ -7,13 +7,11 @@ use App\Models\Order\Order;
 use App\Models\Order\OrderItem;
 use App\Models\Product\Product;
 use App\Models\Product\ProductReview;
-use App\Models\Store\Store;
 
 class ReviewExportDefinition implements TabularExportDefinitionInterface
 {
     public const ALL_COLUMNS = [
         'product',
-        'store',
         'author_name',
         'order_number',
         'rating',
@@ -25,7 +23,6 @@ class ReviewExportDefinition implements TabularExportDefinitionInterface
 
     public const DEFAULT_COLUMNS = [
         'product',
-        'store',
         'author_name',
         'rating',
         'comment',
@@ -40,7 +37,7 @@ class ReviewExportDefinition implements TabularExportDefinitionInterface
 
     public function documentTitle(): string
     {
-        return 'Daftar Ulasan Produk — Kossuma Kota Bogor';
+        return 'Daftar Ulasan Produk — Kossuma Bogor';
     }
 
     public function itemLabel(): string
@@ -55,7 +52,6 @@ class ReviewExportDefinition implements TabularExportDefinitionInterface
     {
         return [
             'product' => 'Produk',
-            'store' => 'Toko UMKM',
             'author_name' => 'Pembeli',
             'order_number' => 'Nomor Pesanan',
             'rating' => 'Rating',
@@ -81,13 +77,11 @@ class ReviewExportDefinition implements TabularExportDefinitionInterface
         }
 
         $product = $record->product;
-        $store = $product instanceof Product ? $product->store : null;
         $orderItem = $record->orderItem;
         $order = $orderItem instanceof OrderItem ? $orderItem->order : null;
 
         return match ($column) {
             'product' => $product instanceof Product ? $product->name : '-',
-            'store' => $store instanceof Store ? $store->name : '-',
             'author_name' => $record->author_name,
             'order_number' => $order instanceof Order ? $order->order_number : '-',
             'rating' => $record->rating.' / 5',

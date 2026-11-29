@@ -102,8 +102,8 @@
 </head>
 <body>
     <div class="header">
-        <p class="brand">Kossuma Kota Bogor</p>
-        <p class="subtitle">Koperasi Usaha Persaudaraan Muslimah Kota Bogor • Invoice Transaksi</p>
+        <p class="brand">Kossuma Bogor</p>
+        <p class="subtitle">Koperasi Usaha Persaudaraan Muslimah Bogor • Invoice Transaksi</p>
     </div>
 
     <table class="meta-table">
@@ -113,9 +113,9 @@
                 <div class="value">{{ $order['orderNumber'] }}</div>
                 <div class="label" style="margin-top: 6px;">Tanggal Pesan</div>
                 <div>{{ $order['createdAtLabel'] }}</div>
-                <div class="label" style="margin-top: 6px;">Toko UMKM</div>
-                <div class="value">{{ $order['store']['name'] }}</div>
-                <div>{{ $order['store']['location'] }}</div>
+                <div class="label" style="margin-top: 6px;">Pengelola</div>
+                <div class="value">Kossuma Bogor</div>
+                <div>Kota Bogor, Jawa Barat</div>
             </td>
             <td style="width: 50%;">
                 <div class="label">Status Pesanan &amp; Pembayaran</div>

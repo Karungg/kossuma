@@ -7,7 +7,6 @@ use App\Contracts\Import\TabularImportHandlerInterface;
 use App\Enums\Notification\NotificationCategory;
 use App\Models\Category\Category;
 use App\Models\Product\Product;
-use App\Models\Store\Store;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -41,7 +40,6 @@ class ProductImportHandler implements TabularImportHandlerInterface
             'name',
             'slug',
             'category_slug',
-            'store_slug',
             'price',
             'original_price',
             'stock',
@@ -60,14 +58,12 @@ class ProductImportHandler implements TabularImportHandlerInterface
     public function templateExampleRows(): array
     {
         $firstCategory = Category::query()->orderBy('name')->value('slug') ?? 'frozen-food';
-        $firstStore = Store::query()->orderBy('name')->value('slug') ?? 'dapur-umkm-bogor';
 
         return [
             [
                 'Risol Mayo Smoked Beef',
                 'risol-mayo-smoked-beef',
                 $firstCategory,
-                $firstStore,
                 35000,
                 40000,
                 25,
@@ -87,10 +83,9 @@ class ProductImportHandler implements TabularImportHandlerInterface
     public function templateGuideRows(): array
     {
         $rows = [
-            ['name', 'Wajib', 'Nama produk UMKM (maks. 200 karakter).', 'Risol Mayo Smoked Beef'],
+            ['name', 'Wajib', 'Nama produk Kossuma Bogor (maks. 200 karakter).', 'Risol Mayo Smoked Beef'],
             ['slug', 'Opsional', 'Slug unik URL. Jika diisi & sudah ada, produk akan diperbarui (upsert). Jika kosong, dibuat otomatis.', 'risol-mayo-smoked-beef'],
             ['category_slug', 'Wajib', 'Slug atau nama kategori yang sudah terdaftar di sistem.', 'frozen-food'],
-            ['store_slug', 'Wajib', 'Slug atau nama toko UMKM yang sudah terdaftar di sistem.', 'dapur-umkm-bogor'],
             ['price', 'Wajib', 'Harga jual dalam Rupiah (angka bulat tanpa Rp/titik).', '35000'],
             ['original_price', 'Opsional', 'Harga sebelum diskon (harus >= harga jual jika diisi).', '40000'],
             ['stock', 'Wajib', 'Jumlah stok tersedia (angka >= 0).', '25'],
@@ -113,15 +108,6 @@ class ProductImportHandler implements TabularImportHandlerInterface
             $rows[] = [$category->name, 'Kategori', 'Slug kategori', $category->slug];
         }
 
-        $rows[] = ['', '', '', ''];
-        $rows[] = ['Daftar Toko UMKM Tersedia', 'Referensi', 'Gunakan nilai di kolom Contoh pada store_slug', ''];
-
-        $stores = Store::query()->orderBy('name')->get(['name', 'slug']);
-
-        foreach ($stores as $store) {
-            $rows[] = [$store->name, 'Toko UMKM', 'Slug toko', $store->slug];
-        }
-
         return $rows;
     }
 
@@ -138,10 +124,8 @@ class ProductImportHandler implements TabularImportHandlerInterface
     public function importRow(array $row, int $rowNumber, array $context = []): string
     {
         $categoryValue = trim((string) ($row['category_slug'] ?? $row['kategori'] ?? ''));
-        $storeValue = trim((string) ($row['store_slug'] ?? $row['toko'] ?? ''));
 
         $category = $this->resolveCategory($categoryValue);
-        $store = $this->resolveStore($storeValue);
 
         $isPreorder = $this->parseBoolean($row['is_preorder'] ?? false, false);
         $isActive = $this->parseBoolean($row['is_active'] ?? true, true);
@@ -153,7 +137,6 @@ class ProductImportHandler implements TabularImportHandlerInterface
             'name' => trim((string) ($row['name'] ?? '')),
             'slug' => $normalizedSlug !== '' ? $normalizedSlug : null,
             'category_id' => $category?->id,
-            'store_id' => $store?->id,
             'description' => trim((string) ($row['description'] ?? '')),
             'price' => $this->parseNullableInt($row['price'] ?? null),
             'original_price' => $this->parseNullableInt($row['original_price'] ?? null),
@@ -169,7 +152,6 @@ class ProductImportHandler implements TabularImportHandlerInterface
         $validator = Validator::make($payload, [
             'name' => ['required', 'string', 'max:200'],
             'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'store_id' => ['required', 'integer', 'exists:stores,id'],
             'description' => ['required', 'string', 'max:5000'],
             'price' => ['required', 'integer', 'min:100'],
             'original_price' => ['nullable', 'integer', 'gte:price'],
@@ -183,7 +165,6 @@ class ProductImportHandler implements TabularImportHandlerInterface
         ], [
             'name.required' => 'Nama produk wajib diisi.',
             'category_id.required' => "Kategori '{$categoryValue}' tidak ditemukan.",
-            'store_id.required' => "Toko UMKM '{$storeValue}' tidak ditemukan.",
             'description.required' => 'Deskripsi produk wajib diisi.',
             'price.required' => 'Harga produk wajib diisi.',
             'price.min' => 'Harga produk minimal Rp100.',
@@ -207,7 +188,6 @@ class ProductImportHandler implements TabularImportHandlerInterface
 
         $attributes = [
             'category_id' => $payload['category_id'],
-            'store_id' => $payload['store_id'],
             'name' => $payload['name'],
             'description' => $payload['description'],
             'price' => $payload['price'],
@@ -304,18 +284,6 @@ class ProductImportHandler implements TabularImportHandlerInterface
         }
 
         return Category::query()
-            ->where('slug', $value)
-            ->orWhereRaw('LOWER(name) = ?', [mb_strtolower($value)])
-            ->first();
-    }
-
-    private function resolveStore(string $value): ?Store
-    {
-        if ($value === '') {
-            return null;
-        }
-
-        return Store::query()
             ->where('slug', $value)
             ->orWhereRaw('LOWER(name) = ?', [mb_strtolower($value)])
             ->first();
