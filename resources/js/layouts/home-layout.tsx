@@ -5,6 +5,7 @@ import {
     LayoutDashboard,
     LogOut,
     Menu,
+    MessageCircle,
     Search,
     Settings,
     ShoppingBag,
@@ -12,12 +13,14 @@ import {
     X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { FloatingChatWidget } from '@/components/chat/floating-chat-widget';
 import { CustomerProfileDropdown } from '@/components/navigation/customer-profile-dropdown';
 import { NotificationBellSheet } from '@/components/notifications/notification-bell-sheet';
 import { useFlashToast } from '@/hooks/use-flash-toast';
 import { CartFooter } from '@/pages/customer/cart/components/cart-footer';
 import { cart, home, login, logout, register } from '@/routes';
 import { dashboard } from '@/routes/admin';
+import { index as customerChatIndex } from '@/routes/customer/chat';
 import { index as customerOrdersIndex } from '@/routes/customer/orders';
 import { index as customerSettingsIndex } from '@/routes/customer/settings';
 import { INSTITUTIONAL_NAV_ITEMS } from './navigation';
@@ -50,6 +53,7 @@ export function HomeLayout({
         auth,
         cart: sharedCart,
         orderSummary,
+        chat: sharedChat,
     } = usePage().props as unknown as {
         auth?: {
             user?: {
@@ -65,10 +69,14 @@ export function HomeLayout({
         orderSummary?: {
             active_count?: number;
         };
+        chat?: {
+            unread_count?: number;
+        };
     };
 
     const resolvedCartCount = cartCount ?? sharedCart?.count ?? 0;
     const activeOrderCount = orderSummary?.active_count ?? 0;
+    const chatUnreadCount = sharedChat?.unread_count ?? 0;
     const isAdmin = auth?.roles?.includes('Admin') ?? false;
 
     const handleSearch = (val: string) => {
@@ -324,6 +332,23 @@ export function HomeLayout({
                                 )}
                             </Link>
 
+                            {auth?.user && !isAdmin && (
+                                <Link
+                                    href={customerChatIndex()}
+                                    aria-label="Chat Admin Kossuma Bogor"
+                                    className="relative flex cursor-pointer items-center justify-center rounded-full p-2.5 text-gray-700 focus:ring-2 focus:ring-[#7D3394] focus:outline-none"
+                                >
+                                    <MessageCircle className="h-6 w-6" />
+                                    {chatUnreadCount > 0 && (
+                                        <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#DC2626] px-1 text-xs leading-none font-bold text-white shadow-sm">
+                                            {chatUnreadCount > 99
+                                                ? '99+'
+                                                : chatUnreadCount}
+                                        </span>
+                                    )}
+                                </Link>
+                            )}
+
                             {auth?.user && <NotificationBellSheet />}
 
                             <div className="hidden h-6 w-px bg-gray-200 sm:block" />
@@ -396,6 +421,25 @@ export function HomeLayout({
                                             </span>
                                         )}
                                     </Link>
+                                    {!isAdmin && (
+                                        <Link
+                                            href={customerChatIndex()}
+                                            onClick={() =>
+                                                setIsMobileMenuOpen(false)
+                                            }
+                                            className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-sm text-gray-700"
+                                        >
+                                            <span className="flex items-center gap-2.5">
+                                                <MessageCircle className="h-4 w-4 text-gray-500" />
+                                                <span>Chat Admin</span>
+                                            </span>
+                                            {chatUnreadCount > 0 && (
+                                                <span className="rounded-full bg-[#DC2626] px-2 py-0.5 text-xs font-bold text-white">
+                                                    {chatUnreadCount}
+                                                </span>
+                                            )}
+                                        </Link>
+                                    )}
                                     <Link
                                         href={customerSettingsIndex()}
                                         onClick={() =>
@@ -533,6 +577,8 @@ export function HomeLayout({
             </main>
 
             <CartFooter />
+
+            <FloatingChatWidget />
         </div>
     );
 }

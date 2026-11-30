@@ -45,4 +45,5 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 require __DIR__.'/notification/notification.php';
+require __DIR__.'/chat/chat.php';
 require __DIR__.'/settings.php';

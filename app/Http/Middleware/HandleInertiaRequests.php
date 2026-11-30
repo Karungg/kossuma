@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Contracts\Cart\CartServiceInterface;
+use App\Contracts\Chat\ChatServiceInterface;
 use App\Contracts\Order\CustomerOrderServiceInterface;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -53,6 +54,11 @@ class HandleInertiaRequests extends Middleware
             'notifications' => [
                 'unread_count' => $user instanceof User
                     ? $user->unreadNotifications()->count()
+                    : 0,
+            ],
+            'chat' => [
+                'unread_count' => $user instanceof User
+                    ? app(ChatServiceInterface::class)->getUnreadCountForUser($user)
                     : 0,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
