@@ -4,6 +4,7 @@ import {
     FileBarChart2,
     FolderGit2,
     LayoutGrid,
+    MessageCircle,
     MessageSquareText,
     Package,
     ReceiptText,
@@ -24,6 +25,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes/admin';
 import { index as categoriesIndex } from '@/routes/admin/categories';
+import { index as adminChatIndex } from '@/routes/admin/chat';
 import { index as ordersIndex } from '@/routes/admin/orders';
 import { index as productsIndex } from '@/routes/admin/products';
 import { index as reportsIndex } from '@/routes/admin/reports';
@@ -55,6 +57,11 @@ const mainNavItems: NavItem[] = [
         title: 'Ulasan',
         href: reviewsIndex(),
         icon: MessageSquareText,
+    },
+    {
+        title: 'Chat Pelanggan',
+        href: adminChatIndex(),
+        icon: MessageCircle,
     },
     {
         title: 'Laporan',
