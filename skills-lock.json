@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "integrate-midtrans-payments": {
+      "source": "veritrans/midtrans-agent-skills",
+      "commit": "7c4ae7b10e8b814fe65b41cfd2b35e51fd00303e",
+      "sourceType": "github",
+      "skillPath": "integrate-midtrans-payments/SKILL.md",
+      "computedHash": "a3926e18fd28e5963a332977b9f35559447fcf1a590978fd5b0d3f3320b7e266"
+    }
+  }
+}

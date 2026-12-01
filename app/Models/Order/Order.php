@@ -3,8 +3,10 @@
 namespace App\Models\Order;
 
 use App\Enums\Order\OrderStatus;
+use App\Models\Payment\PaymentAttempt;
 use App\Models\User;
 use App\Policies\Order\OrderPolicy;
+use Carbon\CarbonInterface;
 use Database\Factories\Order\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
@@ -12,17 +14,22 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
  * @property string $order_number
  * @property string $user_id
+ * @property string|null $idempotency_key
  * @property OrderStatus $status
  * @property string $payment_method
  * @property string|null $payment_channel
  * @property string $payment_status
- * @property Carbon|null $payment_due_at
+ * @property CarbonInterface|null $payment_due_at
+ * @property string|null $midtrans_order_id
+ * @property string|null $midtrans_transaction_id
+ * @property string|null $midtrans_snap_token
+ * @property string|null $midtrans_redirect_url
  * @property string $shipping_method
  * @property string|null $shipping_courier
  * @property string|null $tracking_number
@@ -34,21 +41,27 @@ use Illuminate\Support\Carbon;
  * @property int $total_amount
  * @property string|null $customer_note
  * @property string|null $cancellation_reason
- * @property Carbon|null $paid_at
- * @property Carbon|null $shipped_at
- * @property Carbon|null $completed_at
- * @property Carbon|null $cancelled_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonInterface|null $paid_at
+ * @property CarbonInterface|null $shipped_at
+ * @property CarbonInterface|null $completed_at
+ * @property CarbonInterface|null $cancelled_at
+ * @property CarbonInterface|null $stock_restored_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 #[Fillable([
     'order_number',
     'user_id',
+    'idempotency_key',
     'status',
     'payment_method',
     'payment_channel',
     'payment_status',
     'payment_due_at',
+    'midtrans_order_id',
+    'midtrans_transaction_id',
+    'midtrans_snap_token',
+    'midtrans_redirect_url',
     'shipping_method',
     'shipping_courier',
     'tracking_number',
@@ -64,6 +77,7 @@ use Illuminate\Support\Carbon;
     'shipped_at',
     'completed_at',
     'cancelled_at',
+    'stock_restored_at',
 ])]
 #[UsePolicy(OrderPolicy::class)]
 class Order extends Model
@@ -94,6 +108,7 @@ class Order extends Model
             'shipped_at' => 'datetime',
             'completed_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'stock_restored_at' => 'datetime',
         ];
     }
 
@@ -111,6 +126,24 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class)->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<PaymentAttempt, $this>
+     */
+    public function paymentAttempts(): HasMany
+    {
+        return $this->hasMany(PaymentAttempt::class)
+            ->orderByDesc('attempt_number')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * @return HasOne<PaymentAttempt, $this>
+     */
+    public function latestPaymentAttempt(): HasOne
+    {
+        return $this->hasOne(PaymentAttempt::class)->latestOfMany('attempt_number');
     }
 
     /**

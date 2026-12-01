@@ -35,4 +35,28 @@ return [
         ],
     ],
 
+    'midtrans' => [
+        'merchant_id' => env('MIDTRANS_MERCHANT_ID'),
+        'client_key' => env('MIDTRANS_CLIENT_KEY'),
+        'server_key' => env('MIDTRANS_SERVER_KEY'),
+        'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
+        'payment_expiry_minutes' => max(15, (int) env('MIDTRANS_PAYMENT_EXPIRY_MINUTES', 1440)),
+        'snap_base_url' => env('MIDTRANS_IS_PRODUCTION', false)
+            ? 'https://app.midtrans.com'
+            : 'https://app.sandbox.midtrans.com',
+        'core_api_base_url' => env('MIDTRANS_IS_PRODUCTION', false)
+            ? 'https://api.midtrans.com'
+            : 'https://api.sandbox.midtrans.com',
+        'snap_js_url' => env('MIDTRANS_IS_PRODUCTION', false)
+            ? 'https://app.midtrans.com/snap/snap.js'
+            : 'https://app.sandbox.midtrans.com/snap/snap.js',
+        'enabled_payments' => array_values(array_filter(
+            array_map(
+                static fn (string $channel): string => trim($channel),
+                explode(',', (string) env('MIDTRANS_ENABLED_PAYMENTS', '')),
+            ),
+            static fn (string $channel): bool => $channel !== '',
+        )),
+    ],
+
 ];
