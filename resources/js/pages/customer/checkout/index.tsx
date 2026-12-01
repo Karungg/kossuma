@@ -1,26 +1,27 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import {
+    AlertCircle,
     ArrowLeft,
     Banknote,
-    Building2,
     CheckCircle2,
+    CreditCard,
+    Loader2,
     MapPin,
     Plus,
-    QrCode,
     Receipt,
     ShieldCheck,
     ShoppingBag,
     Ticket,
     Truck,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { HomeLayout } from '@/layouts/home-layout';
 import { cart, home, login } from '@/routes';
-import { payment as checkoutPayment } from '@/routes/checkout';
+import { store as checkoutStore } from '@/routes/checkout';
 import { index as customerSettingsIndex } from '@/routes/customer/settings';
 import type {
-    BankOption,
     CheckoutAddress,
+    CheckoutCalculation,
     CheckoutItem,
     PaymentMethodType,
     ShippingOption,
@@ -29,21 +30,19 @@ import type {
 
 interface CheckoutPageProps {
     addresses?: CheckoutAddress[];
+    items?: CheckoutItem[];
+    calculation?: CheckoutCalculation;
+    shippingOptions?: ShippingOption[];
+    vouchers?: VoucherOption[];
+    serviceFee?: number;
+    idempotencyKey?: string;
+    midtrans?: {
+        configured: boolean;
+        isProduction: boolean;
+    };
 }
 
-const CHECKOUT_ITEMS: CheckoutItem[] = [
-    {
-        id: 'item-1',
-        name: 'Risol Mayo Smoked Beef & Telur Keju Lumer',
-        variant: 'Varian: 450 gr (Isi 10 pcs)',
-        price: 35000,
-        originalPrice: 38000,
-        quantity: 1,
-        imageUrl: '',
-    },
-];
-
-const SHIPPING_OPTIONS: ShippingOption[] = [
+const DEFAULT_SHIPPING_OPTIONS: ShippingOption[] = [
     {
         id: 'sameday',
         name: 'Kirim Hari yang Sama',
@@ -67,76 +66,47 @@ const SHIPPING_OPTIONS: ShippingOption[] = [
     },
 ];
 
-const VOUCHERS: VoucherOption[] = [
-    {
-        id: 'v-diskon10k',
-        code: 'DISKON10K',
-        title: 'Potongan Belanja Rp10.000',
-        description: 'Min. belanja Rp30.000 untuk seluruh produk Kossuma Bogor',
-        discountAmount: 10000,
-        type: 'subtotal',
-        minPurchase: 30000,
-    },
-    {
-        id: 'v-gratisongkir',
-        code: 'GRATISONGKIR',
-        title: 'Gratis Ongkos Kirim s.d. Rp15.000',
-        description: 'Berlaku untuk pengantaran wilayah Kota & Kab. Bogor',
-        discountAmount: 15000,
-        type: 'shipping',
-        minPurchase: 25000,
-    },
-];
-
-const BANKS: BankOption[] = [
-    {
-        id: 'bsi',
-        name: 'Bank Syariah Indonesia (BSI)',
-        shortName: 'BSI',
-        description: 'Otomatis terverifikasi melalui Virtual Account',
-    },
-    {
-        id: 'bca',
-        name: 'Bank Central Asia (BCA)',
-        shortName: 'BCA',
-        description: 'Transfer mudah via m-BCA atau KlikBCA',
-    },
-    {
-        id: 'mandiri',
-        name: 'Bank Mandiri',
-        shortName: 'Mandiri',
-        description: 'Bayar cepat melalui Livin’ by Mandiri',
-    },
-    {
-        id: 'bri',
-        name: 'Bank Rakyat Indonesia (BRI)',
-        shortName: 'BRI',
-        description: 'Mendukung BRImo dan ATM Bersama',
-    },
-];
-
-export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
+export default function CheckoutPage({
+    addresses = [],
+    items = [],
+    calculation: serverCalculation,
+    shippingOptions = DEFAULT_SHIPPING_OPTIONS,
+    vouchers = [],
+    serviceFee = 1000,
+    idempotencyKey = '',
+    midtrans = { configured: false, isProduction: false },
+}: CheckoutPageProps) {
     const { auth } = usePage().props as unknown as {
         auth?: { user?: { name: string } | null };
     };
     const isAuthenticated = Boolean(auth?.user);
     const defaultAddress =
         addresses.find((address) => address.isPrimary) ?? addresses[0] ?? null;
+
     const [selectedAddressId, setSelectedAddressId] = useState<string | null>(
         defaultAddress?.id ?? null,
     );
     const [isAddressListOpen, setIsAddressListOpen] = useState(false);
     const [selectedShippingId, setSelectedShippingId] = useState(
-        SHIPPING_OPTIONS[0].id,
+        shippingOptions[0]?.id ?? 'sameday',
     );
     const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(
         null,
     );
-    const [paymentMethod, setPaymentMethod] =
-        useState<PaymentMethodType>('qris');
-    const [selectedBankId, setSelectedBankId] =
-        useState<BankOption['id']>('bsi');
+    const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>(
+        midtrans.configured ? 'midtrans' : 'cod',
+    );
     const [note, setNote] = useState('');
+    const submitLockRef = useRef(false);
+
+    const form = useForm({
+        idempotency_key: idempotencyKey,
+        user_address_id: defaultAddress ? Number(defaultAddress.id) : null,
+        shipping_method: shippingOptions[0]?.id ?? 'sameday',
+        voucher_id: null as string | null,
+        payment_method: (midtrans.configured ? 'midtrans' : 'cod') as PaymentMethodType,
+        customer_note: '',
+    });
 
     const formatRupiah = (val: number) => 'Rp' + val.toLocaleString('id-ID');
 
@@ -144,17 +114,18 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
         addresses.find((address) => address.id === selectedAddressId) ??
         defaultAddress;
     const selectedShipping =
-        SHIPPING_OPTIONS.find((s) => s.id === selectedShippingId) ??
-        SHIPPING_OPTIONS[0];
+        shippingOptions.find((option) => option.id === selectedShippingId) ??
+        shippingOptions[0] ??
+        DEFAULT_SHIPPING_OPTIONS[0];
     const selectedVoucher =
-        VOUCHERS.find((v) => v.id === selectedVoucherId) ?? null;
+        vouchers.find((voucher) => voucher.id === selectedVoucherId) ?? null;
 
     const calculation = useMemo(() => {
-        const itemsSubtotal = CHECKOUT_ITEMS.reduce(
+        const itemsSubtotal = items.reduce(
             (sum, item) => sum + item.price * item.quantity,
             0,
         );
-        const productDiscount = CHECKOUT_ITEMS.reduce(
+        const productDiscount = items.reduce(
             (sum, item) =>
                 sum +
                 (item.originalPrice && item.originalPrice > item.price
@@ -163,7 +134,7 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
             0,
         );
         const originalItemsTotal = itemsSubtotal + productDiscount;
-        const shippingFee = selectedShipping.price;
+        const shippingFee = items.length > 0 ? selectedShipping.price : 0;
 
         let voucherDiscount = 0;
         if (selectedVoucher && itemsSubtotal >= selectedVoucher.minPurchase) {
@@ -180,10 +151,10 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
             }
         }
 
-        const serviceFee = 1000;
+        const activeServiceFee = items.length > 0 ? serviceFee : 0;
         const grandTotal = Math.max(
             0,
-            itemsSubtotal + shippingFee - voucherDiscount + serviceFee,
+            itemsSubtotal + shippingFee - voucherDiscount + activeServiceFee,
         );
 
         return {
@@ -192,29 +163,57 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
             itemsSubtotal,
             shippingFee,
             voucherDiscount,
-            serviceFee,
+            serviceFee: activeServiceFee,
             grandTotal,
         };
-    }, [selectedShipping, selectedVoucher]);
+    }, [items, selectedShipping, selectedVoucher, serviceFee]);
+
+    const requiresAddress = selectedShipping.id !== 'pickup';
+    const hasBlockingStockIssue = Boolean(
+        serverCalculation?.hasBlockingSelectionIssue ||
+            items.some((item) => item.exceedsStock),
+    );
+    const canSubmit =
+        isAuthenticated &&
+        items.length > 0 &&
+        !hasBlockingStockIssue &&
+        (!requiresAddress || Boolean(selectedAddress)) &&
+        (paymentMethod === 'cod' || midtrans.configured) &&
+        !form.processing;
+
+    const formErrors = Object.values(form.errors).filter(
+        (msg): msg is string => typeof msg === 'string' && msg.length > 0,
+    );
 
     const handlePayNow = () => {
-        const randomNum = Math.floor(1000 + Math.random() * 9000);
-        const orderId = `KSM-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${randomNum}`;
+        if (!canSubmit || submitLockRef.current) {
+            return;
+        }
 
-        router.visit(
-            checkoutPayment.url({
-                query: {
-                    method: paymentMethod,
-                    bank: selectedBankId,
-                    total: calculation.grandTotal,
-                    order_id: orderId,
-                },
-            }),
-        );
+        submitLockRef.current = true;
+        form.transform(() => ({
+            idempotency_key: idempotencyKey,
+            user_address_id: selectedAddress ? Number(selectedAddress.id) : null,
+            shipping_method: selectedShipping.id,
+            voucher_id:
+                selectedVoucher &&
+                calculation.itemsSubtotal >= selectedVoucher.minPurchase
+                    ? selectedVoucher.id
+                    : null,
+            payment_method: paymentMethod,
+            customer_note: note.trim(),
+        }));
+
+        form.post(checkoutStore.url(), {
+            preserveScroll: true,
+            onFinish: () => {
+                submitLockRef.current = false;
+            },
+        });
     };
 
     return (
-        <HomeLayout cartCount={CHECKOUT_ITEMS.length}>
+        <HomeLayout>
             <Head title="Checkout Pesanan - Kossuma Bogor">
                 <meta
                     name="description"
@@ -222,7 +221,6 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
                 />
             </Head>
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
-                {/* Breadcrumbs & Kembali */}
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white px-4 py-3">
                     <div className="flex min-w-0 items-center gap-3">
                         <Link
@@ -257,10 +255,39 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
                     Checkout Pesanan
                 </h1>
 
-                {/* Main 2-Column Layout */}
+                {formErrors.length > 0 && (
+                    <div
+                        data-test="checkout-error-alert"
+                        className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm text-[#DC2626]"
+                    >
+                        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+                        <div className="flex flex-col gap-1">
+                            <span className="font-bold">
+                                Pesanan belum dapat diproses
+                            </span>
+                            <ul className="list-disc space-y-0.5 pl-4 text-xs sm:text-sm">
+                                {formErrors.map((message, index) => (
+                                    <li key={index}>{message}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                )}
+
+                {Boolean(serverCalculation?.priceChangedCount) && (
+                    <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 sm:text-sm">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                        <span>
+                            Ada penyesuaian harga terbaru pada produk di
+                            keranjang Anda. Total tagihan di bawah sudah
+                            menggunakan harga terbaru.
+                        </span>
+                    </div>
+                )}
+
                 <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-                    {/* Kolom Kiri (8 kolom): Alamat, Produk, Pengiriman, Voucher, Pembayaran */}
                     <div className="flex flex-col gap-5 lg:col-span-8">
+                        {/* 1. Alamat Pengiriman */}
                         <section className="flex flex-col gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-xs sm:p-6">
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="flex items-center gap-2">
@@ -339,8 +366,8 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
                                 <div className="flex flex-col items-start gap-3 border-t border-gray-100 pt-3">
                                     <p className="text-xs text-gray-600 sm:text-sm">
                                         {isAuthenticated
-                                            ? 'Anda belum memiliki alamat pengiriman tersimpan. Tambahkan alamat terlebih dahulu di Pengaturan Akun.'
-                                            : 'Masuk ke akun Anda untuk memilih atau menyimpan alamat pengiriman.'}
+                                            ? 'Anda belum memiliki alamat pengiriman tersimpan. Tambahkan alamat terlebih dahulu di Pengaturan Akun, atau pilih Ambil Sendiri di Koperasi.'
+                                            : 'Masuk ke akun Anda untuk memilih alamat pengiriman dan melanjutkan pesanan.'}
                                     </p>
                                     <Link
                                         href={
@@ -419,7 +446,7 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
                         </section>
 
                         {/* 2. Daftar Produk & Pengiriman */}
-                        <section className="flex flex-col gap-5 rounded-xl border border-gray-200 bg-white p-5">
+                        <section className="flex flex-col gap-5 rounded-2xl border border-gray-100 bg-white p-5 shadow-xs sm:p-6">
                             <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
                                 <ShoppingBag className="h-5 w-5 text-[#7D3394]" />
                                 <h2 className="text-base font-bold text-gray-900">
@@ -427,303 +454,295 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
                                 </h2>
                             </div>
 
-                            {CHECKOUT_ITEMS.map((item) => (
-                                <div
-                                    key={item.id}
-                                    className="flex items-start justify-between gap-4"
-                                >
-                                    <div className="flex items-start gap-3">
-                                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-gray-100 text-[10px] text-gray-400">
-                                            {item.imageUrl ? (
-                                                <img
-                                                    src={item.imageUrl}
-                                                    alt={item.name}
-                                                    className="h-full w-full rounded-lg object-cover"
-                                                />
-                                            ) : (
-                                                'Foto'
-                                            )}
-                                        </div>
-                                        <div className="flex flex-col gap-1">
-                                            <span className="text-sm font-bold text-gray-900">
-                                                {item.name}
-                                            </span>
-                                            <span className="text-xs text-gray-500">
-                                                {item.variant} • {item.quantity}{' '}
-                                                barang
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex shrink-0 flex-col items-end">
-                                        <span className="text-sm font-bold text-gray-900">
-                                            {formatRupiah(
-                                                item.price * item.quantity,
-                                            )}
-                                        </span>
-                                        {item.originalPrice && (
-                                            <span className="text-xs text-gray-400 line-through">
-                                                {formatRupiah(
-                                                    item.originalPrice *
-                                                        item.quantity,
-                                                )}
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                            ))}
-
-                            {/* Catatan Pesanan */}
-                            <div className="flex flex-col gap-1.5">
-                                <label
-                                    htmlFor="checkout-note"
-                                    className="text-xs font-semibold text-gray-700"
-                                >
-                                    Catatan Pesanan (Opsional)
-                                </label>
-                                <input
-                                    id="checkout-note"
-                                    type="text"
-                                    value={note}
-                                    onChange={(e) => setNote(e.target.value)}
-                                    placeholder="Misal: Minta kirim dalam keadaan beku, saus dipisah"
-                                    className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-xs focus:border-[#7D3394] focus:outline-none sm:text-sm"
-                                />
-                            </div>
-
-                            {/* Pilihan Kurir Pengiriman */}
-                            <div className="flex flex-col gap-2.5 border-t border-gray-100 pt-2">
-                                <div className="flex items-center gap-2">
-                                    <Truck className="h-4 w-4 text-[#7D3394]" />
-                                    <span className="text-sm font-bold text-gray-900">
-                                        Pilih Metode Pengiriman
-                                    </span>
-                                </div>
-
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                    {SHIPPING_OPTIONS.map((opt) => {
-                                        const isSelected =
-                                            opt.id === selectedShippingId;
-                                        return (
-                                            <button
-                                                key={opt.id}
-                                                type="button"
-                                                onClick={() =>
-                                                    setSelectedShippingId(
-                                                        opt.id,
-                                                    )
-                                                }
-                                                className={`flex cursor-pointer flex-col justify-between gap-2 rounded-xl border p-3.5 text-left ${
-                                                    isSelected
-                                                        ? 'border-[#7D3394] bg-[#F0E6F5]/40'
-                                                        : 'border-gray-200 bg-white'
-                                                }`}
-                                            >
-                                                <div className="flex flex-col gap-0.5">
-                                                    <span className="text-xs font-bold text-gray-900 sm:text-sm">
-                                                        {opt.name}
-                                                    </span>
-                                                    <span className="text-[11px] text-gray-500">
-                                                        {opt.estimate}
-                                                    </span>
-                                                </div>
-                                                <span className="text-xs font-extrabold text-[#7D3394] sm:text-sm">
-                                                    {opt.price === 0
-                                                        ? 'Gratis'
-                                                        : formatRupiah(
-                                                              opt.price,
-                                                          )}
-                                                </span>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        </section>
-
-                        {/* 3. Pilihan Voucher */}
-                        <section className="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-5">
-                            <div className="flex items-center gap-2">
-                                <Ticket className="h-5 w-5 text-[#7D3394]" />
-                                <h2 className="text-base font-bold text-gray-900">
-                                    Voucher &amp; Promo Tersedia
-                                </h2>
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                {VOUCHERS.map((voucher) => {
-                                    const isSelected =
-                                        selectedVoucherId === voucher.id;
-                                    const isEligible =
-                                        calculation.itemsSubtotal >=
-                                        voucher.minPurchase;
-
-                                    return (
-                                        <button
-                                            key={voucher.id}
-                                            type="button"
-                                            disabled={!isEligible}
-                                            onClick={() =>
-                                                setSelectedVoucherId(
-                                                    isSelected
-                                                        ? null
-                                                        : voucher.id,
-                                                )
-                                            }
-                                            className={`flex cursor-pointer items-start justify-between gap-2 rounded-xl border p-3.5 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
-                                                isSelected
-                                                    ? 'border-[#7D3394] bg-[#F0E6F5]/50'
-                                                    : 'border-gray-200 bg-white'
-                                            }`}
+                            {items.length === 0 ? (
+                                <div className="flex flex-col items-center gap-3 py-6 text-center">
+                                    <p className="text-sm text-gray-600">
+                                        Belum ada produk terpilih di keranjang
+                                        Anda untuk di-checkout.
+                                    </p>
+                                    <div className="flex flex-wrap items-center justify-center gap-2.5">
+                                        <Link
+                                            href={cart()}
+                                            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#7D3394] px-4 py-2.5 text-xs font-bold text-white"
                                         >
-                                            <div className="flex flex-col gap-1">
-                                                <span className="text-xs font-bold text-[#7D3394]">
-                                                    {voucher.code}
-                                                </span>
-                                                <span className="text-xs font-bold text-gray-900 sm:text-sm">
-                                                    {voucher.title}
-                                                </span>
-                                                <span className="text-[11px] text-gray-500">
-                                                    {voucher.description}
-                                                </span>
-                                            </div>
-                                            {isSelected && (
-                                                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7D3394]" />
-                                            )}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </section>
-
-                        {/* 4. Metode Pembayaran */}
-                        <section className="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-5">
-                            <div className="flex items-center gap-2">
-                                <ShieldCheck className="h-5 w-5 text-[#7D3394]" />
-                                <h2 className="text-base font-bold text-gray-900">
-                                    Metode Pembayaran
-                                </h2>
-                            </div>
-
-                            <div className="flex flex-col gap-3">
-                                {/* Opsi 1: QRIS */}
-                                <div
-                                    onClick={() => setPaymentMethod('qris')}
-                                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${
-                                        paymentMethod === 'qris'
-                                            ? 'border-[#7D3394] bg-[#F0E6F5]/40'
-                                            : 'border-gray-200 bg-white'
-                                    }`}
-                                >
-                                    <input
-                                        type="radio"
-                                        name="paymentMethod"
-                                        checked={paymentMethod === 'qris'}
-                                        onChange={() =>
-                                            setPaymentMethod('qris')
-                                        }
-                                        className="mt-1 cursor-pointer accent-[#7D3394]"
-                                    />
-                                    <QrCode className="mt-0.5 h-5 w-5 shrink-0 text-[#7D3394]" />
-                                    <div className="flex flex-col gap-0.5">
-                                        <span className="text-sm font-bold text-gray-900">
-                                            QRIS (Scan Instan)
-                                        </span>
-                                        <span className="text-xs text-gray-500">
-                                            Bayar cepat dari GoPay, OVO, Dana,
-                                            ShopeePay, dan semua m-Banking
-                                        </span>
+                                            <span>Buka Keranjang</span>
+                                        </Link>
+                                        <Link
+                                            href={home()}
+                                            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gray-100 px-4 py-2.5 text-xs font-semibold text-gray-700"
+                                        >
+                                            <span>Kembali ke Beranda</span>
+                                        </Link>
                                     </div>
                                 </div>
+                            ) : (
+                                <>
+                                    <div className="flex flex-col gap-4">
+                                        {items.map((item) => (
+                                            <div
+                                                key={item.id}
+                                                data-test={`checkout-item-${item.productId}`}
+                                                className="flex items-start justify-between gap-4"
+                                            >
+                                                <div className="flex items-start gap-3">
+                                                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+                                                        {item.imageUrl ? (
+                                                            <img
+                                                                src={
+                                                                    item.imageUrl
+                                                                }
+                                                                alt={item.name}
+                                                                className="h-full w-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <div className="h-full w-full bg-gray-100" />
+                                                        )}
+                                                    </div>
+                                                    <div className="flex flex-col gap-1">
+                                                        <span className="text-sm font-medium text-gray-900">
+                                                            {item.name}
+                                                        </span>
+                                                        <span className="text-xs text-gray-500">
+                                                            {item.variant} •{' '}
+                                                            {item.quantity}{' '}
+                                                            barang
+                                                        </span>
+                                                        {item.exceedsStock && (
+                                                            <span className="text-xs font-semibold text-[#DC2626]">
+                                                                Stok tersisa{' '}
+                                                                {item.stock}.
+                                                                Sesuaikan jumlah
+                                                                di keranjang.
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
 
-                                {/* Opsi 2: Transfer Bank / Virtual Account */}
-                                <div
-                                    onClick={() => setPaymentMethod('bank')}
-                                    className={`flex cursor-pointer flex-col gap-3 rounded-xl border p-4 ${
-                                        paymentMethod === 'bank'
-                                            ? 'border-[#7D3394] bg-[#F0E6F5]/40'
-                                            : 'border-gray-200 bg-white'
-                                    }`}
-                                >
-                                    <div className="flex items-start gap-3">
-                                        <input
-                                            type="radio"
-                                            name="paymentMethod"
-                                            checked={paymentMethod === 'bank'}
-                                            onChange={() =>
-                                                setPaymentMethod('bank')
-                                            }
-                                            className="mt-1 cursor-pointer accent-[#7D3394]"
-                                        />
-                                        <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-[#7D3394]" />
-                                        <div className="flex flex-col gap-0.5">
-                                            <span className="text-sm font-bold text-gray-900">
-                                                Transfer Virtual Account Bank
-                                            </span>
-                                            <span className="text-xs text-gray-500">
-                                                Verifikasi otomatis melalui
-                                                nomor Virtual Account
-                                            </span>
-                                        </div>
+                                                <div className="flex shrink-0 flex-col items-end">
+                                                    <span className="text-sm font-bold text-gray-900 tabular-nums">
+                                                        {formatRupiah(
+                                                            item.price *
+                                                                item.quantity,
+                                                        )}
+                                                    </span>
+                                                    {item.originalPrice &&
+                                                        item.originalPrice >
+                                                            item.price && (
+                                                            <span className="text-xs text-gray-400 line-through tabular-nums">
+                                                                {formatRupiah(
+                                                                    item.originalPrice *
+                                                                        item.quantity,
+                                                                )}
+                                                            </span>
+                                                        )}
+                                                </div>
+                                            </div>
+                                        ))}
                                     </div>
 
-                                    {paymentMethod === 'bank' && (
-                                        <div className="grid grid-cols-1 gap-2.5 pt-1 pl-7 sm:grid-cols-2">
-                                            {BANKS.map((bank) => {
-                                                const isBankSelected =
-                                                    selectedBankId === bank.id;
+                                    <div className="flex flex-col gap-1.5 border-t border-gray-100 pt-4">
+                                        <label
+                                            htmlFor="checkout-note"
+                                            className="text-xs font-semibold text-gray-700"
+                                        >
+                                            Catatan Pesanan (Opsional)
+                                        </label>
+                                        <input
+                                            id="checkout-note"
+                                            type="text"
+                                            maxLength={500}
+                                            value={note}
+                                            onChange={(e) =>
+                                                setNote(e.target.value)
+                                            }
+                                            placeholder="Misal: Minta kirim dalam keadaan beku, saus dipisah"
+                                            className="h-11 w-full rounded-xl border border-gray-200 px-3.5 text-xs focus:border-[#7D3394] focus:outline-none sm:text-sm"
+                                        />
+                                    </div>
+
+                                    <div className="flex flex-col gap-2.5 border-t border-gray-100 pt-4">
+                                        <div className="flex items-center gap-2">
+                                            <Truck className="h-4 w-4 text-[#7D3394]" />
+                                            <span className="text-sm font-bold text-gray-900">
+                                                Pilih Metode Pengiriman
+                                            </span>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                            {shippingOptions.map((opt) => {
+                                                const isSelected =
+                                                    opt.id ===
+                                                    selectedShippingId;
                                                 return (
                                                     <button
-                                                        key={bank.id}
+                                                        key={opt.id}
                                                         type="button"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setSelectedBankId(
-                                                                bank.id,
-                                                            );
-                                                        }}
-                                                        className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border p-3 text-left ${
-                                                            isBankSelected
-                                                                ? 'border-[#7D3394] bg-white'
-                                                                : 'border-gray-200 bg-gray-50'
+                                                        data-test={`shipping-option-${opt.id}`}
+                                                        onClick={() =>
+                                                            setSelectedShippingId(
+                                                                opt.id,
+                                                            )
+                                                        }
+                                                        className={`flex cursor-pointer flex-col justify-between gap-2 rounded-xl border p-3.5 text-left ${
+                                                            isSelected
+                                                                ? 'border-[#7D3394] bg-[#F0E6F5]/40'
+                                                                : 'border-gray-200 bg-white'
                                                         }`}
                                                     >
-                                                        <div className="flex flex-col">
-                                                            <span className="text-xs font-bold text-gray-900">
-                                                                {bank.name}
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <span className="text-xs font-bold text-gray-900 sm:text-sm">
+                                                                {opt.name}
                                                             </span>
                                                             <span className="text-[11px] text-gray-500">
-                                                                {
-                                                                    bank.description
-                                                                }
+                                                                {opt.estimate}
                                                             </span>
                                                         </div>
-                                                        {isBankSelected && (
-                                                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7D3394]" />
-                                                        )}
+                                                        <span className="text-xs font-extrabold text-[#7D3394] sm:text-sm">
+                                                            {opt.price === 0
+                                                                ? 'Gratis'
+                                                                : formatRupiah(
+                                                                      opt.price,
+                                                                  )}
+                                                        </span>
                                                     </button>
                                                 );
                                             })}
                                         </div>
-                                    )}
+                                    </div>
+                                </>
+                            )}
+                        </section>
+
+                        {/* 3. Pilihan Voucher */}
+                        {items.length > 0 && vouchers.length > 0 && (
+                            <section className="flex flex-col gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-xs sm:p-6">
+                                <div className="flex items-center gap-2">
+                                    <Ticket className="h-5 w-5 text-[#7D3394]" />
+                                    <h2 className="text-base font-bold text-gray-900">
+                                        Voucher &amp; Promo Tersedia
+                                    </h2>
                                 </div>
 
-                                {/* Opsi 3: Bayar di Tempat (COD) */}
-                                <div
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    {vouchers.map((voucher) => {
+                                        const isSelected =
+                                            selectedVoucherId === voucher.id;
+                                        const isEligible =
+                                            calculation.itemsSubtotal >=
+                                            voucher.minPurchase;
+
+                                        return (
+                                            <button
+                                                key={voucher.id}
+                                                type="button"
+                                                disabled={!isEligible}
+                                                onClick={() =>
+                                                    setSelectedVoucherId(
+                                                        isSelected
+                                                            ? null
+                                                            : voucher.id,
+                                                    )
+                                                }
+                                                className={`flex cursor-pointer items-start justify-between gap-2 rounded-xl border p-3.5 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
+                                                    isSelected
+                                                        ? 'border-[#7D3394] bg-[#F0E6F5]/50'
+                                                        : 'border-gray-200 bg-white'
+                                                }`}
+                                            >
+                                                <div className="flex flex-col gap-1">
+                                                    <span className="text-xs font-bold text-[#7D3394]">
+                                                        {voucher.code}
+                                                    </span>
+                                                    <span className="text-xs font-bold text-gray-900 sm:text-sm">
+                                                        {voucher.title}
+                                                    </span>
+                                                    <span className="text-[11px] text-gray-500">
+                                                        {voucher.description}
+                                                    </span>
+                                                </div>
+                                                {isSelected && (
+                                                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7D3394]" />
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </section>
+                        )}
+
+                        {/* 4. Metode Pembayaran */}
+                        <section className="flex flex-col gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-xs sm:p-6">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <ShieldCheck className="h-5 w-5 text-[#7D3394]" />
+                                    <h2 className="text-base font-bold text-gray-900">
+                                        Metode Pembayaran
+                                    </h2>
+                                </div>
+                                {midtrans.configured && !midtrans.isProduction && (
+                                    <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+                                        Mode Uji Coba Sandbox
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="flex flex-col gap-3">
+                                <button
+                                    type="button"
+                                    disabled={!midtrans.configured}
+                                    data-test="payment-method-midtrans"
+                                    onClick={() => setPaymentMethod('midtrans')}
+                                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
+                                        paymentMethod === 'midtrans'
+                                            ? 'border-[#7D3394] bg-[#F0E6F5]/40'
+                                            : 'border-gray-200 bg-white'
+                                    }`}
+                                >
+                                    <span
+                                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                            paymentMethod === 'midtrans'
+                                                ? 'border-[#7D3394]'
+                                                : 'border-gray-300'
+                                        }`}
+                                    >
+                                        {paymentMethod === 'midtrans' && (
+                                            <span className="h-2 w-2 rounded-full bg-[#7D3394]" />
+                                        )}
+                                    </span>
+                                    <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-[#7D3394]" />
+                                    <div className="flex flex-col gap-0.5">
+                                        <span className="text-sm font-bold text-gray-900">
+                                            Pembayaran Online (Midtrans)
+                                        </span>
+                                        <span className="text-xs text-gray-500">
+                                            {midtrans.configured
+                                                ? 'QRIS, Virtual Account Bank (BCA, Mandiri, BRI, BNI, BSI), GoPay, ShopeePay, dan metode aktif lainnya dengan verifikasi otomatis.'
+                                                : 'Pembayaran online sedang belum aktif. Silakan gunakan Bayar di Tempat (COD).'}
+                                        </span>
+                                    </div>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    data-test="payment-method-cod"
                                     onClick={() => setPaymentMethod('cod')}
-                                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${
+                                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-left ${
                                         paymentMethod === 'cod'
                                             ? 'border-[#7D3394] bg-[#F0E6F5]/40'
                                             : 'border-gray-200 bg-white'
                                     }`}
                                 >
-                                    <input
-                                        type="radio"
-                                        name="paymentMethod"
-                                        checked={paymentMethod === 'cod'}
-                                        onChange={() => setPaymentMethod('cod')}
-                                        className="mt-1 cursor-pointer accent-[#7D3394]"
-                                    />
+                                    <span
+                                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                            paymentMethod === 'cod'
+                                                ? 'border-[#7D3394]'
+                                                : 'border-gray-300'
+                                        }`}
+                                    >
+                                        {paymentMethod === 'cod' && (
+                                            <span className="h-2 w-2 rounded-full bg-[#7D3394]" />
+                                        )}
+                                    </span>
                                     <Banknote className="mt-0.5 h-5 w-5 shrink-0 text-[#7D3394]" />
                                     <div className="flex flex-col gap-0.5">
                                         <span className="text-sm font-bold text-gray-900">
@@ -734,14 +753,14 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
                                             mengantarkan pesanan
                                         </span>
                                     </div>
-                                </div>
+                                </button>
                             </div>
                         </section>
                     </div>
 
                     {/* Kolom Kanan (4 kolom Sticky): Ringkasan Tagihan */}
                     <div className="lg:sticky lg:top-[132px] lg:col-span-4">
-                        <div className="flex flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6">
+                        <div className="flex flex-col gap-5 rounded-2xl border border-gray-100 bg-white p-6 shadow-xs">
                             <h2 className="flex items-center justify-between text-lg font-bold text-gray-900">
                                 <span>Ringkasan Tagihan</span>
                                 <Receipt className="h-5 w-5 text-[#7D3394]" />
@@ -750,7 +769,7 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
                             <div className="flex flex-col gap-2.5 text-sm">
                                 <div className="flex items-center justify-between text-gray-600">
                                     <span>Subtotal Harga Barang</span>
-                                    <span className="font-semibold text-gray-900">
+                                    <span className="font-semibold text-gray-900 tabular-nums">
                                         {formatRupiah(
                                             calculation.itemsSubtotal,
                                         )}
@@ -761,7 +780,7 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
                                     <span>
                                         Ongkos Kirim ({selectedShipping.name})
                                     </span>
-                                    <span className="font-semibold text-gray-900">
+                                    <span className="font-semibold text-gray-900 tabular-nums">
                                         {calculation.shippingFee === 0
                                             ? 'Gratis'
                                             : formatRupiah(
@@ -776,7 +795,7 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
                                             Potongan Voucher (
                                             {selectedVoucher?.code})
                                         </span>
-                                        <span className="font-semibold text-[#059669]">
+                                        <span className="font-semibold text-[#059669] tabular-nums">
                                             -
                                             {formatRupiah(
                                                 calculation.voucherDiscount,
@@ -786,37 +805,56 @@ export default function CheckoutPage({ addresses = [] }: CheckoutPageProps) {
                                 )}
 
                                 <div className="flex items-center justify-between text-gray-600">
-                                    <span>
-                                        Biaya Layanan &amp; Infaq Koperasi
-                                    </span>
-                                    <span className="font-semibold text-gray-900">
+                                    <span>Biaya Layanan</span>
+                                    <span className="font-semibold text-gray-900 tabular-nums">
                                         {formatRupiah(calculation.serviceFee)}
                                     </span>
                                 </div>
 
-                                <div className="my-1 h-px bg-gray-200" />
+                                <div className="my-1 h-px bg-gray-100" />
 
                                 <div className="flex items-baseline justify-between pt-1">
                                     <span className="text-base font-extrabold text-gray-900">
                                         Total Tagihan
                                     </span>
-                                    <span className="text-xl font-extrabold text-[#DC2626] sm:text-2xl">
+                                    <span className="text-xl font-extrabold tracking-tight text-[#DC2626] tabular-nums sm:text-2xl">
                                         {formatRupiah(calculation.grandTotal)}
                                     </span>
                                 </div>
                             </div>
 
-                            <button
-                                type="button"
-                                onClick={handlePayNow}
-                                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#7D3394] px-6 py-3.5 text-sm font-bold text-white"
-                            >
-                                <span>Bayar Sekarang</span>
-                            </button>
+                            {!isAuthenticated ? (
+                                <Link
+                                    href={login()}
+                                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#7D3394] px-6 py-3.5 text-sm font-bold text-white"
+                                >
+                                    <span>Masuk untuk Melanjutkan</span>
+                                </Link>
+                            ) : (
+                                <button
+                                    type="button"
+                                    disabled={!canSubmit}
+                                    data-test="checkout-submit-button"
+                                    onClick={handlePayNow}
+                                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#7D3394] px-6 py-3.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    {form.processing && (
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                    )}
+                                    <span>
+                                        {form.processing
+                                            ? 'Memproses Pesanan...'
+                                            : paymentMethod === 'cod'
+                                              ? 'Buat Pesanan COD'
+                                              : 'Bayar Sekarang'}
+                                    </span>
+                                </button>
+                            )}
 
-                            <p className="text-center text-[11px] text-gray-500">
-                                Halaman ini menggunakan mode demo sebelum
-                                integrasi payment gateway
+                            <p className="text-center text-[11px] leading-relaxed text-gray-500">
+                                {paymentMethod === 'midtrans'
+                                    ? 'Pesanan Anda terlindungi dari klik ganda. Batas waktu pembayaran 24 jam setelah pesanan dibuat.'
+                                    : 'Pesanan COD langsung diteruskan ke tim Kossuma Bogor untuk disiapkan.'}
                             </p>
                         </div>
                     </div>

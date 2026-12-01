@@ -13,12 +13,27 @@ export interface CheckoutAddress {
 
 export interface CheckoutItem {
     id: string;
+    productId: number;
+    slug: string;
     name: string;
     variant: string;
     price: number;
-    originalPrice?: number;
+    originalPrice?: number | null;
     quantity: number;
+    stock: number;
+    exceedsStock: boolean;
+    priceChanged: boolean;
     imageUrl: string;
+}
+
+export interface CheckoutCalculation {
+    selectedCount: number;
+    selectedUnits: number;
+    originalItemsTotal: number;
+    discountTotal: number;
+    subtotal: number;
+    hasBlockingSelectionIssue: boolean;
+    priceChangedCount: number;
 }
 
 export interface ShippingOption {
@@ -39,11 +54,4 @@ export interface VoucherOption {
     minPurchase: number;
 }
 
-export type PaymentMethodType = 'qris' | 'bank' | 'cod';
-
-export interface BankOption {
-    id: 'bsi' | 'bca' | 'mandiri' | 'bri';
-    name: string;
-    shortName: string;
-    description: string;
-}
+export type PaymentMethodType = 'midtrans' | 'cod';
