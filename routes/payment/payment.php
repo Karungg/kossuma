@@ -1,0 +1,27 @@
+<?php
+
+use App\Http\Controllers\Payment\CheckoutController;
+use App\Http\Controllers\Payment\PaymentController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('checkout', [CheckoutController::class, 'index'])->name('checkout');
+
+Route::middleware(['auth'])->group(function () {
+    Route::post('checkout', [CheckoutController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->name('checkout.store');
+
+    Route::get('checkout/payment/{order}', [PaymentController::class, 'show'])
+        ->whereNumber('order')
+        ->name('checkout.payment.show');
+
+    Route::post('checkout/payment/{order}/retry', [PaymentController::class, 'retry'])
+        ->whereNumber('order')
+        ->middleware('throttle:12,1')
+        ->name('checkout.payment.retry');
+
+    Route::post('checkout/payment/{order}/sync', [PaymentController::class, 'sync'])
+        ->whereNumber('order')
+        ->middleware('throttle:20,1')
+        ->name('checkout.payment.sync');
+});
