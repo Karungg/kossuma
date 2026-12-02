@@ -9,7 +9,7 @@ import {
     Star,
     Truck,
 } from 'lucide-react';
-import { payment as checkoutPayment } from '@/routes/checkout';
+import { show as showCheckoutPayment } from '@/routes/checkout/payment';
 import { index as customerChatIndex } from '@/routes/customer/chat';
 import { show as showProduct } from '@/routes/products';
 import type { CustomerOrder, OrderStatusValue } from '../types';
@@ -214,13 +214,7 @@ export function OrderCard({
 
                     {order.actions.canPay && (
                         <Link
-                            href={checkoutPayment.url({
-                                query: {
-                                    method: order.paymentMethod,
-                                    total: order.totalAmount,
-                                    order_id: order.orderNumber,
-                                },
-                            })}
+                            href={showCheckoutPayment(order.id)}
                             data-test={`order-pay-btn-${order.id}`}
                             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#7D3394] px-4 py-2 text-xs font-bold text-white"
                         >

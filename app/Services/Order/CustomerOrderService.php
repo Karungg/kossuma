@@ -4,7 +4,9 @@ namespace App\Services\Order;
 
 use App\Contracts\Cart\CartServiceInterface;
 use App\Contracts\Order\CustomerOrderServiceInterface;
+use App\Contracts\Payment\CheckoutServiceInterface;
 use App\Enums\Order\OrderStatus;
+use App\Enums\Payment\PaymentAttemptStatus;
 use App\Models\Cart\Cart;
 use App\Models\Cart\CartItem;
 use App\Models\Order\Order;
@@ -25,6 +27,7 @@ class CustomerOrderService implements CustomerOrderServiceInterface
 
     public function __construct(
         public readonly CartServiceInterface $cartService,
+        public readonly CheckoutServiceInterface $checkoutService,
     ) {}
 
     public function getOrdersPageData(User $user, array $filters): array
@@ -183,18 +186,46 @@ class CustomerOrderService implements CustomerOrderServiceInterface
             ]);
         }
 
+        // Cancel pending transaction on Midtrans outside DB lock (best-effort).
+        $this->checkoutService->cancelProviderTransactionIfPresent($order);
+
         return DB::transaction(function () use ($user, $order, $reason): Order {
+            /** @var Order $lockedOrder */
+            $lockedOrder = Order::query()
+                ->whereKey($order->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedOrder->status !== OrderStatus::PendingPayment) {
+                throw ValidationException::withMessages([
+                    'order' => 'Pesanan ini sudah berubah status dan tidak dapat dibatalkan.',
+                ]);
+            }
+
             $cleanReason = trim($reason);
             $now = now();
 
-            $order->forceFill([
+            $lockedOrder->forceFill([
                 'status' => OrderStatus::Cancelled,
-                'payment_status' => 'cancelled',
+                'payment_status' => PaymentAttemptStatus::Cancelled->value,
                 'cancellation_reason' => $cleanReason,
                 'cancelled_at' => $now,
             ])->save();
 
-            $order->statusHistories()->create([
+            $lockedOrder->paymentAttempts()
+                ->whereIn('status', [
+                    PaymentAttemptStatus::CreatingPayment->value,
+                    PaymentAttemptStatus::AwaitingPayment->value,
+                ])
+                ->update([
+                    'status' => PaymentAttemptStatus::Cancelled->value,
+                    'provider_status' => 'cancel',
+                    'last_synced_at' => $now,
+                ]);
+
+            $this->checkoutService->restoreOrderStockOnce($lockedOrder);
+
+            $lockedOrder->statusHistories()->create([
                 'status' => OrderStatus::Cancelled->value,
                 'title' => 'Pesanan dibatalkan oleh pembeli',
                 'description' => 'Alasan: '.$cleanReason,
@@ -204,7 +235,7 @@ class CustomerOrderService implements CustomerOrderServiceInterface
                 'occurred_at' => $now,
             ]);
 
-            return $order->fresh() ?? $order;
+            return $lockedOrder->fresh() ?? $lockedOrder;
         });
     }
 

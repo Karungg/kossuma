@@ -1,66 +1,130 @@
-import { useState, useEffect } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
+    AlertCircle,
     ArrowLeft,
     Banknote,
-    Building2,
     CheckCircle2,
     Clock,
     Copy,
+    CreditCard,
+    ExternalLink,
     Home,
-    QrCode,
+    Loader2,
+    RefreshCw,
+    ShoppingBag,
+    XCircle,
 } from 'lucide-react';
-import { Head, Link } from '@inertiajs/react';
-import { checkout, home } from '@/routes';
+import { useEffect, useState } from 'react';
 import { HomeLayout } from '@/layouts/home-layout';
+import { home } from '@/routes';
+import {
+    retry as retryPayment,
+    sync as syncPayment,
+} from '@/routes/checkout/payment';
+import { index as customerOrdersIndex } from '@/routes/customer/orders';
 
-interface PaymentPageProps {
-    method: 'qris' | 'bank' | 'cod' | string;
-    bank: 'bsi' | 'bca' | 'mandiri' | 'bri' | string;
-    total: number;
-    orderId: string;
+declare global {
+    interface Window {
+        snap?: {
+            pay: (
+                snapToken: string,
+                options?: {
+                    onSuccess?: (result: unknown) => void;
+                    onPending?: (result: unknown) => void;
+                    onError?: (result: unknown) => void;
+                    onClose?: () => void;
+                },
+            ) => void;
+        };
+    }
 }
 
-const BANK_DETAILS: Record<
-    string,
-    { name: string; vaNumber: string }
-> = {
-    bsi: {
-        name: 'Bank Syariah Indonesia (BSI)',
-        vaNumber: '9008 0812 8844 1122',
-    },
-    bca: {
-        name: 'Bank Central Asia (BCA)',
-        vaNumber: '3901 0812 8844 1122',
-    },
-    mandiri: {
-        name: 'Bank Mandiri',
-        vaNumber: '8950 8812 8844 1122',
-    },
-    bri: {
-        name: 'Bank Rakyat Indonesia (BRI)',
-        vaNumber: '1280 0812 8844 1122',
-    },
-};
+interface PaymentOrderItem {
+    id: number;
+    productName: string;
+    unitLabel: string;
+    price: number;
+    quantity: number;
+    subtotal: number;
+}
+
+interface PaymentPageProps {
+    order: {
+        id: number;
+        orderNumber: string;
+        status:
+            | 'pending_payment'
+            | 'processing'
+            | 'shipped'
+            | 'completed'
+            | 'cancelled';
+        statusLabel: string;
+        paymentMethod: string;
+        paymentChannel: string;
+        paymentStatus: string;
+        paymentDueAt: string | null;
+        paymentDueAtLabel: string;
+        secondsRemaining: number;
+        paidAtLabel: string;
+        cancellationReason: string | null;
+        subtotal: number;
+        shippingFee: number;
+        discountAmount: number;
+        serviceFee: number;
+        totalAmount: number;
+        shippingCourier: string;
+        items: PaymentOrderItem[];
+    };
+    payment: {
+        providerOrderId: string | null;
+        snapToken: string | null;
+        redirectUrl: string | null;
+        attemptStatus: string | null;
+        failureReason: string | null;
+        canOpenSnap: boolean;
+        canRetrySnap: boolean;
+        canSyncStatus: boolean;
+    };
+    midtrans: {
+        clientKey: string | null;
+        snapJsUrl: string;
+        isProduction: boolean;
+        configured: boolean;
+    };
+}
 
 export default function PaymentPage({
-    method = 'qris',
-    bank = 'bsi',
-    total = 35000,
-    orderId = 'KSM-20261115-0842',
+    order,
+    payment,
+    midtrans,
 }: PaymentPageProps) {
-    const [secondsLeft, setSecondsLeft] = useState(23 * 3600 + 59 * 60 + 50);
+    const { errors } = usePage().props as unknown as {
+        errors?: Record<string, string>;
+    };
+
+    const [secondsLeft, setSecondsLeft] = useState(order.secondsRemaining);
     const [copiedText, setCopiedText] = useState<string | null>(null);
-    const [isPaid, setIsPaid] = useState(false);
+    const [isOpeningSnap, setIsOpeningSnap] = useState(false);
+    const [isSyncing, setIsSyncing] = useState(false);
+    const [isRetrying, setIsRetrying] = useState(false);
+    const [inlineNotice, setInlineNotice] = useState<string | null>(null);
+    const [snapUnavailable, setSnapUnavailable] = useState(false);
 
     useEffect(() => {
-        if (isPaid) {
+        setSecondsLeft(order.secondsRemaining);
+    }, [order.secondsRemaining]);
+
+    useEffect(() => {
+        if (order.status !== 'pending_payment' || secondsLeft <= 0) {
             return;
         }
+
         const timer = setInterval(() => {
             setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
         }, 1000);
+
         return () => clearInterval(timer);
-    }, [isPaid]);
+    }, [order.status, secondsLeft]);
 
     const formatCountdown = (secs: number) => {
         const hrs = Math.floor(secs / 3600)
@@ -70,6 +134,7 @@ export default function PaymentPage({
             .toString()
             .padStart(2, '0');
         const remSecs = (secs % 60).toString().padStart(2, '0');
+
         return `${hrs}:${mins}:${remSecs}`;
     };
 
@@ -77,274 +142,545 @@ export default function PaymentPage({
 
     const handleCopy = (text: string, label: string) => {
         if (typeof navigator !== 'undefined' && navigator.clipboard) {
-            navigator.clipboard.writeText(text);
+            void navigator.clipboard.writeText(text);
             setCopiedText(label);
             setTimeout(() => setCopiedText(null), 2000);
         }
     };
 
-    const bankInfo = BANK_DETAILS[bank] ?? BANK_DETAILS.bsi;
+    const handleSyncStatus = () => {
+        if (isSyncing) {
+            return;
+        }
+
+        setIsSyncing(true);
+        setInlineNotice(null);
+        router.post(
+            syncPayment.url(order.id),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setIsSyncing(false),
+            },
+        );
+    };
+
+    const handleRetrySnap = () => {
+        if (isRetrying) {
+            return;
+        }
+
+        setIsRetrying(true);
+        setInlineNotice(null);
+        setSnapUnavailable(false);
+        router.post(
+            retryPayment.url(order.id),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setIsRetrying(false),
+            },
+        );
+    };
+
+    const handleOpenSnap = () => {
+        if (!payment.snapToken) {
+            return;
+        }
+
+        if (typeof window === 'undefined' || !window.snap) {
+            setSnapUnavailable(true);
+            setInlineNotice(
+                'Jendela pembayaran Midtrans belum berhasil dimuat karena koneksi lambat. Anda dapat membuka halaman pembayaran Midtrans secara langsung melalui tombol di bawah.',
+            );
+
+            return;
+        }
+
+        setIsOpeningSnap(true);
+        setInlineNotice(null);
+        setSnapUnavailable(false);
+
+        window.snap.pay(payment.snapToken, {
+            onSuccess: () => {
+                setIsOpeningSnap(false);
+                setInlineNotice(
+                    'Pembayaran diterima. Sedang memverifikasi status pesanan Anda...',
+                );
+                handleSyncStatus();
+            },
+            onPending: () => {
+                setIsOpeningSnap(false);
+                setInlineNotice(
+                    'Instruksi pembayaran sudah dibuat. Segera selesaikan pembayaran lalu klik Cek Status Pembayaran jika diperlukan.',
+                );
+                handleSyncStatus();
+            },
+            onError: () => {
+                setIsOpeningSnap(false);
+                setInlineNotice(
+                    'Pembayaran belum berhasil diproses. Anda dapat mencoba lagi atau memeriksa status pembayaran.',
+                );
+            },
+            onClose: () => {
+                setIsOpeningSnap(false);
+                setInlineNotice(
+                    'Jendela pembayaran ditutup. Pesanan Anda tetap aman tersimpan dan dapat dilanjutkan kapan saja sebelum batas waktu berakhir.',
+                );
+            },
+        });
+    };
+
+    const isCompletedOrProcessing =
+        order.status === 'processing' ||
+        order.status === 'shipped' ||
+        order.status === 'completed';
+    const isCancelled = order.status === 'cancelled';
+    const isPending = order.status === 'pending_payment';
+    const errorMessage = errors?.payment ?? null;
 
     return (
-        <HomeLayout cartCount={isPaid ? 0 : 1}>
-            <Head title="Pembayaran Pesanan - Kossuma Bogor">
+        <HomeLayout>
+            <Head title={`Pembayaran ${order.orderNumber} - Kossuma Bogor`}>
                 <meta
                     name="description"
                     content="Selesaikan pembayaran pesanan Kossuma Bogor."
                 />
             </Head>
-            <div className="max-w-3xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
-                {!isPaid ? (
-                    <>
-                        {/* Tombol Kembali */}
-                        <div className="flex items-center justify-between gap-3">
-                            <Link
-                                href={checkout()}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-gray-200 text-[#7D3394] text-xs font-bold cursor-pointer"
-                            >
-                                <ArrowLeft className="w-3.5 h-3.5" />
-                                <span>Ubah Metode Pembayaran</span>
-                            </Link>
-                            <span className="text-xs font-semibold text-gray-500">
-                                Mode Demo Pembayaran
-                            </span>
+
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <Link
+                        href={customerOrdersIndex()}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3.5 py-1.5 text-xs font-bold text-[#7D3394]"
+                    >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        <span>Lihat Pesanan Saya</span>
+                    </Link>
+
+                    {!midtrans.isProduction && order.paymentMethod === 'midtrans' && (
+                        <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                            Mode Uji Coba Sandbox
+                        </span>
+                    )}
+                </div>
+
+                {errorMessage && (
+                    <div
+                        data-test="payment-error-banner"
+                        className="flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-xs text-[#DC2626] sm:text-sm"
+                    >
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>{errorMessage}</span>
+                    </div>
+                )}
+
+                {inlineNotice && (
+                    <div
+                        data-test="payment-inline-notice"
+                        className="flex items-start gap-2.5 rounded-2xl border border-[#E2C9EB] bg-[#F0E6F5]/60 px-4 py-3.5 text-xs text-[#632676] sm:text-sm"
+                    >
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#7D3394]" />
+                        <span>{inlineNotice}</span>
+                    </div>
+                )}
+
+                {isCompletedOrProcessing && (
+                    <section
+                        data-test="payment-success-card"
+                        className="flex flex-col items-center gap-5 rounded-2xl border border-gray-100 bg-white p-6 text-center shadow-xs sm:p-8"
+                    >
+                        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-[#059669]">
+                            <CheckCircle2 className="h-10 w-10" />
                         </div>
 
-                        {/* Header Status Pembayaran */}
-                        <div className="bg-white rounded-2xl p-6 border border-gray-200 flex flex-col gap-4">
-                            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-gray-100">
+                        <div className="flex flex-col gap-1.5">
+                            <h1 className="text-xl font-extrabold text-gray-900 sm:text-2xl">
+                                {order.paymentMethod === 'cod'
+                                    ? 'Pesanan COD Berhasil Dibuat!'
+                                    : 'Pembayaran Berhasil!'}
+                            </h1>
+                            <p className="max-w-md text-sm text-gray-600">
+                                {order.paymentMethod === 'cod'
+                                    ? `Pesanan ${order.orderNumber} sudah diterima oleh tim Kossuma Bogor. Siapkan uang tunai sesuai total tagihan saat kurir tiba.`
+                                    : `Terima kasih telah berbelanja di Kossuma Bogor. Pembayaran untuk pesanan ${order.orderNumber} sudah terverifikasi dan segera diproses.`}
+                            </p>
+                        </div>
+
+                        <div className="flex w-full max-w-md flex-col gap-2 border-t border-gray-100 pt-4 text-xs sm:text-sm">
+                            <div className="flex justify-between gap-4">
+                                <span className="text-gray-500">
+                                    Nomor Pesanan
+                                </span>
+                                <span className="font-bold text-gray-900 tabular-nums">
+                                    {order.orderNumber}
+                                </span>
+                            </div>
+                            <div className="flex justify-between gap-4">
+                                <span className="text-gray-500">
+                                    Metode Pembayaran
+                                </span>
+                                <span className="font-semibold text-gray-900">
+                                    {order.paymentChannel}
+                                </span>
+                            </div>
+                            {order.paidAtLabel && (
+                                <div className="flex justify-between gap-4">
+                                    <span className="text-gray-500">
+                                        Waktu Pembayaran
+                                    </span>
+                                    <span className="font-medium text-gray-900">
+                                        {order.paidAtLabel}
+                                    </span>
+                                </div>
+                            )}
+                            <div className="flex justify-between gap-4">
+                                <span className="text-gray-500">
+                                    Total Tagihan
+                                </span>
+                                <span className="font-extrabold text-[#DC2626] tabular-nums">
+                                    {formatRupiah(order.totalAmount)}
+                                </span>
+                            </div>
+                            <div className="flex justify-between gap-4">
+                                <span className="text-gray-500">Status</span>
+                                <span className="font-bold text-[#059669]">
+                                    {order.paymentMethod === 'cod'
+                                        ? `${order.statusLabel} (Bayar di Tempat)`
+                                        : `Lunas • ${order.statusLabel}`}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                            <Link
+                                href={customerOrdersIndex()}
+                                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#7D3394] px-5 py-3 text-sm font-bold text-white"
+                            >
+                                <ShoppingBag className="h-4 w-4" />
+                                <span>Lihat Pesanan Saya</span>
+                            </Link>
+                            <Link
+                                href={home()}
+                                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gray-100 px-5 py-3 text-sm font-semibold text-gray-700"
+                            >
+                                <Home className="h-4 w-4" />
+                                <span>Kembali ke Beranda</span>
+                            </Link>
+                        </div>
+                    </section>
+                )}
+
+                {isCancelled && (
+                    <section
+                        data-test="payment-cancelled-card"
+                        className="flex flex-col items-center gap-5 rounded-2xl border border-gray-100 bg-white p-6 text-center shadow-xs sm:p-8"
+                    >
+                        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-red-50 text-[#DC2626]">
+                            <XCircle className="h-10 w-10" />
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                            <h1 className="text-xl font-extrabold text-gray-900 sm:text-2xl">
+                                Pembayaran Tidak Dilanjutkan
+                            </h1>
+                            <p className="max-w-md text-sm text-gray-600">
+                                Pesanan{' '}
+                                <strong className="text-gray-900">
+                                    {order.orderNumber}
+                                </strong>{' '}
+                                telah dibatalkan.{' '}
+                                {order.cancellationReason
+                                    ? order.cancellationReason
+                                    : 'Stok produk telah dikembalikan secara otomatis.'}
+                            </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-center gap-3">
+                            <Link
+                                href={customerOrdersIndex()}
+                                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#7D3394] px-5 py-3 text-sm font-bold text-white"
+                            >
+                                <span>Lihat Pesanan Saya</span>
+                            </Link>
+                            <Link
+                                href={home()}
+                                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gray-100 px-5 py-3 text-sm font-semibold text-gray-700"
+                            >
+                                <Home className="h-4 w-4" />
+                                <span>Kembali ke Beranda</span>
+                            </Link>
+                        </div>
+                    </section>
+                )}
+
+                {isPending && (
+                    <>
+                        <section className="flex flex-col gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-xs sm:p-6">
+                            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
                                 <div className="flex flex-col gap-0.5">
                                     <span className="text-xs text-gray-500">
                                         Nomor Pesanan
                                     </span>
-                                    <span className="text-sm font-bold text-gray-900">
-                                        {orderId}
+                                    <span className="text-sm font-bold text-gray-900 tabular-nums">
+                                        {order.orderNumber}
                                     </span>
                                 </div>
 
-                                {method !== 'cod' && (
-                                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
-                                        <Clock className="w-4 h-4 shrink-0" />
-                                        <span>Selesaikan dalam {formatCountdown(secondsLeft)}</span>
+                                {order.paymentDueAt && (
+                                    <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
+                                        <Clock className="h-4 w-4 shrink-0" />
+                                        <span>
+                                            {secondsLeft > 0
+                                                ? `Selesaikan dalam ${formatCountdown(secondsLeft)}`
+                                                : 'Batas waktu hampir habis'}
+                                        </span>
                                     </div>
                                 )}
                             </div>
 
-                            <div className="flex items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="flex flex-col gap-0.5">
                                     <span className="text-xs text-gray-500">
                                         Total Tagihan
                                     </span>
-                                    <span className="text-2xl sm:text-3xl font-extrabold text-[#DC2626]">
-                                        {formatRupiah(total)}
+                                    <span className="text-2xl font-extrabold text-[#DC2626] tabular-nums sm:text-3xl">
+                                        {formatRupiah(order.totalAmount)}
                                     </span>
+                                    {order.paymentDueAtLabel && (
+                                        <span className="text-xs text-gray-500">
+                                            Bayar sebelum{' '}
+                                            {order.paymentDueAtLabel}
+                                        </span>
+                                    )}
                                 </div>
+
                                 <button
                                     type="button"
-                                    onClick={() => handleCopy(String(total), 'nominal')}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-bold text-gray-700 cursor-pointer"
+                                    onClick={() =>
+                                        handleCopy(
+                                            String(order.totalAmount),
+                                            'nominal',
+                                        )
+                                    }
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 px-3.5 py-2 text-xs font-bold text-gray-700"
                                 >
-                                    <Copy className="w-3.5 h-3.5" />
+                                    <Copy className="h-3.5 w-3.5" />
                                     <span>
-                                        {copiedText === 'nominal' ? 'Tersalin' : 'Salin Nominal'}
+                                        {copiedText === 'nominal'
+                                            ? 'Nominal Tersalin'
+                                            : 'Salin Nominal'}
                                     </span>
                                 </button>
                             </div>
-                        </div>
+                        </section>
 
-                        {/* Konten Khusus Metode Pembayaran */}
-                        {method === 'qris' && (
-                            <div className="bg-white rounded-2xl p-6 border border-gray-200 flex flex-col items-center gap-5 text-center">
-                                <div className="flex items-center gap-2 text-[#7D3394]">
-                                    <QrCode className="w-6 h-6" />
-                                    <h1 className="text-lg font-extrabold text-gray-900">
-                                        Pembayaran QRIS
+                        <section className="flex flex-col gap-5 rounded-2xl border border-gray-100 bg-white p-5 shadow-xs sm:p-6">
+                            <div className="flex items-center gap-2.5 border-b border-gray-100 pb-3.5">
+                                {order.paymentMethod === 'cod' ? (
+                                    <Banknote className="h-5 w-5 text-[#7D3394]" />
+                                ) : (
+                                    <CreditCard className="h-5 w-5 text-[#7D3394]" />
+                                )}
+                                <div className="flex flex-col">
+                                    <h1 className="text-base font-extrabold text-gray-900 sm:text-lg">
+                                        {order.paymentChannel}
                                     </h1>
-                                </div>
-
-                                <div className="flex flex-col gap-1">
-                                    <span className="text-sm font-bold text-gray-900">
-                                        Kossuma Bogor
-                                    </span>
                                     <span className="text-xs text-gray-500">
-                                        NMID: ID1020304050607 (Contoh Demo)
+                                        {order.paymentStatus === 'pending'
+                                            ? 'Menunggu pembayaran diselesaikan pada kanal yang Anda pilih'
+                                            : 'Pilih QRIS, Virtual Account Bank, GoPay, atau metode lain di jendela Midtrans'}
                                     </span>
-                                </div>
-
-                                {/* QR Code SVG Dummy Bersih */}
-                                <div className="p-4 rounded-2xl bg-white border-2 border-gray-200">
-                                    <svg
-                                        width="192"
-                                        height="192"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        xmlns="http://www.w3.org/2000/svg"
-                                        aria-label="QR Code Pembayaran Dummy"
-                                        className="text-gray-900"
-                                    >
-                                        <rect x="2" y="2" width="7" height="7" stroke="currentColor" strokeWidth="1.5" />
-                                        <rect x="4" y="4" width="3" height="3" fill="currentColor" />
-                                        <rect x="15" y="2" width="7" height="7" stroke="currentColor" strokeWidth="1.5" />
-                                        <rect x="17" y="4" width="3" height="3" fill="currentColor" />
-                                        <rect x="2" y="15" width="7" height="7" stroke="currentColor" strokeWidth="1.5" />
-                                        <rect x="4" y="17" width="3" height="3" fill="currentColor" />
-                                        <path
-                                            d="M11 3H13V5H11V3ZM11 7H13V11H11V7ZM3 11H7V13H3V11ZM9 11H11V13H9V11ZM13 11H15V13H13V11ZM17 11H22V13H17V11ZM11 13H13V17H11V13ZM15 15H17V17H15V15ZM19 15H22V17H19V15ZM13 17H15V19H13V17ZM17 17H19V21H17V17ZM11 19H13V22H11V19ZM15 19H17V22H15V19ZM19 19H22V22H19V19Z"
-                                            fill="currentColor"
-                                        />
-                                    </svg>
-                                </div>
-
-                                <div className="w-full text-left p-4 rounded-xl bg-gray-50 border border-gray-100 flex flex-col gap-2">
-                                    <span className="text-xs font-bold text-gray-900">
-                                        Cara Membayar dengan QRIS:
-                                    </span>
-                                    <ol className="list-decimal pl-4 text-xs text-gray-600 space-y-1">
-                                        <li>Buka aplikasi pembayaran atau m-Banking pilihan Anda.</li>
-                                        <li>Pilih menu pindai QR / QRIS.</li>
-                                        <li>Arahkan kamera ke kode QR di atas, pastikan nama penerima Kossuma Bogor.</li>
-                                        <li>Periksa total nominal lalu masukkan PIN untuk menyelesaikan pembayaran.</li>
-                                    </ol>
                                 </div>
                             </div>
-                        )}
 
-                        {method === 'bank' && (
-                            <div className="bg-white rounded-2xl p-6 border border-gray-200 flex flex-col gap-5">
-                                <div className="flex items-center gap-2.5 pb-3 border-b border-gray-100">
-                                    <Building2 className="w-6 h-6 text-[#7D3394]" />
-                                    <div className="flex flex-col">
-                                        <span className="text-xs text-gray-500">
-                                            Transfer Virtual Account
-                                        </span>
-                                        <h1 className="text-base sm:text-lg font-extrabold text-gray-900">
-                                            {bankInfo.name}
-                                        </h1>
-                                    </div>
-                                </div>
-
-                                <div className="p-4 rounded-xl bg-[#F0E6F5]/40 border border-[#E2C9EB] flex flex-wrap items-center justify-between gap-3">
-                                    <div className="flex flex-col gap-0.5">
-                                        <span className="text-xs text-gray-600">
-                                            Nomor Virtual Account
-                                        </span>
-                                        <span className="text-xl sm:text-2xl font-extrabold text-[#7D3394] tracking-wide">
-                                            {bankInfo.vaNumber}
-                                        </span>
-                                    </div>
+                            {payment.canOpenSnap && payment.snapToken ? (
+                                <div className="flex flex-col gap-3">
                                     <button
                                         type="button"
-                                        onClick={() =>
-                                            handleCopy(
-                                                bankInfo.vaNumber.replace(/\s+/g, ''),
-                                                'va',
-                                            )
-                                        }
-                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-[#E2C9EB] text-xs font-bold text-[#7D3394] cursor-pointer"
+                                        disabled={isOpeningSnap}
+                                        data-test="open-midtrans-snap-button"
+                                        onClick={handleOpenSnap}
+                                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#7D3394] px-6 py-3.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
                                     >
-                                        <Copy className="w-3.5 h-3.5" />
+                                        {isOpeningSnap ? (
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                        ) : (
+                                            <CreditCard className="h-4 w-4" />
+                                        )}
                                         <span>
-                                            {copiedText === 'va' ? 'Nomor Disalin' : 'Salin Nomor'}
+                                            {isOpeningSnap
+                                                ? 'Membuka Jendela Pembayaran...'
+                                                : 'Bayar Sekarang'}
                                         </span>
                                     </button>
-                                </div>
 
-                                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex flex-col gap-2">
-                                    <span className="text-xs font-bold text-gray-900">
-                                        Petunjuk Pembayaran:
-                                    </span>
-                                    <ol className="list-decimal pl-4 text-xs text-gray-600 space-y-1">
-                                        <li>Masuk ke aplikasi m-Banking {bankInfo.name} atau ATM terdekat.</li>
-                                        <li>Pilih menu Transfer &rarr; Virtual Account Billing.</li>
-                                        <li>Masukkan nomor Virtual Account di atas lalu periksa rincian tagihan.</li>
-                                        <li>Selesaikan transaksi dengan PIN Anda.</li>
-                                    </ol>
-                                </div>
-                            </div>
-                        )}
+                                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                        {payment.redirectUrl && (
+                                            <a
+                                                href={payment.redirectUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                data-test="midtrans-redirect-fallback-link"
+                                                className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-3 text-xs font-bold sm:text-sm ${
+                                                    snapUnavailable
+                                                        ? 'border-[#7D3394] bg-[#F0E6F5] text-[#7D3394]'
+                                                        : 'border-gray-200 bg-white text-gray-700'
+                                                }`}
+                                            >
+                                                <ExternalLink className="h-4 w-4" />
+                                                <span>
+                                                    Buka di Halaman Midtrans
+                                                </span>
+                                            </a>
+                                        )}
 
-                        {method === 'cod' && (
-                            <div className="bg-white rounded-2xl p-6 border border-gray-200 flex flex-col gap-4">
-                                <div className="flex items-center gap-2.5">
-                                    <Banknote className="w-6 h-6 text-[#7D3394]" />
-                                    <h1 className="text-lg font-extrabold text-gray-900">
-                                        Bayar di Tempat (COD)
-                                    </h1>
+                                        {payment.canSyncStatus && (
+                                            <button
+                                                type="button"
+                                                disabled={isSyncing}
+                                                data-test="sync-payment-status-button"
+                                                onClick={handleSyncStatus}
+                                                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gray-100 px-4 py-3 text-xs font-semibold text-gray-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                                            >
+                                                <RefreshCw
+                                                    className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`}
+                                                />
+                                                <span>
+                                                    {isSyncing
+                                                        ? 'Memeriksa Status...'
+                                                        : 'Cek Status Pembayaran'}
+                                                </span>
+                                            </button>
+                                        )}
+                                    </div>
                                 </div>
-                                <p className="text-sm text-gray-600 leading-relaxed">
-                                    Pesanan Anda akan segera disiapkan oleh tim Kossuma Bogor. Silakan siapkan uang tunai sejumlah{' '}
-                                    <strong className="text-gray-900">{formatRupiah(total)}</strong>{' '}
-                                    untuk dibayarkan langsung kepada kurir saat pesanan tiba.
+                            ) : payment.canRetrySnap ? (
+                                <div className="flex flex-col gap-3">
+                                    <p className="text-sm text-gray-600">
+                                        {payment.failureReason ??
+                                            'Sesi pembayaran Midtrans belum siap atau koneksi sempat terputus. Pesanan Anda tetap tersimpan dan tidak akan terduplikasi.'}
+                                    </p>
+                                    <div className="flex flex-wrap gap-2.5">
+                                        <button
+                                            type="button"
+                                            disabled={isRetrying}
+                                            data-test="retry-payment-snap-button"
+                                            onClick={handleRetrySnap}
+                                            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#7D3394] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                            {isRetrying ? (
+                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                            ) : (
+                                                <RefreshCw className="h-4 w-4" />
+                                            )}
+                                            <span>
+                                                {isRetrying
+                                                    ? 'Menyiapkan Pembayaran...'
+                                                    : 'Coba Muat Ulang Pembayaran'}
+                                            </span>
+                                        </button>
+
+                                        {payment.canSyncStatus && (
+                                            <button
+                                                type="button"
+                                                disabled={isSyncing}
+                                                onClick={handleSyncStatus}
+                                                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gray-100 px-4 py-3 text-sm font-semibold text-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                                <span>
+                                                    Cek Status Pembayaran
+                                                </span>
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            ) : (
+                                <p className="text-sm text-gray-600">
+                                    Menunggu pembaruan status pembayaran. Anda
+                                    dapat menutup halaman ini dan melanjutkannya
+                                    kapan saja dari menu Pesanan Saya.
                                 </p>
+                            )}
+
+                            <p className="border-t border-gray-100 pt-3 text-xs leading-relaxed text-gray-500">
+                                Jika Anda sudah membayar lewat m-Banking atau
+                                e-Wallet lalu menutup browser, status pesanan
+                                akan diperbarui otomatis oleh sistem Kossuma
+                                Bogor.
+                            </p>
+                        </section>
+                    </>
+                )}
+
+                {/* Ringkasan Item Pesanan */}
+                <section className="flex flex-col gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-xs sm:p-6">
+                    <h2 className="text-base font-bold text-gray-900">
+                        Ringkasan Pesanan
+                    </h2>
+
+                    <div className="flex flex-col gap-3 border-t border-gray-100 pt-3">
+                        {order.items.map((item) => (
+                            <div
+                                key={item.id}
+                                className="flex items-start justify-between gap-4 text-xs sm:text-sm"
+                            >
+                                <div className="flex flex-col gap-0.5">
+                                    <span className="text-gray-900">
+                                        {item.productName}
+                                    </span>
+                                    <span className="text-xs text-gray-500">
+                                        {item.quantity} ×{' '}
+                                        {formatRupiah(item.price)}
+                                        {item.unitLabel
+                                            ? ` • ${item.unitLabel}`
+                                            : ''}
+                                    </span>
+                                </div>
+                                <span className="shrink-0 font-semibold text-gray-900 tabular-nums">
+                                    {formatRupiah(item.subtotal)}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="flex flex-col gap-2 border-t border-gray-100 pt-3 text-xs sm:text-sm">
+                        <div className="flex justify-between text-gray-600">
+                            <span>Subtotal Produk</span>
+                            <span className="font-medium text-gray-900 tabular-nums">
+                                {formatRupiah(order.subtotal)}
+                            </span>
+                        </div>
+                        <div className="flex justify-between text-gray-600">
+                            <span>Pengiriman ({order.shippingCourier})</span>
+                            <span className="font-medium text-gray-900 tabular-nums">
+                                {order.shippingFee === 0
+                                    ? 'Gratis'
+                                    : formatRupiah(order.shippingFee)}
+                            </span>
+                        </div>
+                        {order.discountAmount > 0 && (
+                            <div className="flex justify-between text-gray-600">
+                                <span>Potongan Voucher</span>
+                                <span className="font-semibold text-[#059669] tabular-nums">
+                                    -{formatRupiah(order.discountAmount)}
+                                </span>
                             </div>
                         )}
-
-                        {/* Tombol Simulasi Demo */}
-                        <div className="bg-white rounded-2xl p-5 border border-gray-200 flex flex-col gap-3">
-                            <span className="text-xs text-gray-500 text-center">
-                                Tombol simulasi di bawah ini hanya untuk keperluan demo sebelum terhubung ke payment gateway
+                        <div className="flex justify-between text-gray-600">
+                            <span>Biaya Layanan</span>
+                            <span className="font-medium text-gray-900 tabular-nums">
+                                {formatRupiah(order.serviceFee)}
                             </span>
-                            <button
-                                type="button"
-                                onClick={() => setIsPaid(true)}
-                                className="w-full py-3.5 px-6 rounded-xl bg-[#059669] text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
-                            >
-                                <CheckCircle2 className="w-5 h-5" />
-                                <span>
-                                    {method === 'cod'
-                                        ? 'Konfirmasi Pesanan COD'
-                                        : 'Simulasi Pembayaran Berhasil'}
-                                </span>
-                            </button>
                         </div>
-                    </>
-                ) : (
-                    /* Tampilan Status Pembayaran Lunas / Berhasil */
-                    <div className="bg-white rounded-2xl p-8 border border-gray-200 flex flex-col items-center text-center gap-5">
-                        <div className="w-16 h-16 rounded-full bg-emerald-50 text-[#059669] flex items-center justify-center">
-                            <CheckCircle2 className="w-10 h-10" />
+                        <div className="flex justify-between border-t border-gray-100 pt-2.5 text-sm font-extrabold sm:text-base">
+                            <span className="text-gray-900">Total Tagihan</span>
+                            <span className="text-[#DC2626] tabular-nums">
+                                {formatRupiah(order.totalAmount)}
+                            </span>
                         </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900">
-                                {method === 'cod'
-                                    ? 'Pesanan Berhasil Dikonfirmasi!'
-                                    : 'Pembayaran Berhasil!'}
-                            </h1>
-                            <p className="text-sm text-gray-600 max-w-md">
-                                Terima kasih telah berbelanja produk halal di Kossuma Bogor. Pesanan Anda dengan nomor{' '}
-                                <strong className="text-gray-900">{orderId}</strong> sedang diteruskan ke tim kami untuk segera diproses.
-                            </p>
-                        </div>
-
-                        <div className="w-full max-w-sm p-4 rounded-xl bg-gray-50 border border-gray-100 flex flex-col gap-2 text-xs">
-                            <div className="flex justify-between">
-                                <span className="text-gray-500">Nomor Pesanan</span>
-                                <span className="font-bold text-gray-900">{orderId}</span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span className="text-gray-500">Total Pembayaran</span>
-                                <span className="font-bold text-[#DC2626]">
-                                    {formatRupiah(total)}
-                                </span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span className="text-gray-500">Status</span>
-                                <span className="font-bold text-[#059669]">
-                                    {method === 'cod' ? 'Diproses (Bayar di Tempat)' : 'Lunas'}
-                                </span>
-                            </div>
-                        </div>
-
-                        <Link
-                            href={home()}
-                            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#7D3394] text-white text-sm font-bold cursor-pointer"
-                        >
-                            <Home className="w-4 h-4" />
-                            <span>Kembali ke Beranda</span>
-                        </Link>
                     </div>
-                )}
+                </section>
             </div>
         </HomeLayout>
     );

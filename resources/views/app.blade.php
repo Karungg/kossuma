@@ -40,6 +40,13 @@
 
         @fonts
 
+        @if (filled(config('services.midtrans.client_key')))
+            <script
+                src="{{ config('services.midtrans.snap_js_url') }}"
+                data-client-key="{{ config('services.midtrans.client_key') }}"
+            ></script>
+        @endif
+
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head>
