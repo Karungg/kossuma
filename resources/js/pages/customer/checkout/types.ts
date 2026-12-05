@@ -54,4 +54,17 @@ export interface VoucherOption {
     minPurchase: number;
 }
 
-export type PaymentMethodType = 'midtrans' | 'cod';
+export type PaymentMethodType = 'online' | 'cod';
+
+export type PaymentDisplayMode = 'popup' | 'redirect' | 'simulated';
+
+export interface PaymentGatewayConfig {
+    driver: string;
+    label: string;
+    displayMode: PaymentDisplayMode;
+    configured: boolean;
+    isProduction: boolean;
+    isSimulated: boolean;
+    clientKey: string | null;
+    scriptUrl: string | null;
+}

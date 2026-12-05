@@ -23,6 +23,7 @@ import type {
     CheckoutAddress,
     CheckoutCalculation,
     CheckoutItem,
+    PaymentGatewayConfig,
     PaymentMethodType,
     ShippingOption,
     VoucherOption,
@@ -36,10 +37,7 @@ interface CheckoutPageProps {
     vouchers?: VoucherOption[];
     serviceFee?: number;
     idempotencyKey?: string;
-    midtrans?: {
-        configured: boolean;
-        isProduction: boolean;
-    };
+    paymentGateway?: PaymentGatewayConfig;
 }
 
 const DEFAULT_SHIPPING_OPTIONS: ShippingOption[] = [
@@ -74,7 +72,16 @@ export default function CheckoutPage({
     vouchers = [],
     serviceFee = 1000,
     idempotencyKey = '',
-    midtrans = { configured: false, isProduction: false },
+    paymentGateway = {
+        driver: 'midtrans',
+        label: 'Pembayaran Online',
+        displayMode: 'popup',
+        configured: false,
+        isProduction: false,
+        isSimulated: false,
+        clientKey: null,
+        scriptUrl: null,
+    },
 }: CheckoutPageProps) {
     const { auth } = usePage().props as unknown as {
         auth?: { user?: { name: string } | null };
@@ -94,7 +101,7 @@ export default function CheckoutPage({
         null,
     );
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>(
-        midtrans.configured ? 'midtrans' : 'cod',
+        paymentGateway.configured ? 'online' : 'cod',
     );
     const [note, setNote] = useState('');
     const submitLockRef = useRef(false);
@@ -104,7 +111,9 @@ export default function CheckoutPage({
         user_address_id: defaultAddress ? Number(defaultAddress.id) : null,
         shipping_method: shippingOptions[0]?.id ?? 'sameday',
         voucher_id: null as string | null,
-        payment_method: (midtrans.configured ? 'midtrans' : 'cod') as PaymentMethodType,
+        payment_method: (paymentGateway.configured
+            ? 'online'
+            : 'cod') as PaymentMethodType,
         customer_note: '',
     });
 
@@ -178,7 +187,7 @@ export default function CheckoutPage({
         items.length > 0 &&
         !hasBlockingStockIssue &&
         (!requiresAddress || Boolean(selectedAddress)) &&
-        (paymentMethod === 'cod' || midtrans.configured) &&
+        (paymentMethod === 'cod' || paymentGateway.configured) &&
         !form.processing;
 
     const formErrors = Object.values(form.errors).filter(
@@ -679,44 +688,49 @@ export default function CheckoutPage({
                                         Metode Pembayaran
                                     </h2>
                                 </div>
-                                {midtrans.configured && !midtrans.isProduction && (
-                                    <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
-                                        Mode Uji Coba Sandbox
-                                    </span>
-                                )}
+                                {paymentGateway.configured &&
+                                    !paymentGateway.isProduction && (
+                                        <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+                                            {paymentGateway.isSimulated
+                                                ? 'Mode Simulasi Lokal'
+                                                : 'Mode Uji Coba Sandbox'}
+                                        </span>
+                                    )}
                             </div>
 
                             <div className="flex flex-col gap-3">
                                 <button
                                     type="button"
-                                    disabled={!midtrans.configured}
-                                    data-test="payment-method-midtrans"
-                                    onClick={() => setPaymentMethod('midtrans')}
+                                    disabled={!paymentGateway.configured}
+                                    data-test="payment-method-online"
+                                    onClick={() => setPaymentMethod('online')}
                                     className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
-                                        paymentMethod === 'midtrans'
+                                        paymentMethod === 'online'
                                             ? 'border-[#7D3394] bg-[#F0E6F5]/40'
                                             : 'border-gray-200 bg-white'
                                     }`}
                                 >
                                     <span
                                         className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                                            paymentMethod === 'midtrans'
+                                            paymentMethod === 'online'
                                                 ? 'border-[#7D3394]'
                                                 : 'border-gray-300'
                                         }`}
                                     >
-                                        {paymentMethod === 'midtrans' && (
+                                        {paymentMethod === 'online' && (
                                             <span className="h-2 w-2 rounded-full bg-[#7D3394]" />
                                         )}
                                     </span>
                                     <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-[#7D3394]" />
                                     <div className="flex flex-col gap-0.5">
                                         <span className="text-sm font-bold text-gray-900">
-                                            Pembayaran Online (Midtrans)
+                                            Pembayaran Online
                                         </span>
                                         <span className="text-xs text-gray-500">
-                                            {midtrans.configured
-                                                ? 'QRIS, Virtual Account Bank (BCA, Mandiri, BRI, BNI, BSI), GoPay, ShopeePay, dan metode aktif lainnya dengan verifikasi otomatis.'
+                                            {paymentGateway.configured
+                                                ? paymentGateway.isSimulated
+                                                    ? 'Gunakan simulasi pembayaran lokal untuk menguji alur lunas, gagal, atau kedaluwarsa secara langsung.'
+                                                    : 'QRIS, Virtual Account Bank (BCA, Mandiri, BRI, BNI, BSI), e-Wallet, dan metode aktif lainnya dengan verifikasi otomatis.'
                                                 : 'Pembayaran online sedang belum aktif. Silakan gunakan Bayar di Tempat (COD).'}
                                         </span>
                                     </div>
@@ -852,7 +866,7 @@ export default function CheckoutPage({
                             )}
 
                             <p className="text-center text-[11px] leading-relaxed text-gray-500">
-                                {paymentMethod === 'midtrans'
+                                {paymentMethod === 'online'
                                     ? 'Pesanan Anda terlindungi dari klik ganda. Batas waktu pembayaran 24 jam setelah pesanan dibuat.'
                                     : 'Pesanan COD langsung diteruskan ke tim Kossuma Bogor untuk disiapkan.'}
                             </p>
