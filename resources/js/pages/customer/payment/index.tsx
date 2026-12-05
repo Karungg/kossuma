@@ -19,9 +19,14 @@ import { HomeLayout } from '@/layouts/home-layout';
 import { home } from '@/routes';
 import {
     retry as retryPayment,
+    simulate as simulatePayment,
     sync as syncPayment,
 } from '@/routes/checkout/payment';
 import { index as customerOrdersIndex } from '@/routes/customer/orders';
+import type {
+    PaymentDisplayMode,
+    PaymentGatewayConfig,
+} from '../checkout/types';
 
 declare global {
     interface Window {
@@ -76,27 +81,25 @@ interface PaymentPageProps {
         items: PaymentOrderItem[];
     };
     payment: {
+        provider: string;
+        displayMode: PaymentDisplayMode;
         providerOrderId: string | null;
-        snapToken: string | null;
+        clientToken: string | null;
         redirectUrl: string | null;
         attemptStatus: string | null;
         failureReason: string | null;
-        canOpenSnap: boolean;
-        canRetrySnap: boolean;
+        canPay: boolean;
+        canRetry: boolean;
         canSyncStatus: boolean;
+        canSimulate: boolean;
     };
-    midtrans: {
-        clientKey: string | null;
-        snapJsUrl: string;
-        isProduction: boolean;
-        configured: boolean;
-    };
+    paymentGateway: PaymentGatewayConfig;
 }
 
 export default function PaymentPage({
     order,
     payment,
-    midtrans,
+    paymentGateway,
 }: PaymentPageProps) {
     const { errors } = usePage().props as unknown as {
         errors?: Record<string, string>;
@@ -104,11 +107,14 @@ export default function PaymentPage({
 
     const [secondsLeft, setSecondsLeft] = useState(order.secondsRemaining);
     const [copiedText, setCopiedText] = useState<string | null>(null);
-    const [isOpeningSnap, setIsOpeningSnap] = useState(false);
+    const [isOpeningPayment, setIsOpeningPayment] = useState(false);
     const [isSyncing, setIsSyncing] = useState(false);
     const [isRetrying, setIsRetrying] = useState(false);
+    const [simulatingOutcome, setSimulatingOutcome] = useState<string | null>(
+        null,
+    );
     const [inlineNotice, setInlineNotice] = useState<string | null>(null);
-    const [snapUnavailable, setSnapUnavailable] = useState(false);
+    const [popupUnavailable, setPopupUnavailable] = useState(false);
 
     useEffect(() => {
         setSecondsLeft(order.secondsRemaining);
@@ -165,14 +171,14 @@ export default function PaymentPage({
         );
     };
 
-    const handleRetrySnap = () => {
+    const handleRetryPayment = () => {
         if (isRetrying) {
             return;
         }
 
         setIsRetrying(true);
         setInlineNotice(null);
-        setSnapUnavailable(false);
+        setPopupUnavailable(false);
         router.post(
             retryPayment.url(order.id),
             {},
@@ -183,47 +189,74 @@ export default function PaymentPage({
         );
     };
 
-    const handleOpenSnap = () => {
-        if (!payment.snapToken) {
+    const handleSimulatePayment = (outcome: 'paid' | 'failed' | 'expired') => {
+        if (simulatingOutcome !== null) {
+            return;
+        }
+
+        setSimulatingOutcome(outcome);
+        setInlineNotice(null);
+        router.post(
+            simulatePayment.url(order.id),
+            { outcome },
+            {
+                preserveScroll: true,
+                onFinish: () => setSimulatingOutcome(null),
+            },
+        );
+    };
+
+    const handleOpenPayment = () => {
+        if (payment.displayMode === 'redirect' && payment.redirectUrl) {
+            window.location.href = payment.redirectUrl;
+
+            return;
+        }
+
+        if (!payment.clientToken) {
+            if (payment.redirectUrl) {
+                window.location.href = payment.redirectUrl;
+            }
+
             return;
         }
 
         if (typeof window === 'undefined' || !window.snap) {
-            setSnapUnavailable(true);
+            setPopupUnavailable(true);
             setInlineNotice(
-                'Jendela pembayaran Midtrans belum berhasil dimuat karena koneksi lambat. Anda dapat membuka halaman pembayaran Midtrans secara langsung melalui tombol di bawah.',
+                'Jendela pembayaran belum berhasil dimuat karena koneksi lambat. Anda dapat membuka halaman pembayaran secara langsung melalui tombol di bawah.',
             );
 
             return;
         }
 
-        setIsOpeningSnap(true);
+        setIsOpeningPayment(true);
         setInlineNotice(null);
-        setSnapUnavailable(false);
+        setPopupUnavailable(false);
 
-        window.snap.pay(payment.snapToken, {
+        window.snap.pay(payment.clientToken, {
             onSuccess: () => {
-                setIsOpeningSnap(false);
+                setIsOpeningPayment(false);
                 setInlineNotice(
                     'Pembayaran diterima. Sedang memverifikasi status pesanan Anda...',
                 );
                 handleSyncStatus();
             },
             onPending: () => {
-                setIsOpeningSnap(false);
+                setIsOpeningPayment(false);
                 setInlineNotice(
                     'Instruksi pembayaran sudah dibuat. Segera selesaikan pembayaran lalu klik Cek Status Pembayaran jika diperlukan.',
                 );
                 handleSyncStatus();
             },
             onError: () => {
-                setIsOpeningSnap(false);
+                setIsOpeningPayment(false);
                 setInlineNotice(
                     'Pembayaran belum berhasil diproses. Anda dapat mencoba lagi atau memeriksa status pembayaran.',
                 );
             },
             onClose: () => {
-                setIsOpeningSnap(false);
+                setIsOpeningPayment(false);
                 setInlineNotice(
                     'Jendela pembayaran ditutup. Pesanan Anda tetap aman tersimpan dan dapat dilanjutkan kapan saja sebelum batas waktu berakhir.',
                 );
@@ -258,11 +291,14 @@ export default function PaymentPage({
                         <span>Lihat Pesanan Saya</span>
                     </Link>
 
-                    {!midtrans.isProduction && order.paymentMethod === 'midtrans' && (
-                        <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
-                            Mode Uji Coba Sandbox
-                        </span>
-                    )}
+                    {!paymentGateway.isProduction &&
+                        order.paymentMethod === 'online' && (
+                            <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                                {paymentGateway.isSimulated
+                                    ? 'Mode Simulasi Lokal'
+                                    : 'Mode Uji Coba Sandbox'}
+                            </span>
+                        )}
                 </div>
 
                 {errorMessage && (
@@ -487,53 +523,128 @@ export default function PaymentPage({
                                         {order.paymentChannel}
                                     </h1>
                                     <span className="text-xs text-gray-500">
-                                        {order.paymentStatus === 'pending'
-                                            ? 'Menunggu pembayaran diselesaikan pada kanal yang Anda pilih'
-                                            : 'Pilih QRIS, Virtual Account Bank, GoPay, atau metode lain di jendela Midtrans'}
+                                        {payment.canSimulate
+                                            ? 'Pilih hasil simulasi di bawah untuk menguji pembaruan status pesanan dan stok secara langsung'
+                                            : order.paymentStatus === 'pending'
+                                              ? 'Menunggu pembayaran diselesaikan pada kanal yang Anda pilih'
+                                              : 'Pilih QRIS, Virtual Account Bank, e-Wallet, atau metode lain di halaman pembayaran'}
                                     </span>
                                 </div>
                             </div>
 
-                            {payment.canOpenSnap && payment.snapToken ? (
+                            {payment.canSimulate ? (
                                 <div className="flex flex-col gap-3">
                                     <button
                                         type="button"
-                                        disabled={isOpeningSnap}
-                                        data-test="open-midtrans-snap-button"
-                                        onClick={handleOpenSnap}
+                                        disabled={simulatingOutcome !== null}
+                                        data-test="simulate-payment-paid-button"
+                                        onClick={() =>
+                                            handleSimulatePayment('paid')
+                                        }
                                         className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#7D3394] px-6 py-3.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
                                     >
-                                        {isOpeningSnap ? (
+                                        {simulatingOutcome === 'paid' ? (
                                             <Loader2 className="h-4 w-4 animate-spin" />
                                         ) : (
-                                            <CreditCard className="h-4 w-4" />
+                                            <CheckCircle2 className="h-4 w-4" />
                                         )}
                                         <span>
-                                            {isOpeningSnap
-                                                ? 'Membuka Jendela Pembayaran...'
-                                                : 'Bayar Sekarang'}
+                                            {simulatingOutcome === 'paid'
+                                                ? 'Memproses Simulasi...'
+                                                : 'Simulasikan Pembayaran Berhasil'}
                                         </span>
                                     </button>
 
                                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                                        {payment.redirectUrl && (
-                                            <a
-                                                href={payment.redirectUrl}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                data-test="midtrans-redirect-fallback-link"
-                                                className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-3 text-xs font-bold sm:text-sm ${
-                                                    snapUnavailable
-                                                        ? 'border-[#7D3394] bg-[#F0E6F5] text-[#7D3394]'
-                                                        : 'border-gray-200 bg-white text-gray-700'
-                                                }`}
-                                            >
-                                                <ExternalLink className="h-4 w-4" />
-                                                <span>
-                                                    Buka di Halaman Midtrans
-                                                </span>
-                                            </a>
-                                        )}
+                                        <button
+                                            type="button"
+                                            disabled={
+                                                simulatingOutcome !== null
+                                            }
+                                            data-test="simulate-payment-failed-button"
+                                            onClick={() =>
+                                                handleSimulatePayment('failed')
+                                            }
+                                            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gray-100 px-4 py-3 text-xs font-semibold text-gray-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                                        >
+                                            <XCircle className="h-4 w-4 text-[#DC2626]" />
+                                            <span>
+                                                Simulasikan Pembayaran Gagal
+                                            </span>
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            disabled={
+                                                simulatingOutcome !== null
+                                            }
+                                            data-test="simulate-payment-expired-button"
+                                            onClick={() =>
+                                                handleSimulatePayment('expired')
+                                            }
+                                            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gray-100 px-4 py-3 text-xs font-semibold text-gray-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                                        >
+                                            <Clock className="h-4 w-4 text-amber-600" />
+                                            <span>
+                                                Simulasikan Pembayaran Kedaluwarsa
+                                            </span>
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : payment.canPay &&
+                              (payment.clientToken || payment.redirectUrl) ? (
+                                <div className="flex flex-col gap-3">
+                                    {payment.displayMode === 'redirect' &&
+                                    payment.redirectUrl ? (
+                                        <a
+                                            href={payment.redirectUrl}
+                                            data-test="open-payment-button"
+                                            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#7D3394] px-6 py-3.5 text-sm font-bold text-white"
+                                        >
+                                            <CreditCard className="h-4 w-4" />
+                                            <span>Bayar Sekarang</span>
+                                        </a>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            disabled={isOpeningPayment}
+                                            data-test="open-payment-button"
+                                            onClick={handleOpenPayment}
+                                            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#7D3394] px-6 py-3.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                            {isOpeningPayment ? (
+                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                            ) : (
+                                                <CreditCard className="h-4 w-4" />
+                                            )}
+                                            <span>
+                                                {isOpeningPayment
+                                                    ? 'Membuka Jendela Pembayaran...'
+                                                    : 'Bayar Sekarang'}
+                                            </span>
+                                        </button>
+                                    )}
+
+                                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                        {payment.displayMode === 'popup' &&
+                                            payment.redirectUrl && (
+                                                <a
+                                                    href={payment.redirectUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    data-test="payment-redirect-fallback-link"
+                                                    className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-3 text-xs font-bold sm:text-sm ${
+                                                        popupUnavailable
+                                                            ? 'border-[#7D3394] bg-[#F0E6F5] text-[#7D3394]'
+                                                            : 'border-gray-200 bg-white text-gray-700'
+                                                    }`}
+                                                >
+                                                    <ExternalLink className="h-4 w-4" />
+                                                    <span>
+                                                        Buka Halaman Pembayaran
+                                                    </span>
+                                                </a>
+                                            )}
 
                                         {payment.canSyncStatus && (
                                             <button
@@ -555,18 +666,18 @@ export default function PaymentPage({
                                         )}
                                     </div>
                                 </div>
-                            ) : payment.canRetrySnap ? (
+                            ) : payment.canRetry ? (
                                 <div className="flex flex-col gap-3">
                                     <p className="text-sm text-gray-600">
                                         {payment.failureReason ??
-                                            'Sesi pembayaran Midtrans belum siap atau koneksi sempat terputus. Pesanan Anda tetap tersimpan dan tidak akan terduplikasi.'}
+                                            'Sesi pembayaran belum siap atau koneksi sempat terputus. Pesanan Anda tetap tersimpan dan tidak akan terduplikasi.'}
                                     </p>
                                     <div className="flex flex-wrap gap-2.5">
                                         <button
                                             type="button"
                                             disabled={isRetrying}
-                                            data-test="retry-payment-snap-button"
-                                            onClick={handleRetrySnap}
+                                            data-test="retry-payment-button"
+                                            onClick={handleRetryPayment}
                                             className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#7D3394] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
                                         >
                                             {isRetrying ? (

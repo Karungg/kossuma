@@ -28,10 +28,18 @@ interface CheckoutServiceInterface
     public function syncPaymentStatusFromProvider(Order $order): Order;
 
     /**
+     * @param  array<string, mixed>  $headers
      * @param  array<string, mixed>  $payload
      * @return array{http_status: int, result: string, message: string}
      */
-    public function handleMidtransNotification(array $payload): array;
+    public function handleGatewayWebhook(
+        string $provider,
+        array $headers,
+        string $rawBody,
+        array $payload,
+    ): array;
+
+    public function simulateLocalPayment(Order $order, string $outcome): Order;
 
     public function restoreOrderStockOnce(Order $order): bool;
 

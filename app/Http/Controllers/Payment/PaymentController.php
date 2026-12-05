@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Payment;
 
 use App\Contracts\Payment\CheckoutServiceInterface;
 use App\Enums\Order\OrderStatus;
-use App\Exceptions\Payment\MidtransApiException;
+use App\Exceptions\Payment\PaymentGatewayException;
 use App\Http\Controllers\Controller;
 use App\Models\Order\Order;
 use Illuminate\Http\RedirectResponse;
@@ -24,14 +24,14 @@ class PaymentController extends Controller
         Gate::authorize('view', $order);
 
         if (
-            $request->query('from') === 'midtrans'
-            && $order->payment_method === 'midtrans'
+            $request->query('from') === 'gateway'
+            && $order->isOnlinePayment()
             && $order->status === OrderStatus::PendingPayment
         ) {
             try {
                 $order = $this->checkoutService->syncPaymentStatusFromProvider($order);
-            } catch (MidtransApiException) {
-                // Keep page render resilient even if Midtrans status API is temporarily slow.
+            } catch (PaymentGatewayException) {
+                // Keep page render resilient even if payment provider status API is temporarily slow.
             }
         }
 
@@ -47,7 +47,7 @@ class PaymentController extends Controller
 
         try {
             $this->checkoutService->ensureActivePaymentAttempt($order, true);
-        } catch (MidtransApiException $exception) {
+        } catch (PaymentGatewayException $exception) {
             return redirect()
                 ->route('checkout.payment.show', ['order' => $order->id])
                 ->withErrors(['payment' => $exception->getMessage()]);
@@ -62,7 +62,28 @@ class PaymentController extends Controller
 
         try {
             $this->checkoutService->syncPaymentStatusFromProvider($order);
-        } catch (MidtransApiException $exception) {
+        } catch (PaymentGatewayException $exception) {
+            return redirect()
+                ->route('checkout.payment.show', ['order' => $order->id])
+                ->withErrors(['payment' => $exception->getMessage()]);
+        }
+
+        return redirect()->route('checkout.payment.show', ['order' => $order->id]);
+    }
+
+    public function simulate(Request $request, Order $order): RedirectResponse
+    {
+        Gate::authorize('view', $order);
+
+        abort_if(app()->isProduction(), 403);
+
+        $validated = $request->validate([
+            'outcome' => ['required', 'string', 'in:paid,pending,failed,expired'],
+        ]);
+
+        try {
+            $this->checkoutService->simulateLocalPayment($order, (string) $validated['outcome']);
+        } catch (PaymentGatewayException $exception) {
             return redirect()
                 ->route('checkout.payment.show', ['order' => $order->id])
                 ->withErrors(['payment' => $exception->getMessage()]);

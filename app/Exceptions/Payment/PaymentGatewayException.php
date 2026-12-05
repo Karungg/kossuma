@@ -5,7 +5,7 @@ namespace App\Exceptions\Payment;
 use RuntimeException;
 use Throwable;
 
-class MidtransApiException extends RuntimeException
+class PaymentGatewayException extends RuntimeException
 {
     public function __construct(
         string $message,

@@ -7,13 +7,13 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-class MidtransWebhookController extends Controller
+class PaymentWebhookController extends Controller
 {
     public function __construct(
         public readonly CheckoutServiceInterface $checkoutService,
     ) {}
 
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(Request $request, string $provider): JsonResponse
     {
         $jsonPayload = $request->json()->all();
         /** @var array<string, mixed> $payload */
@@ -21,7 +21,12 @@ class MidtransWebhookController extends Controller
             ? $jsonPayload
             : $request->all();
 
-        $outcome = $this->checkoutService->handleMidtransNotification($payload);
+        $outcome = $this->checkoutService->handleGatewayWebhook(
+            provider: $provider,
+            headers: $request->headers->all(),
+            rawBody: $request->getContent(),
+            payload: $payload,
+        );
 
         return response()->json([
             'status' => $outcome['result'],

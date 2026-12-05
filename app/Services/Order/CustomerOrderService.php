@@ -186,7 +186,7 @@ class CustomerOrderService implements CustomerOrderServiceInterface
             ]);
         }
 
-        // Cancel pending transaction on Midtrans outside DB lock (best-effort).
+        // Cancel pending transaction on the payment gateway outside DB lock (best-effort).
         $this->checkoutService->cancelProviderTransactionIfPresent($order);
 
         return DB::transaction(function () use ($user, $order, $reason): Order {

@@ -24,4 +24,9 @@ Route::middleware(['auth'])->group(function () {
         ->whereNumber('order')
         ->middleware('throttle:20,1')
         ->name('checkout.payment.sync');
+
+    Route::post('checkout/payment/{order}/simulate', [PaymentController::class, 'simulate'])
+        ->whereNumber('order')
+        ->middleware('throttle:20,1')
+        ->name('checkout.payment.simulate');
 });

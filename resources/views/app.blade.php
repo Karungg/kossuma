@@ -40,10 +40,22 @@
 
         @fonts
 
-        @if (filled(config('services.midtrans.client_key')))
+        @php
+            $paymentFrontendConfig = [];
+
+            try {
+                $paymentFrontendConfig = app(\App\Services\Payment\PaymentGatewayManager::class)
+                    ->driver()
+                    ->frontendConfig();
+            } catch (\Throwable) {
+                $paymentFrontendConfig = [];
+            }
+        @endphp
+
+        @if (filled($paymentFrontendConfig['scriptUrl'] ?? null) && filled($paymentFrontendConfig['clientKey'] ?? null))
             <script
-                src="{{ config('services.midtrans.snap_js_url') }}"
-                data-client-key="{{ config('services.midtrans.client_key') }}"
+                src="{{ $paymentFrontendConfig['scriptUrl'] }}"
+                data-client-key="{{ $paymentFrontendConfig['clientKey'] }}"
             ></script>
         @endif
 

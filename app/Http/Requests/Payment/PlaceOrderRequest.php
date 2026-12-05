@@ -21,7 +21,7 @@ class PlaceOrderRequest extends FormRequest
             'user_address_id' => ['nullable', 'integer', 'required_unless:shipping_method,pickup'],
             'shipping_method' => ['required', 'string', 'in:sameday,instant,pickup'],
             'voucher_id' => ['nullable', 'string', 'in:v-diskon10k,v-gratisongkir'],
-            'payment_method' => ['required', 'string', 'in:midtrans,cod'],
+            'payment_method' => ['required', 'string', 'in:online,cod'],
             'customer_note' => ['nullable', 'string', 'max:500'],
         ];
     }

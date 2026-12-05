@@ -12,7 +12,6 @@ use App\Contracts\Notification\NotificationServiceInterface;
 use App\Contracts\Order\AdminOrderServiceInterface;
 use App\Contracts\Order\CustomerOrderServiceInterface;
 use App\Contracts\Payment\CheckoutServiceInterface;
-use App\Contracts\Payment\MidtransClientInterface;
 use App\Contracts\Product\ProductServiceInterface;
 use App\Contracts\Report\AdminReportServiceInterface;
 use App\Contracts\Review\AdminReviewServiceInterface;
@@ -27,7 +26,7 @@ use App\Services\Notification\NotificationService;
 use App\Services\Order\AdminOrderService;
 use App\Services\Order\CustomerOrderService;
 use App\Services\Payment\CheckoutService;
-use App\Services\Payment\MidtransClient;
+use App\Services\Payment\PaymentGatewayManager;
 use App\Services\Product\ProductService;
 use App\Services\Report\AdminReportService;
 use App\Services\Review\AdminReviewService;
@@ -58,7 +57,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(CustomerOrderServiceInterface::class, CustomerOrderService::class);
         $this->app->bind(CustomerProfileServiceInterface::class, CustomerProfileService::class);
         $this->app->bind(CheckoutServiceInterface::class, CheckoutService::class);
-        $this->app->bind(MidtransClientInterface::class, MidtransClient::class);
+        $this->app->singleton(PaymentGatewayManager::class);
         $this->app->bind(NotificationServiceInterface::class, NotificationService::class);
         $this->app->bind(ProductServiceInterface::class, ProductService::class);
     }

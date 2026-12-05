@@ -1,7 +1,8 @@
 <?php
 
-use App\Http\Controllers\Payment\MidtransWebhookController;
+use App\Http\Controllers\Payment\PaymentWebhookController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('webhooks/midtrans', MidtransWebhookController::class)
-    ->name('webhooks.midtrans');
+Route::post('webhooks/payments/{provider}', PaymentWebhookController::class)
+    ->whereAlphaNumeric('provider')
+    ->name('webhooks.payments');
