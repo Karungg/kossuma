@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $provider
  * @property string $provider_order_id
  * @property string|null $provider_transaction_id
- * @property string|null $snap_token
+ * @property string|null $client_token
  * @property string|null $redirect_url
  * @property int $gross_amount
  * @property PaymentAttemptStatus $status
@@ -36,7 +36,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'provider',
     'provider_order_id',
     'provider_transaction_id',
-    'snap_token',
+    'client_token',
     'redirect_url',
     'gross_amount',
     'status',
@@ -73,13 +73,9 @@ class PaymentAttempt extends Model
         return $this->belongsTo(Order::class);
     }
 
-    public function hasUsableSnapToken(): bool
+    public function hasUsableSession(): bool
     {
         if ($this->status !== PaymentAttemptStatus::AwaitingPayment) {
-            return false;
-        }
-
-        if (! is_string($this->snap_token) || $this->snap_token === '') {
             return false;
         }
 
@@ -87,6 +83,13 @@ class PaymentAttempt extends Model
             return false;
         }
 
-        return true;
+        if ($this->provider === 'mock') {
+            return true;
+        }
+
+        $hasClientToken = is_string($this->client_token) && $this->client_token !== '';
+        $hasRedirectUrl = is_string($this->redirect_url) && $this->redirect_url !== '';
+
+        return $hasClientToken || $hasRedirectUrl;
     }
 }

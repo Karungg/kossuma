@@ -23,13 +23,13 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $idempotency_key
  * @property OrderStatus $status
  * @property string $payment_method
+ * @property string|null $payment_provider
  * @property string|null $payment_channel
  * @property string $payment_status
  * @property CarbonInterface|null $payment_due_at
- * @property string|null $midtrans_order_id
- * @property string|null $midtrans_transaction_id
- * @property string|null $midtrans_snap_token
- * @property string|null $midtrans_redirect_url
+ * @property string|null $payment_reference
+ * @property string|null $provider_transaction_id
+ * @property string|null $payment_redirect_url
  * @property string $shipping_method
  * @property string|null $shipping_courier
  * @property string|null $tracking_number
@@ -55,13 +55,13 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'idempotency_key',
     'status',
     'payment_method',
+    'payment_provider',
     'payment_channel',
     'payment_status',
     'payment_due_at',
-    'midtrans_order_id',
-    'midtrans_transaction_id',
-    'midtrans_snap_token',
-    'midtrans_redirect_url',
+    'payment_reference',
+    'provider_transaction_id',
+    'payment_redirect_url',
     'shipping_method',
     'shipping_courier',
     'tracking_number',
@@ -110,6 +110,11 @@ class Order extends Model
             'cancelled_at' => 'datetime',
             'stock_restored_at' => 'datetime',
         ];
+    }
+
+    public function isOnlinePayment(): bool
+    {
+        return $this->payment_method === 'online';
     }
 
     /**
