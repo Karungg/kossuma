@@ -6,10 +6,11 @@ use App\Contracts\Cart\CartServiceInterface;
 use App\Contracts\Customer\CustomerAddressServiceInterface;
 use App\Contracts\Notification\NotificationServiceInterface;
 use App\Contracts\Payment\CheckoutServiceInterface;
-use App\Contracts\Payment\MidtransClientInterface;
+use App\Contracts\Payment\PaymentGatewayInterface;
 use App\Enums\Order\OrderStatus;
+use App\Enums\Payment\NormalizedPaymentStatus;
 use App\Enums\Payment\PaymentAttemptStatus;
-use App\Exceptions\Payment\MidtransApiException;
+use App\Exceptions\Payment\PaymentGatewayException;
 use App\Models\Cart\Cart;
 use App\Models\Cart\CartItem;
 use App\Models\Order\Order;
@@ -21,6 +22,9 @@ use App\Models\Product\ProductImage;
 use App\Models\User;
 use App\Models\UserAddress;
 use App\Notifications\Payment\LateSettlementAlertNotification;
+use App\Services\Payment\Drivers\MockPaymentGateway;
+use App\Services\Payment\DTO\NormalizedPaymentEvent;
+use App\Services\Payment\DTO\PaymentCheckoutPayload;
 use Carbon\CarbonInterface;
 use DateTimeInterface;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -93,7 +97,7 @@ class CheckoutService implements CheckoutServiceInterface
     public function __construct(
         public readonly CartServiceInterface $cartService,
         public readonly CustomerAddressServiceInterface $addressService,
-        public readonly MidtransClientInterface $midtransClient,
+        public readonly PaymentGatewayManager $gatewayManager,
         public readonly NotificationServiceInterface $notificationService,
     ) {}
 
@@ -109,6 +113,8 @@ class CheckoutService implements CheckoutServiceInterface
             $selectedItems,
             static fn (array $item): bool => (bool) ($item['priceChanged'] ?? false),
         ));
+
+        $gateway = $this->gatewayManager->driver();
 
         return [
             'addresses' => $user instanceof User
@@ -153,10 +159,7 @@ class CheckoutService implements CheckoutServiceInterface
             'vouchers' => array_values(self::VOUCHERS),
             'serviceFee' => self::SERVICE_FEE,
             'idempotencyKey' => (string) Str::uuid(),
-            'midtrans' => [
-                'configured' => $this->midtransClient->isConfigured(),
-                'isProduction' => $this->midtransClient->isProduction(),
-            ],
+            'paymentGateway' => $gateway->frontendConfig(),
         ];
     }
 
@@ -187,16 +190,22 @@ class CheckoutService implements CheckoutServiceInterface
 
         $paymentMethod = (string) ($data['payment_method'] ?? '');
 
-        if (! in_array($paymentMethod, ['midtrans', 'cod'], true)) {
+        if (! in_array($paymentMethod, ['online', 'cod'], true)) {
             throw ValidationException::withMessages([
                 'payment_method' => 'Metode pembayaran yang dipilih tidak tersedia.',
             ]);
         }
 
-        if ($paymentMethod === 'midtrans' && ! $this->midtransClient->isConfigured()) {
-            throw ValidationException::withMessages([
-                'payment_method' => 'Pembayaran online Midtrans belum aktif di server. Silakan hubungi admin atau gunakan metode COD.',
-            ]);
+        $activeGateway = null;
+
+        if ($paymentMethod === 'online') {
+            $activeGateway = $this->gatewayManager->driver();
+
+            if (! $activeGateway->isConfigured()) {
+                throw ValidationException::withMessages([
+                    'payment_method' => 'Pembayaran online belum aktif di server. Silakan hubungi admin atau gunakan metode COD.',
+                ]);
+            }
         }
 
         $voucherId = is_string($data['voucher_id'] ?? null) && trim($data['voucher_id']) !== ''
@@ -254,6 +263,7 @@ class CheckoutService implements CheckoutServiceInterface
                     $idempotencyKey,
                     $shippingOption,
                     $paymentMethod,
+                    $activeGateway,
                     $voucher,
                     $addressSnapshot,
                     $customerNote,
@@ -344,7 +354,7 @@ class CheckoutService implements CheckoutServiceInterface
                     $serviceFee = self::SERVICE_FEE;
                     $totalAmount = max(0, $subtotal + $shippingFee - $voucherDiscount + $serviceFee);
 
-                    if ($paymentMethod === 'midtrans' && $totalAmount < 1) {
+                    if ($paymentMethod === 'online' && $totalAmount < 1) {
                         throw ValidationException::withMessages([
                             'total' => 'Total tagihan pembayaran online tidak valid.',
                         ]);
@@ -366,9 +376,10 @@ class CheckoutService implements CheckoutServiceInterface
                         'idempotency_key' => $idempotencyKey,
                         'status' => $isCod ? OrderStatus::Processing : OrderStatus::PendingPayment,
                         'payment_method' => $paymentMethod,
+                        'payment_provider' => $activeGateway?->key(),
                         'payment_channel' => $isCod
                             ? 'Bayar di Tempat (COD)'
-                            : 'Pembayaran Online (Midtrans)',
+                            : 'Pembayaran Online',
                         'payment_status' => $isCod ? 'unpaid' : PaymentAttemptStatus::CreatingPayment->value,
                         'payment_due_at' => $isCod ? null : $now->copy()->addMinutes($expiryMinutes),
                         'shipping_method' => $shippingOption['id'],
@@ -441,9 +452,9 @@ class CheckoutService implements CheckoutServiceInterface
     {
         $order->loadMissing(['user', 'items', 'latestPaymentAttempt']);
 
-        if ($order->payment_method !== 'midtrans') {
+        if (! $order->isOnlinePayment()) {
             throw ValidationException::withMessages([
-                'payment' => 'Pesanan ini tidak menggunakan pembayaran online Midtrans.',
+                'payment' => 'Pesanan ini tidak menggunakan pembayaran online.',
             ]);
         }
 
@@ -461,11 +472,13 @@ class CheckoutService implements CheckoutServiceInterface
 
         $latestAttempt = $order->latestPaymentAttempt;
 
-        if (! $forceNew && $latestAttempt instanceof PaymentAttempt && $latestAttempt->hasUsableSnapToken()) {
+        if (! $forceNew && $latestAttempt instanceof PaymentAttempt && $latestAttempt->hasUsableSession()) {
             return $latestAttempt;
         }
 
-        // Before issuing a new Snap token, verify whether the previous attempt was already settled on Midtrans.
+        $gateway = $this->resolveGatewayForOrder($order, $latestAttempt);
+
+        // Before issuing a new payment session, verify whether the previous attempt was already settled on the provider.
         if (
             $latestAttempt instanceof PaymentAttempt
             && $latestAttempt->provider_order_id !== ''
@@ -476,10 +489,10 @@ class CheckoutService implements CheckoutServiceInterface
             ], true)
         ) {
             try {
-                $remoteStatus = $this->midtransClient->getTransactionStatus($latestAttempt->provider_order_id);
+                $remoteEvent = $gateway->getPaymentStatus($latestAttempt->provider_order_id);
 
-                if (is_array($remoteStatus)) {
-                    $this->applyProviderStatusTransaction($order, $latestAttempt, $remoteStatus, 'pre_retry_sync');
+                if ($remoteEvent instanceof NormalizedPaymentEvent) {
+                    $this->applyNormalizedPaymentEvent($order, $latestAttempt, $remoteEvent, 'pre_retry_sync');
                     $order->refresh();
                     $latestAttempt->refresh();
 
@@ -487,7 +500,7 @@ class CheckoutService implements CheckoutServiceInterface
                         return $latestAttempt;
                     }
                 }
-            } catch (MidtransApiException) {
+            } catch (PaymentGatewayException) {
                 // Proceed to create a fresh recoverable attempt when provider status cannot be reached.
             }
         }
@@ -496,7 +509,7 @@ class CheckoutService implements CheckoutServiceInterface
             ? $order->payment_due_at
             : now()->addMinutes($this->getPaymentExpiryMinutes());
 
-        $attempt = DB::transaction(function () use ($order, $expiryAt): PaymentAttempt {
+        $attempt = DB::transaction(function () use ($order, $gateway, $expiryAt): PaymentAttempt {
             /** @var Order $lockedOrder */
             $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
@@ -516,7 +529,7 @@ class CheckoutService implements CheckoutServiceInterface
             /** @var PaymentAttempt $createdAttempt */
             $createdAttempt = $lockedOrder->paymentAttempts()->create([
                 'attempt_number' => $nextAttemptNumber,
-                'provider' => 'midtrans_snap',
+                'provider' => $gateway->key(),
                 'provider_order_id' => $providerOrderId,
                 'gross_amount' => $lockedOrder->total_amount,
                 'status' => PaymentAttemptStatus::CreatingPayment,
@@ -524,18 +537,19 @@ class CheckoutService implements CheckoutServiceInterface
             ]);
 
             $lockedOrder->forceFill([
+                'payment_provider' => $gateway->key(),
                 'payment_status' => PaymentAttemptStatus::CreatingPayment->value,
-                'midtrans_order_id' => $providerOrderId,
+                'payment_reference' => $providerOrderId,
             ])->save();
 
             return $createdAttempt;
         });
 
-        $payload = $this->buildMidtransSnapPayload($order, $attempt, $expiryAt);
+        $payload = $this->buildCheckoutPayload($order, $attempt, $expiryAt);
 
         try {
-            $snapResponse = $this->midtransClient->createSnapTransaction($payload);
-        } catch (MidtransApiException $exception) {
+            $session = $gateway->createPaymentSession($payload);
+        } catch (PaymentGatewayException $exception) {
             DB::transaction(function () use ($order, $attempt, $exception): void {
                 $attempt->forceFill([
                     'status' => PaymentAttemptStatus::Failed,
@@ -555,12 +569,14 @@ class CheckoutService implements CheckoutServiceInterface
             throw $exception;
         }
 
-        return DB::transaction(function () use ($order, $attempt, $snapResponse): PaymentAttempt {
+        return DB::transaction(function () use ($order, $attempt, $session): PaymentAttempt {
             $attempt->forceFill([
                 'status' => PaymentAttemptStatus::AwaitingPayment,
-                'snap_token' => $snapResponse['token'],
-                'redirect_url' => $snapResponse['redirect_url'],
+                'provider_transaction_id' => $session->providerTransactionId ?? $attempt->provider_transaction_id,
+                'client_token' => $session->clientToken,
+                'redirect_url' => $session->redirectUrl,
                 'failure_reason' => null,
+                'metadata' => $session->metadata !== [] ? $session->metadata : $attempt->metadata,
             ])->save();
 
             /** @var Order $lockedOrder */
@@ -568,10 +584,11 @@ class CheckoutService implements CheckoutServiceInterface
 
             if ($lockedOrder->status === OrderStatus::PendingPayment) {
                 $lockedOrder->forceFill([
+                    'payment_provider' => $session->provider,
                     'payment_status' => PaymentAttemptStatus::AwaitingPayment->value,
-                    'midtrans_order_id' => $attempt->provider_order_id,
-                    'midtrans_snap_token' => $snapResponse['token'],
-                    'midtrans_redirect_url' => $snapResponse['redirect_url'],
+                    'payment_reference' => $attempt->provider_order_id,
+                    'provider_transaction_id' => $session->providerTransactionId ?? $lockedOrder->provider_transaction_id,
+                    'payment_redirect_url' => $session->redirectUrl,
                 ])->save();
             }
 
@@ -583,21 +600,23 @@ class CheckoutService implements CheckoutServiceInterface
     {
         $order->loadMissing(['items', 'latestPaymentAttempt']);
         $latestAttempt = $order->latestPaymentAttempt;
-        $snapError = null;
+        $gateway = $this->resolveGatewayForOrder($order, $latestAttempt);
+        $gatewayError = null;
 
         if (
-            $order->payment_method === 'midtrans'
+            $order->isOnlinePayment()
             && $order->status === OrderStatus::PendingPayment
             && (! $order->payment_due_at instanceof CarbonInterface || $order->payment_due_at->isFuture())
-            && (! $latestAttempt instanceof PaymentAttempt || ! $latestAttempt->hasUsableSnapToken())
-            && $this->midtransClient->isConfigured()
+            && (! $latestAttempt instanceof PaymentAttempt || ! $latestAttempt->hasUsableSession())
+            && $gateway->isConfigured()
             && $order->payment_status !== PaymentAttemptStatus::Failed->value
         ) {
             try {
                 $latestAttempt = $this->ensureActivePaymentAttempt($order);
                 $order->refresh();
-            } catch (MidtransApiException $exception) {
-                $snapError = $exception->getMessage();
+                $gateway = $this->resolveGatewayForOrder($order, $latestAttempt);
+            } catch (PaymentGatewayException $exception) {
+                $gatewayError = $exception->getMessage();
                 $order->refresh();
                 $latestAttempt = $order->latestPaymentAttempt()->first();
             }
@@ -609,7 +628,7 @@ class CheckoutService implements CheckoutServiceInterface
             $secondsRemaining = max(0, (int) now()->diffInSeconds($order->payment_due_at, false));
         }
 
-        $hasUsableSnap = $latestAttempt instanceof PaymentAttempt && $latestAttempt->hasUsableSnapToken();
+        $hasUsableSession = $latestAttempt instanceof PaymentAttempt && $latestAttempt->hasUsableSession();
 
         return [
             'order' => [
@@ -618,7 +637,7 @@ class CheckoutService implements CheckoutServiceInterface
                 'status' => $order->status->value,
                 'statusLabel' => $order->status->label(),
                 'paymentMethod' => $order->payment_method,
-                'paymentChannel' => $order->payment_channel ?? ($order->payment_method === 'cod' ? 'Bayar di Tempat (COD)' : 'Pembayaran Online (Midtrans)'),
+                'paymentChannel' => $order->payment_channel ?? ($order->payment_method === 'cod' ? 'Bayar di Tempat (COD)' : 'Pembayaran Online'),
                 'paymentStatus' => $order->payment_status,
                 'paymentDueAt' => $order->payment_due_at?->toIso8601String(),
                 'paymentDueAtLabel' => $this->formatIndonesianDate($order->payment_due_at, true),
@@ -641,51 +660,54 @@ class CheckoutService implements CheckoutServiceInterface
                 ])->values()->all(),
             ],
             'payment' => [
+                'provider' => $gateway->key(),
+                'displayMode' => $gateway->displayMode()->value,
                 'providerOrderId' => $latestAttempt instanceof PaymentAttempt
                     ? $latestAttempt->provider_order_id
-                    : $order->midtrans_order_id,
-                'snapToken' => $hasUsableSnap ? $latestAttempt->snap_token : null,
-                'redirectUrl' => $hasUsableSnap ? $latestAttempt->redirect_url : null,
+                    : $order->payment_reference,
+                'clientToken' => $hasUsableSession ? $latestAttempt->client_token : null,
+                'redirectUrl' => $hasUsableSession ? $latestAttempt->redirect_url : null,
                 'attemptStatus' => $latestAttempt?->status->value,
-                'failureReason' => $snapError ?? $latestAttempt?->failure_reason,
-                'canOpenSnap' => $order->payment_method === 'midtrans'
+                'failureReason' => $gatewayError ?? $latestAttempt?->failure_reason,
+                'canPay' => $order->isOnlinePayment()
                     && $order->status === OrderStatus::PendingPayment
-                    && $hasUsableSnap,
-                'canRetrySnap' => $order->payment_method === 'midtrans'
+                    && $hasUsableSession,
+                'canRetry' => $order->isOnlinePayment()
                     && $order->status === OrderStatus::PendingPayment
                     && (! $order->payment_due_at instanceof CarbonInterface || $order->payment_due_at->isFuture())
-                    && ! $hasUsableSnap,
-                'canSyncStatus' => $order->payment_method === 'midtrans'
+                    && ! $hasUsableSession,
+                'canSyncStatus' => $order->isOnlinePayment()
                     && $order->status === OrderStatus::PendingPayment
-                    && ($latestAttempt instanceof PaymentAttempt || $order->midtrans_order_id !== null),
+                    && ($latestAttempt instanceof PaymentAttempt || $order->payment_reference !== null),
+                'canSimulate' => ! app()->isProduction()
+                    && $order->isOnlinePayment()
+                    && $order->status === OrderStatus::PendingPayment
+                    && $gateway->key() === 'mock'
+                    && $hasUsableSession,
             ],
-            'midtrans' => [
-                'clientKey' => $this->midtransClient->getClientKey(),
-                'snapJsUrl' => $this->midtransClient->getSnapJsUrl(),
-                'isProduction' => $this->midtransClient->isProduction(),
-                'configured' => $this->midtransClient->isConfigured(),
-            ],
+            'paymentGateway' => $gateway->frontendConfig(),
         ];
     }
 
     public function syncPaymentStatusFromProvider(Order $order): Order
     {
-        if ($order->payment_method !== 'midtrans') {
+        if (! $order->isOnlinePayment()) {
             return $order;
         }
 
         $attempt = $order->latestPaymentAttempt()->first();
         $providerOrderId = $attempt instanceof PaymentAttempt
             ? $attempt->provider_order_id
-            : $order->midtrans_order_id;
+            : $order->payment_reference;
 
         if (! is_string($providerOrderId) || $providerOrderId === '') {
             return $order;
         }
 
-        $remoteStatus = $this->midtransClient->getTransactionStatus($providerOrderId);
+        $gateway = $this->resolveGatewayForOrder($order, $attempt);
+        $remoteEvent = $gateway->getPaymentStatus($providerOrderId);
 
-        if ($remoteStatus === null) {
+        if (! $remoteEvent instanceof NormalizedPaymentEvent) {
             if ($attempt instanceof PaymentAttempt) {
                 $attempt->forceFill(['last_synced_at' => now()])->save();
             }
@@ -693,112 +715,115 @@ class CheckoutService implements CheckoutServiceInterface
             return $order->fresh() ?? $order;
         }
 
-        $this->applyProviderStatusTransaction($order, $attempt, $remoteStatus, 'status_sync');
+        $this->applyNormalizedPaymentEvent($order, $attempt, $remoteEvent, 'status_sync');
 
         return $order->fresh() ?? $order;
     }
 
-    public function handleMidtransNotification(array $payload): array
-    {
-        $providerOrderId = is_string($payload['order_id'] ?? null) ? trim($payload['order_id']) : '';
-        $statusCode = is_string($payload['status_code'] ?? null) || is_int($payload['status_code'] ?? null)
-            ? (string) $payload['status_code']
-            : '';
-        $rawGrossAmount = is_string($payload['gross_amount'] ?? null) || is_numeric($payload['gross_amount'] ?? null)
-            ? (string) $payload['gross_amount']
-            : '';
-        $signatureKey = is_string($payload['signature_key'] ?? null) ? trim($payload['signature_key']) : '';
-        $transactionId = is_string($payload['transaction_id'] ?? null) ? trim($payload['transaction_id']) : null;
-        $transactionStatus = is_string($payload['transaction_status'] ?? null) ? strtolower(trim($payload['transaction_status'])) : null;
-        $fraudStatus = is_string($payload['fraud_status'] ?? null) ? strtolower(trim($payload['fraud_status'])) : null;
+    public function handleGatewayWebhook(
+        string $provider,
+        array $headers,
+        string $rawBody,
+        array $payload,
+    ): array {
+        $normalizedProvider = strtolower(trim($provider));
 
-        $sanitizedPayload = $this->midtransClient->sanitizePayloadForStorage($payload);
-        $signatureValid = $this->midtransClient->verifyNotificationSignature(
-            $providerOrderId,
-            $statusCode,
-            $rawGrossAmount,
-            $signatureKey,
-        );
+        if (! $this->gatewayManager->hasDriver($normalizedProvider)) {
+            return [
+                'http_status' => 404,
+                'result' => 'unknown_provider',
+                'message' => 'Unknown payment gateway provider.',
+            ];
+        }
 
-        if (! $signatureValid) {
+        $gateway = $this->gatewayManager->driver($normalizedProvider);
+        $verification = $gateway->parseAndVerifyWebhook($headers, $rawBody, $payload);
+
+        if (! $verification->signatureValid || ! $verification->event instanceof NormalizedPaymentEvent) {
             $this->recordWebhookLog(
-                providerOrderId: $providerOrderId !== '' ? $providerOrderId : null,
-                providerTransactionId: $transactionId,
-                transactionStatus: $transactionStatus,
-                fraudStatus: $fraudStatus,
-                statusCode: $statusCode !== '' ? $statusCode : null,
+                provider: $gateway->key(),
+                providerOrderId: $verification->providerOrderId,
+                providerTransactionId: $verification->providerTransactionId,
+                transactionStatus: $verification->transactionStatus,
+                fraudStatus: $verification->fraudStatus,
+                statusCode: $verification->statusCode,
                 signatureValid: false,
                 processingResult: 'invalid_signature',
-                sanitizedPayload: $sanitizedPayload,
+                sanitizedPayload: $verification->sanitizedPayload,
             );
 
             return [
                 'http_status' => 403,
                 'result' => 'invalid_signature',
-                'message' => 'Invalid Midtrans notification signature.',
+                'message' => 'Invalid payment notification signature.',
             ];
         }
 
-        if (str_starts_with($providerOrderId, 'payment_notif_test_')) {
+        $event = $verification->event;
+
+        if ($event->isTestNotification) {
             $this->recordWebhookLog(
-                providerOrderId: $providerOrderId,
-                providerTransactionId: $transactionId,
-                transactionStatus: $transactionStatus,
-                fraudStatus: $fraudStatus,
-                statusCode: $statusCode,
+                provider: $gateway->key(),
+                providerOrderId: $event->providerOrderId,
+                providerTransactionId: $event->providerTransactionId,
+                transactionStatus: $event->providerStatus !== '' ? $event->providerStatus : null,
+                fraudStatus: $event->fraudStatus,
+                statusCode: $event->statusCode,
                 signatureValid: true,
                 processingResult: 'test_notification',
-                sanitizedPayload: $sanitizedPayload,
+                sanitizedPayload: $event->sanitizedPayload,
             );
 
             return [
                 'http_status' => 200,
                 'result' => 'test_notification',
-                'message' => 'Midtrans test notification acknowledged.',
+                'message' => 'Payment gateway test notification acknowledged.',
             ];
         }
 
         $attempt = PaymentAttempt::query()
-            ->where('provider_order_id', $providerOrderId)
+            ->where('provider_order_id', $event->providerOrderId)
             ->first();
 
         $order = $attempt instanceof PaymentAttempt
             ? $attempt->order()->first()
             : Order::query()
-                ->where('midtrans_order_id', $providerOrderId)
-                ->orWhere('order_number', $providerOrderId)
+                ->where('payment_reference', $event->providerOrderId)
+                ->orWhere('order_number', $event->providerOrderId)
                 ->first();
 
         if (! $order instanceof Order) {
             $this->recordWebhookLog(
-                providerOrderId: $providerOrderId !== '' ? $providerOrderId : null,
-                providerTransactionId: $transactionId,
-                transactionStatus: $transactionStatus,
-                fraudStatus: $fraudStatus,
-                statusCode: $statusCode !== '' ? $statusCode : null,
+                provider: $gateway->key(),
+                providerOrderId: $event->providerOrderId !== '' ? $event->providerOrderId : null,
+                providerTransactionId: $event->providerTransactionId,
+                transactionStatus: $event->providerStatus !== '' ? $event->providerStatus : null,
+                fraudStatus: $event->fraudStatus,
+                statusCode: $event->statusCode,
                 signatureValid: true,
                 processingResult: 'order_not_found',
-                sanitizedPayload: $sanitizedPayload,
+                sanitizedPayload: $event->sanitizedPayload,
             );
 
             return [
                 'http_status' => 404,
                 'result' => 'order_not_found',
-                'message' => 'Order not found for Midtrans notification.',
+                'message' => 'Order not found for payment notification.',
             ];
         }
 
-        $processingResult = $this->applyProviderStatusTransaction($order, $attempt, $payload, 'webhook');
+        $processingResult = $this->applyNormalizedPaymentEvent($order, $attempt, $event, 'webhook');
 
         $this->recordWebhookLog(
-            providerOrderId: $providerOrderId,
-            providerTransactionId: $transactionId,
-            transactionStatus: $transactionStatus,
-            fraudStatus: $fraudStatus,
-            statusCode: $statusCode !== '' ? $statusCode : null,
+            provider: $gateway->key(),
+            providerOrderId: $event->providerOrderId,
+            providerTransactionId: $event->providerTransactionId,
+            transactionStatus: $event->providerStatus !== '' ? $event->providerStatus : null,
+            fraudStatus: $event->fraudStatus,
+            statusCode: $event->statusCode,
             signatureValid: true,
             processingResult: $processingResult,
-            sanitizedPayload: $sanitizedPayload,
+            sanitizedPayload: $event->sanitizedPayload,
         );
 
         return [
@@ -806,6 +831,46 @@ class CheckoutService implements CheckoutServiceInterface
             'result' => $processingResult,
             'message' => 'Notification processed.',
         ];
+    }
+
+    public function simulateLocalPayment(Order $order, string $outcome): Order
+    {
+        if (app()->isProduction()) {
+            throw new PaymentGatewayException(
+                'Simulasi pembayaran tidak diizinkan pada lingkungan production.',
+                403,
+            );
+        }
+
+        if (! $order->isOnlinePayment() || $order->status !== OrderStatus::PendingPayment) {
+            throw ValidationException::withMessages([
+                'payment' => 'Pesanan ini tidak lagi menunggu pembayaran online.',
+            ]);
+        }
+
+        $attempt = $order->latestPaymentAttempt()->first();
+        $gateway = $this->resolveGatewayForOrder($order, $attempt);
+
+        if (! $gateway instanceof MockPaymentGateway) {
+            throw new PaymentGatewayException(
+                'Simulasi pembayaran hanya tersedia ketika driver simulasi lokal aktif.',
+                403,
+            );
+        }
+
+        if (! $attempt instanceof PaymentAttempt) {
+            $attempt = $this->ensureActivePaymentAttempt($order);
+        }
+
+        $signedPayload = $gateway->buildSignedSimulationPayload(
+            $attempt->provider_order_id,
+            $order->total_amount,
+            $outcome,
+        );
+
+        $this->handleGatewayWebhook($gateway->key(), [], '', $signedPayload);
+
+        return $order->fresh() ?? $order;
     }
 
     public function restoreOrderStockOnce(Order $order): bool
@@ -866,20 +931,26 @@ class CheckoutService implements CheckoutServiceInterface
 
     public function cancelProviderTransactionIfPresent(Order $order): void
     {
-        if ($order->payment_method !== 'midtrans' || ! $this->midtransClient->isConfigured()) {
+        if (! $order->isOnlinePayment()) {
             return;
         }
 
         $latestAttempt = $order->latestPaymentAttempt()->first();
         $providerOrderId = $latestAttempt instanceof PaymentAttempt
             ? $latestAttempt->provider_order_id
-            : $order->midtrans_order_id;
+            : $order->payment_reference;
 
         if (! is_string($providerOrderId) || $providerOrderId === '') {
             return;
         }
 
-        $this->midtransClient->cancelTransaction($providerOrderId);
+        $gateway = $this->resolveGatewayForOrder($order, $latestAttempt);
+
+        if (! $gateway->isConfigured()) {
+            return;
+        }
+
+        $gateway->cancelPayment($providerOrderId);
     }
 
     public function expireOverdueOrders(): int
@@ -894,15 +965,20 @@ class CheckoutService implements CheckoutServiceInterface
         $expiredCount = 0;
 
         foreach ($overdueOrders as $order) {
-            if ($order->payment_method === 'midtrans' && $this->midtransClient->isConfigured()) {
-                try {
-                    $order = $this->syncPaymentStatusFromProvider($order);
-                } catch (MidtransApiException $exception) {
-                    Log::warning('Failed to sync overdue Midtrans order before auto-expire.', [
-                        'order_id' => $order->id,
-                        'order_number' => $order->order_number,
-                        'reason' => $exception->getMessage(),
-                    ]);
+            if ($order->isOnlinePayment()) {
+                $gateway = $this->resolveGatewayForOrder($order);
+
+                if ($gateway->isConfigured()) {
+                    try {
+                        $order = $this->syncPaymentStatusFromProvider($order);
+                    } catch (PaymentGatewayException $exception) {
+                        Log::warning('Failed to sync overdue online order before auto-expire.', [
+                            'order_id' => $order->id,
+                            'order_number' => $order->order_number,
+                            'provider' => $gateway->key(),
+                            'reason' => $exception->getMessage(),
+                        ]);
+                    }
                 }
             }
 
@@ -912,8 +988,12 @@ class CheckoutService implements CheckoutServiceInterface
                 continue;
             }
 
-            if ($order->payment_method === 'midtrans' && is_string($order->midtrans_order_id) && $order->midtrans_order_id !== '' && $this->midtransClient->isConfigured()) {
-                $this->midtransClient->expireTransaction($order->midtrans_order_id);
+            if ($order->isOnlinePayment() && is_string($order->payment_reference) && $order->payment_reference !== '') {
+                $gateway = $this->resolveGatewayForOrder($order);
+
+                if ($gateway->isConfigured()) {
+                    $gateway->expirePayment($order->payment_reference);
+                }
             }
 
             $wasExpired = DB::transaction(function () use ($order): bool {
@@ -952,7 +1032,7 @@ class CheckoutService implements CheckoutServiceInterface
                 $lockedOrder->statusHistories()->create([
                     'status' => OrderStatus::Cancelled->value,
                     'title' => 'Pesanan dibatalkan otomatis',
-                    'description' => 'Batas waktu pembayaran 24 jam telah berakhir dan stok produk dikembalikan.',
+                    'description' => 'Batas waktu pembayaran telah berakhir dan stok produk dikembalikan.',
                     'location' => 'Sistem Kossuma Kota Bogor',
                     'actor_type' => 'system',
                     'actor_id' => null,
@@ -970,41 +1050,19 @@ class CheckoutService implements CheckoutServiceInterface
         return $expiredCount;
     }
 
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    private function applyProviderStatusTransaction(
+    private function applyNormalizedPaymentEvent(
         Order $order,
         ?PaymentAttempt $attempt,
-        array $payload,
+        NormalizedPaymentEvent $event,
         string $source,
     ): string {
-        $transactionStatus = strtolower(trim((string) ($payload['transaction_status'] ?? '')));
-        $fraudStatus = is_string($payload['fraud_status'] ?? null)
-            ? strtolower(trim($payload['fraud_status']))
-            : null;
-        $paymentType = is_string($payload['payment_type'] ?? null)
-            ? trim($payload['payment_type'])
-            : null;
-        $transactionId = is_string($payload['transaction_id'] ?? null)
-            ? trim($payload['transaction_id'])
-            : null;
-        $rawGrossAmount = is_string($payload['gross_amount'] ?? null) || is_numeric($payload['gross_amount'] ?? null)
-            ? (string) $payload['gross_amount']
-            : null;
-
         $alertNotification = null;
 
         $result = DB::transaction(function () use (
             $order,
             $attempt,
-            $payload,
+            $event,
             $source,
-            $transactionStatus,
-            $fraudStatus,
-            $paymentType,
-            $transactionId,
-            $rawGrossAmount,
             &$alertNotification,
         ): string {
             /** @var Order $lockedOrder */
@@ -1023,29 +1081,22 @@ class CheckoutService implements CheckoutServiceInterface
                 || $lockedAttempt->id === (int) $latestAttemptId;
 
             $now = now();
-            $channelLabel = $this->formatPaymentChannel($paymentType, $payload);
-            $sanitizedMeta = $this->midtransClient->sanitizePayloadForStorage($payload);
+            $channelLabel = $event->paymentChannelLabel;
+            $transactionId = $event->providerTransactionId;
+            $sanitizedMeta = $event->sanitizedPayload;
 
-            $isPaidSignal = $transactionStatus === 'settlement'
-                || ($transactionStatus === 'capture' && $fraudStatus !== 'challenge' && $fraudStatus !== 'deny');
-            $isChallengeSignal = $transactionStatus === 'capture' && $fraudStatus === 'challenge';
-            $isPendingSignal = $transactionStatus === 'pending';
-            $isTerminalFailureSignal = in_array($transactionStatus, ['expire', 'cancel', 'deny'], true)
-                || ($transactionStatus === 'capture' && $fraudStatus === 'deny');
-            $isRefundSignal = in_array($transactionStatus, ['refund', 'partial_refund'], true);
-
-            if ($isPaidSignal) {
+            if ($event->status === NormalizedPaymentStatus::Paid) {
                 $expectedAmount = $lockedOrder->total_amount;
-                $paidAmount = $rawGrossAmount !== null ? (int) round((float) $rawGrossAmount) : $expectedAmount;
+                $paidAmount = $event->grossAmount ?? $expectedAmount;
 
                 if ($paidAmount !== $expectedAmount) {
-                    $reason = "Nominal pembayaran Midtrans (Rp{$paidAmount}) tidak sesuai total pesanan (Rp{$expectedAmount}).";
+                    $reason = "Nominal pembayaran online (Rp{$paidAmount}) tidak sesuai total pesanan (Rp{$expectedAmount}).";
 
                     $lockedOrder->statusHistories()->create([
                         'status' => $lockedOrder->status->value,
                         'title' => 'Peringatan selisih nominal pembayaran',
                         'description' => $reason,
-                        'location' => 'Midtrans Payment Gateway',
+                        'location' => 'Payment Gateway',
                         'actor_type' => 'system',
                         'actor_id' => null,
                         'occurred_at' => $now,
@@ -1066,23 +1117,23 @@ class CheckoutService implements CheckoutServiceInterface
                     OrderStatus::Shipped,
                     OrderStatus::Completed,
                 ], true)) {
-                    $this->syncAttemptFields($lockedAttempt, PaymentAttemptStatus::Paid, $transactionId, $paymentType, $transactionStatus, $fraudStatus, $sanitizedMeta, $now);
+                    $this->syncAttemptFields($lockedAttempt, PaymentAttemptStatus::Paid, $event, $now);
 
                     return 'ignored_duplicate';
                 }
 
                 if ($lockedOrder->status === OrderStatus::Cancelled) {
-                    $this->syncAttemptFields($lockedAttempt, PaymentAttemptStatus::Paid, $transactionId, $paymentType, $transactionStatus, $fraudStatus, $sanitizedMeta, $now);
+                    $this->syncAttemptFields($lockedAttempt, PaymentAttemptStatus::Paid, $event, $now);
 
                     $lockedOrder->forceFill([
-                        'midtrans_transaction_id' => $transactionId ?? $lockedOrder->midtrans_transaction_id,
+                        'provider_transaction_id' => $transactionId ?? $lockedOrder->provider_transaction_id,
                     ])->save();
 
                     $lockedOrder->statusHistories()->create([
                         'status' => OrderStatus::Cancelled->value,
                         'title' => 'Pembayaran diterima setelah pesanan dibatalkan',
-                        'description' => 'Dana masuk melalui Midtrans setelah status pesanan dibatalkan. Tim admin Kossuma Bogor telah diberi notifikasi untuk tindak lanjut.',
-                        'location' => 'Midtrans Payment Gateway',
+                        'description' => 'Dana masuk setelah status pesanan dibatalkan. Tim admin Kossuma Bogor telah diberi notifikasi untuk tindak lanjut.',
+                        'location' => 'Payment Gateway',
                         'actor_type' => 'system',
                         'actor_id' => null,
                         'occurred_at' => $now,
@@ -1101,17 +1152,17 @@ class CheckoutService implements CheckoutServiceInterface
                     'status' => OrderStatus::Processing,
                     'payment_status' => PaymentAttemptStatus::Paid->value,
                     'payment_channel' => $channelLabel ?? $lockedOrder->payment_channel,
-                    'midtrans_transaction_id' => $transactionId ?? $lockedOrder->midtrans_transaction_id,
+                    'provider_transaction_id' => $transactionId ?? $lockedOrder->provider_transaction_id,
                     'paid_at' => $lockedOrder->paid_at ?? $now,
                 ])->save();
 
-                $this->syncAttemptFields($lockedAttempt, PaymentAttemptStatus::Paid, $transactionId, $paymentType, $transactionStatus, $fraudStatus, $sanitizedMeta, $now);
+                $this->syncAttemptFields($lockedAttempt, PaymentAttemptStatus::Paid, $event, $now);
 
                 $lockedOrder->statusHistories()->create([
                     'status' => OrderStatus::Processing->value,
                     'title' => 'Pembayaran berhasil diverifikasi',
-                    'description' => 'Pembayaran melalui '.($channelLabel ?? 'Midtrans').' telah diterima ('.($source === 'webhook' ? 'notifikasi otomatis' : 'verifikasi status').'). Pesanan segera diproses.',
-                    'location' => 'Midtrans Payment Gateway',
+                    'description' => 'Pembayaran melalui '.($channelLabel ?? 'Pembayaran Online').' telah diterima ('.($source === 'webhook' ? 'notifikasi otomatis' : 'verifikasi status').'). Pesanan segera diproses.',
+                    'location' => 'Payment Gateway',
                     'actor_type' => 'system',
                     'actor_id' => null,
                     'occurred_at' => $now,
@@ -1120,7 +1171,7 @@ class CheckoutService implements CheckoutServiceInterface
                 return 'processed';
             }
 
-            if ($isChallengeSignal) {
+            if ($event->status === NormalizedPaymentStatus::Challenge) {
                 if ($this->isAlreadySettledOrAdvanced($lockedOrder)) {
                     return 'ignored_monotonic';
                 }
@@ -1128,16 +1179,16 @@ class CheckoutService implements CheckoutServiceInterface
                 $lockedOrder->forceFill([
                     'payment_status' => 'challenge',
                     'payment_channel' => $channelLabel ?? $lockedOrder->payment_channel,
-                    'midtrans_transaction_id' => $transactionId ?? $lockedOrder->midtrans_transaction_id,
+                    'provider_transaction_id' => $transactionId ?? $lockedOrder->provider_transaction_id,
                 ])->save();
 
-                $this->syncAttemptFields($lockedAttempt, PaymentAttemptStatus::AwaitingPayment, $transactionId, $paymentType, $transactionStatus, $fraudStatus, $sanitizedMeta, $now);
+                $this->syncAttemptFields($lockedAttempt, PaymentAttemptStatus::AwaitingPayment, $event, $now);
 
                 $lockedOrder->statusHistories()->create([
                     'status' => $lockedOrder->status->value,
                     'title' => 'Pembayaran dalam pemeriksaan keamanan',
-                    'description' => 'Transaksi sedang ditinjau oleh sistem keamanan Midtrans.',
-                    'location' => 'Midtrans Payment Gateway',
+                    'description' => 'Transaksi sedang ditinjau oleh sistem keamanan penyedia pembayaran.',
+                    'location' => 'Payment Gateway',
                     'actor_type' => 'system',
                     'actor_id' => null,
                     'occurred_at' => $now,
@@ -1146,7 +1197,7 @@ class CheckoutService implements CheckoutServiceInterface
                 return 'processed';
             }
 
-            if ($isPendingSignal) {
+            if ($event->status === NormalizedPaymentStatus::Pending) {
                 if ($this->isAlreadySettledOrAdvanced($lockedOrder) || $lockedOrder->status === OrderStatus::Cancelled) {
                     return 'ignored_monotonic';
                 }
@@ -1154,27 +1205,31 @@ class CheckoutService implements CheckoutServiceInterface
                 $lockedOrder->forceFill([
                     'payment_status' => 'pending',
                     'payment_channel' => $channelLabel ?? $lockedOrder->payment_channel,
-                    'midtrans_transaction_id' => $transactionId ?? $lockedOrder->midtrans_transaction_id,
+                    'provider_transaction_id' => $transactionId ?? $lockedOrder->provider_transaction_id,
                 ])->save();
 
-                $this->syncAttemptFields($lockedAttempt, PaymentAttemptStatus::AwaitingPayment, $transactionId, $paymentType, $transactionStatus, $fraudStatus, $sanitizedMeta, $now);
+                $this->syncAttemptFields($lockedAttempt, PaymentAttemptStatus::AwaitingPayment, $event, $now);
 
                 return 'processed';
             }
 
-            if ($isTerminalFailureSignal) {
+            if (in_array($event->status, [
+                NormalizedPaymentStatus::Expired,
+                NormalizedPaymentStatus::Cancelled,
+                NormalizedPaymentStatus::Failed,
+            ], true)) {
                 // Monotonic guard: NEVER downgrade a paid/processing/shipped/completed order.
                 if ($this->isAlreadySettledOrAdvanced($lockedOrder)) {
                     return 'ignored_monotonic';
                 }
 
-                $attemptStatus = match ($transactionStatus) {
-                    'expire' => PaymentAttemptStatus::Expired,
-                    'cancel' => PaymentAttemptStatus::Cancelled,
+                $attemptStatus = match ($event->status) {
+                    NormalizedPaymentStatus::Expired => PaymentAttemptStatus::Expired,
+                    NormalizedPaymentStatus::Cancelled => PaymentAttemptStatus::Cancelled,
                     default => PaymentAttemptStatus::Failed,
                 };
 
-                $this->syncAttemptFields($lockedAttempt, $attemptStatus, $transactionId, $paymentType, $transactionStatus, $fraudStatus, $sanitizedMeta, $now);
+                $this->syncAttemptFields($lockedAttempt, $attemptStatus, $event, $now);
 
                 if (! $isLatestAttempt) {
                     return 'ignored_stale_attempt';
@@ -1186,17 +1241,17 @@ class CheckoutService implements CheckoutServiceInterface
                     return 'ignored_duplicate';
                 }
 
-                $reason = match ($transactionStatus) {
-                    'expire' => 'Batas waktu pembayaran telah berakhir.',
-                    'cancel' => 'Transaksi pembayaran dibatalkan.',
-                    default => 'Pembayaran ditolak oleh penyedia pembayaran.',
+                $reason = match ($event->status) {
+                    NormalizedPaymentStatus::Expired => 'Batas waktu pembayaran telah berakhir.',
+                    NormalizedPaymentStatus::Cancelled => 'Transaksi pembayaran dibatalkan.',
+                    default => 'Pembayaran ditolak atau gagal diproses oleh penyedia pembayaran.',
                 };
 
                 $lockedOrder->forceFill([
                     'status' => OrderStatus::Cancelled,
                     'payment_status' => $attemptStatus->value,
                     'payment_channel' => $channelLabel ?? $lockedOrder->payment_channel,
-                    'midtrans_transaction_id' => $transactionId ?? $lockedOrder->midtrans_transaction_id,
+                    'provider_transaction_id' => $transactionId ?? $lockedOrder->provider_transaction_id,
                     'cancellation_reason' => $reason,
                     'cancelled_at' => $lockedOrder->cancelled_at ?? $now,
                 ])->save();
@@ -1205,11 +1260,11 @@ class CheckoutService implements CheckoutServiceInterface
 
                 $lockedOrder->statusHistories()->create([
                     'status' => OrderStatus::Cancelled->value,
-                    'title' => $transactionStatus === 'expire'
+                    'title' => $event->status === NormalizedPaymentStatus::Expired
                         ? 'Pembayaran kedaluwarsa'
-                        : 'Pembayaran dibatalkan atau ditolak',
+                        : 'Pembayaran dibatalkan atau gagal',
                     'description' => $reason.' Stok produk telah dikembalikan secara otomatis.',
-                    'location' => 'Midtrans Payment Gateway',
+                    'location' => 'Payment Gateway',
                     'actor_type' => 'system',
                     'actor_id' => null,
                     'occurred_at' => $now,
@@ -1218,21 +1273,26 @@ class CheckoutService implements CheckoutServiceInterface
                 return 'processed';
             }
 
-            if ($isRefundSignal) {
+            if (in_array($event->status, [
+                NormalizedPaymentStatus::Refunded,
+                NormalizedPaymentStatus::PartialRefunded,
+            ], true)) {
+                $isPartial = $event->status === NormalizedPaymentStatus::PartialRefunded;
+
                 $lockedOrder->forceFill([
-                    'payment_status' => $transactionStatus,
-                    'midtrans_transaction_id' => $transactionId ?? $lockedOrder->midtrans_transaction_id,
+                    'payment_status' => $isPartial ? 'partial_refund' : 'refund',
+                    'provider_transaction_id' => $transactionId ?? $lockedOrder->provider_transaction_id,
                 ])->save();
 
-                $this->syncAttemptFields($lockedAttempt, PaymentAttemptStatus::Refunded, $transactionId, $paymentType, $transactionStatus, $fraudStatus, $sanitizedMeta, $now);
+                $this->syncAttemptFields($lockedAttempt, PaymentAttemptStatus::Refunded, $event, $now);
 
                 $lockedOrder->statusHistories()->create([
                     'status' => $lockedOrder->status->value,
-                    'title' => $transactionStatus === 'partial_refund'
+                    'title' => $isPartial
                         ? 'Pengembalian dana sebagian dicatat'
                         : 'Pengembalian dana selesai diproses',
-                    'description' => 'Status pengembalian dana diperbarui dari Midtrans.',
-                    'location' => 'Midtrans Payment Gateway',
+                    'description' => 'Status pengembalian dana diperbarui dari penyedia pembayaran.',
+                    'location' => 'Payment Gateway',
                     'actor_type' => 'system',
                     'actor_id' => null,
                     'occurred_at' => $now,
@@ -1240,6 +1300,8 @@ class CheckoutService implements CheckoutServiceInterface
 
                 return 'processed';
             }
+
+            unset($sanitizedMeta);
 
             return 'ignored_unknown_status';
         });
@@ -1258,17 +1320,10 @@ class CheckoutService implements CheckoutServiceInterface
         return $result;
     }
 
-    /**
-     * @param  array<string, mixed>  $sanitizedMeta
-     */
     private function syncAttemptFields(
         ?PaymentAttempt $attempt,
         PaymentAttemptStatus $status,
-        ?string $transactionId,
-        ?string $paymentType,
-        string $providerStatus,
-        ?string $fraudStatus,
-        array $sanitizedMeta,
+        NormalizedPaymentEvent $event,
         CarbonInterface $now,
     ): void {
         if (! $attempt instanceof PaymentAttempt) {
@@ -1277,12 +1332,12 @@ class CheckoutService implements CheckoutServiceInterface
 
         $attempt->forceFill([
             'status' => $status,
-            'provider_transaction_id' => $transactionId ?? $attempt->provider_transaction_id,
-            'payment_type' => $paymentType ?? $attempt->payment_type,
-            'provider_status' => $providerStatus !== '' ? $providerStatus : $attempt->provider_status,
-            'fraud_status' => $fraudStatus ?? $attempt->fraud_status,
+            'provider_transaction_id' => $event->providerTransactionId ?? $attempt->provider_transaction_id,
+            'payment_type' => $event->paymentType ?? $attempt->payment_type,
+            'provider_status' => $event->providerStatus !== '' ? $event->providerStatus : $attempt->provider_status,
+            'fraud_status' => $event->fraudStatus ?? $attempt->fraud_status,
             'last_synced_at' => $now,
-            'metadata' => $sanitizedMeta,
+            'metadata' => $event->sanitizedPayload !== [] ? $event->sanitizedPayload : $attempt->metadata,
         ])->save();
     }
 
@@ -1296,65 +1351,60 @@ class CheckoutService implements CheckoutServiceInterface
             ], true);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function buildMidtransSnapPayload(Order $order, PaymentAttempt $attempt, CarbonInterface $expiryAt): array
+    private function resolveGatewayForOrder(Order $order, ?PaymentAttempt $attempt = null): PaymentGatewayInterface
     {
+        $providerName = $attempt instanceof PaymentAttempt && trim($attempt->provider) !== ''
+            ? $attempt->provider
+            : $order->payment_provider;
+
+        return $this->gatewayManager->driver(
+            is_string($providerName) && trim($providerName) !== '' ? $providerName : null,
+        );
+    }
+
+    private function buildCheckoutPayload(
+        Order $order,
+        PaymentAttempt $attempt,
+        CarbonInterface $expiryAt,
+    ): PaymentCheckoutPayload {
         $order->loadMissing(['user', 'items']);
 
-        $itemDetails = [];
+        $items = [];
 
         foreach ($order->items as $item) {
-            $itemDetails[] = [
+            $items[] = [
                 'id' => 'PROD-'.($item->product_id ?? $item->id),
+                'name' => $item->product_name,
                 'price' => $item->price,
                 'quantity' => $item->quantity,
-                'name' => Str::limit($item->product_name, 47, '...'),
             ];
         }
 
         if ($order->shipping_fee > 0) {
-            $itemDetails[] = [
+            $items[] = [
                 'id' => 'SHIPPING',
+                'name' => 'Ongkos Kirim ('.($order->shipping_courier ?? 'Kurir').')',
                 'price' => $order->shipping_fee,
                 'quantity' => 1,
-                'name' => Str::limit('Ongkos Kirim ('.($order->shipping_courier ?? 'Kurir').')', 47, '...'),
             ];
         }
 
         if ($order->service_fee > 0) {
-            $itemDetails[] = [
+            $items[] = [
                 'id' => 'SERVICE-FEE',
+                'name' => 'Biaya Layanan',
                 'price' => $order->service_fee,
                 'quantity' => 1,
-                'name' => 'Biaya Layanan',
             ];
         }
 
         if ($order->discount_amount > 0) {
-            $itemDetails[] = [
+            $items[] = [
                 'id' => 'VOUCHER-DISCOUNT',
+                'name' => 'Potongan Voucher',
                 'price' => -$order->discount_amount,
                 'quantity' => 1,
-                'name' => 'Potongan Voucher',
             ];
-        }
-
-        // Mathematical guarantee: sum(price * qty) === gross_amount to prevent Midtrans HTTP 400.
-        $itemsSum = array_reduce(
-            $itemDetails,
-            static fn (int $carry, array $row): int => $carry + ((int) $row['price'] * (int) $row['quantity']),
-            0,
-        );
-
-        if ($itemsSum !== $order->total_amount) {
-            $itemDetails = [[
-                'id' => $order->order_number,
-                'price' => $order->total_amount,
-                'quantity' => 1,
-                'name' => Str::limit("Pesanan {$order->order_number}", 47, '...'),
-            ]];
         }
 
         $address = $order->shipping_address_snapshot;
@@ -1369,66 +1419,47 @@ class CheckoutService implements CheckoutServiceInterface
             ? trim($address['phone'])
             : $fallbackPhone;
 
-        $nowJakarta = now('Asia/Jakarta');
-        $remainingMinutes = max(15, (int) ceil($nowJakarta->diffInSeconds($expiryAt, false) / 60));
-
-        $payload = [
-            'transaction_details' => [
-                'order_id' => $attempt->provider_order_id,
-                'gross_amount' => $order->total_amount,
+        return new PaymentCheckoutPayload(
+            orderId: $order->id,
+            orderNumber: $order->order_number,
+            providerOrderId: $attempt->provider_order_id,
+            grossAmount: $order->total_amount,
+            items: $items,
+            customerName: $recipientName,
+            customerEmail: $fallbackEmail,
+            customerPhone: $phone,
+            shippingAddress: [
+                'recipientName' => $recipientName,
+                'phone' => $phone,
+                'fullAddress' => (string) ($address['fullAddress'] ?? 'Kota Bogor'),
+                'city' => (string) ($address['city'] ?? 'Kota Bogor'),
+                'postalCode' => (string) ($address['postalCode'] ?? ''),
             ],
-            'item_details' => $itemDetails,
-            'customer_details' => [
-                'first_name' => Str::limit($recipientName, 45, ''),
-                'email' => $fallbackEmail,
-                'phone' => Str::limit($phone, 20, ''),
-                'shipping_address' => [
-                    'first_name' => Str::limit($recipientName, 45, ''),
-                    'phone' => Str::limit($phone, 20, ''),
-                    'address' => Str::limit((string) ($address['fullAddress'] ?? 'Kota Bogor'), 190, ''),
-                    'city' => Str::limit((string) ($address['city'] ?? 'Kota Bogor'), 50, ''),
-                    'postal_code' => Str::limit((string) ($address['postalCode'] ?? ''), 10, ''),
-                    'country_code' => 'IDN',
-                ],
-            ],
-            'expiry' => [
-                'start_time' => $nowJakarta->format('Y-m-d H:i:s O'),
-                'unit' => 'minutes',
-                'duration' => $remainingMinutes,
-            ],
-            'callbacks' => [
-                'finish' => route('checkout.payment.show', ['order' => $order->id, 'from' => 'midtrans']),
-            ],
-        ];
-
-        $enabledPayments = config('services.midtrans.enabled_payments', []);
-
-        if (is_array($enabledPayments) && $enabledPayments !== []) {
-            $payload['enabled_payments'] = array_values(array_map('strval', $enabledPayments));
-        }
-
-        return $payload;
+            expiryAt: $expiryAt,
+            finishUrl: route('checkout.payment.show', ['order' => $order->id, 'from' => 'gateway']),
+        );
     }
 
     private function ensureOrderPaymentPreparedIfNeeded(Order $order): Order
     {
-        if (
-            $order->payment_method !== 'midtrans'
-            || $order->status !== OrderStatus::PendingPayment
-            || ! $this->midtransClient->isConfigured()
-        ) {
+        if (! $order->isOnlinePayment() || $order->status !== OrderStatus::PendingPayment) {
             return $order->fresh() ?? $order;
         }
 
         $latestAttempt = $order->latestPaymentAttempt()->first();
+        $gateway = $this->resolveGatewayForOrder($order, $latestAttempt);
 
-        if ($latestAttempt instanceof PaymentAttempt && $latestAttempt->hasUsableSnapToken()) {
+        if (! $gateway->isConfigured()) {
+            return $order->fresh() ?? $order;
+        }
+
+        if ($latestAttempt instanceof PaymentAttempt && $latestAttempt->hasUsableSession()) {
             return $order->fresh() ?? $order;
         }
 
         try {
             $this->ensureActivePaymentAttempt($order);
-        } catch (MidtransApiException) {
+        } catch (PaymentGatewayException) {
             // Order is already safely committed and recoverable on the payment page.
         }
 
@@ -1521,54 +1552,14 @@ class CheckoutService implements CheckoutServiceInterface
 
     private function getPaymentExpiryMinutes(): int
     {
-        return max(15, (int) config('services.midtrans.payment_expiry_minutes', 1440));
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    private function formatPaymentChannel(?string $paymentType, array $payload): ?string
-    {
-        if ($paymentType === null || $paymentType === '') {
-            return null;
-        }
-
-        if ($paymentType === 'bank_transfer') {
-            $vaNumbers = $payload['va_numbers'] ?? null;
-
-            if (is_array($vaNumbers) && isset($vaNumbers[0]['bank']) && is_string($vaNumbers[0]['bank'])) {
-                $bank = strtoupper(trim($vaNumbers[0]['bank']));
-
-                return "Virtual Account {$bank}";
-            }
-
-            if (isset($payload['permata_va_number'])) {
-                return 'Virtual Account Permata';
-            }
-
-            return 'Transfer Virtual Account';
-        }
-
-        return match ($paymentType) {
-            'qris' => 'QRIS',
-            'gopay' => 'GoPay',
-            'shopeepay' => 'ShopeePay',
-            'echannel' => 'Mandiri Bill Payment',
-            'permata' => 'Virtual Account Permata',
-            'credit_card' => 'Kartu Kredit / Debit',
-            'cstore' => is_string($payload['store'] ?? null)
-                ? ucfirst((string) $payload['store'])
-                : 'Gerai Retail',
-            'akulaku' => 'Akulaku',
-            'kredivo' => 'Kredivo',
-            default => ucwords(str_replace('_', ' ', $paymentType)),
-        };
+        return max(15, (int) config('payment.expiry_minutes', 1440));
     }
 
     /**
      * @param  array<string, mixed>  $sanitizedPayload
      */
     private function recordWebhookLog(
+        string $provider,
         ?string $providerOrderId,
         ?string $providerTransactionId,
         ?string $transactionStatus,
@@ -1579,7 +1570,7 @@ class CheckoutService implements CheckoutServiceInterface
         array $sanitizedPayload,
     ): void {
         PaymentWebhookLog::query()->create([
-            'provider' => 'midtrans',
+            'provider' => $provider,
             'provider_order_id' => $providerOrderId,
             'provider_transaction_id' => $providerTransactionId,
             'transaction_status' => $transactionStatus,

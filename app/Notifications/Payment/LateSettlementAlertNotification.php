@@ -26,7 +26,7 @@ class LateSettlementAlertNotification extends BaseAppNotification
             return "Pesanan {$this->orderNumber}: {$this->reason}";
         }
 
-        return "Pembayaran Midtrans untuk pesanan {$this->orderNumber} diterima setelah pesanan berstatus dibatalkan. Segera periksa untuk aktivasi ulang atau pengembalian dana.";
+        return "Pembayaran online untuk pesanan {$this->orderNumber} diterima setelah pesanan berstatus dibatalkan. Segera periksa untuk aktivasi ulang atau pengembalian dana.";
     }
 
     protected function category(): NotificationCategory
