@@ -56,6 +56,7 @@ export function ProductForm({ product, options }: Props) {
 
     const [name, setName] = useState(product?.name ?? '');
     const [slug, setSlug] = useState(product?.slug ?? '');
+    const [sku, setSku] = useState(product?.sku ?? '');
     const [categoryId, setCategoryId] = useState(
         product?.category_id ? String(product.category_id) : '',
     );
@@ -74,7 +75,19 @@ export function ProductForm({ product, options }: Props) {
     const [weightGrams, setWeightGrams] = useState(
         product?.weight_grams ? String(product.weight_grams) : '',
     );
+    const [lengthCm, setLengthCm] = useState(
+        product?.length_cm ? String(product.length_cm) : '10',
+    );
+    const [widthCm, setWidthCm] = useState(
+        product?.width_cm ? String(product.width_cm) : '10',
+    );
+    const [heightCm, setHeightCm] = useState(
+        product?.height_cm ? String(product.height_cm) : '10',
+    );
     const [isActive, setIsActive] = useState(product?.is_active ?? true);
+    const [isBestSeller, setIsBestSeller] = useState(
+        product?.is_best_seller ?? false,
+    );
     const [isPreorder, setIsPreorder] = useState(product?.is_preorder ?? false);
     const [preorderDays, setPreorderDays] = useState(
         product?.preorder_days ? String(product.preorder_days) : '',
@@ -125,6 +138,7 @@ export function ProductForm({ product, options }: Props) {
             category_id: categoryId,
             name,
             slug,
+            sku,
             description,
             composition,
             price,
@@ -132,7 +146,11 @@ export function ProductForm({ product, options }: Props) {
             stock,
             unit_label: unitLabel,
             weight_grams: weightGrams,
+            length_cm: lengthCm,
+            width_cm: widthCm,
+            height_cm: heightCm,
             is_active: isActive ? 1 : 0,
+            is_best_seller: isBestSeller ? 1 : 0,
             is_preorder: isPreorder ? 1 : 0,
             preorder_days: isPreorder ? preorderDays : '',
             cooking_instructions: cookingInstructions.filter(
@@ -561,6 +579,25 @@ export function ProductForm({ product, options }: Props) {
                     <div className="grid grid-cols-1 gap-4 border-t border-gray-100 pt-4 sm:grid-cols-2 lg:grid-cols-1">
                         <div className="grid gap-2">
                             <Label
+                                htmlFor="sku"
+                                className="text-sm font-medium text-gray-700"
+                            >
+                                Kode SKU (Opsional)
+                            </Label>
+                            <Input
+                                id="sku"
+                                name="sku"
+                                type="text"
+                                value={sku}
+                                onChange={(e) => setSku(e.target.value)}
+                                placeholder="Contoh: KSM-FF-001"
+                                className="h-11 rounded-xl border-gray-200 focus-visible:border-[#7D3394] focus-visible:ring-[#7D3394]/20"
+                            />
+                            <InputError message={errors.sku} />
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label
                                 htmlFor="unit_label"
                                 className="text-sm font-medium text-gray-700"
                             >
@@ -597,6 +634,78 @@ export function ProductForm({ product, options }: Props) {
                             />
                             <InputError message={errors.weight_grams} />
                         </div>
+
+                        <div className="grid gap-2">
+                            <Label className="text-sm font-medium text-gray-700">
+                                Dimensi Paket (cm)
+                            </Label>
+                            <div className="grid grid-cols-3 gap-2">
+                                <div className="flex flex-col gap-1">
+                                    <Input
+                                        id="length_cm"
+                                        name="length_cm"
+                                        type="number"
+                                        min={1}
+                                        max={300}
+                                        value={lengthCm}
+                                        onChange={(e) =>
+                                            setLengthCm(e.target.value)
+                                        }
+                                        placeholder="P"
+                                        aria-label="Panjang paket (cm)"
+                                        className="h-10 rounded-xl border-gray-200 focus-visible:border-[#7D3394] focus-visible:ring-[#7D3394]/20"
+                                    />
+                                    <span className="text-[11px] text-gray-500">
+                                        Panjang
+                                    </span>
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                    <Input
+                                        id="width_cm"
+                                        name="width_cm"
+                                        type="number"
+                                        min={1}
+                                        max={300}
+                                        value={widthCm}
+                                        onChange={(e) =>
+                                            setWidthCm(e.target.value)
+                                        }
+                                        placeholder="L"
+                                        aria-label="Lebar paket (cm)"
+                                        className="h-10 rounded-xl border-gray-200 focus-visible:border-[#7D3394] focus-visible:ring-[#7D3394]/20"
+                                    />
+                                    <span className="text-[11px] text-gray-500">
+                                        Lebar
+                                    </span>
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                    <Input
+                                        id="height_cm"
+                                        name="height_cm"
+                                        type="number"
+                                        min={1}
+                                        max={300}
+                                        value={heightCm}
+                                        onChange={(e) =>
+                                            setHeightCm(e.target.value)
+                                        }
+                                        placeholder="T"
+                                        aria-label="Tinggi paket (cm)"
+                                        className="h-10 rounded-xl border-gray-200 focus-visible:border-[#7D3394] focus-visible:ring-[#7D3394]/20"
+                                    />
+                                    <span className="text-[11px] text-gray-500">
+                                        Tinggi
+                                    </span>
+                                </div>
+                            </div>
+                            <InputError
+                                message={
+                                    errors.length_cm ||
+                                    errors.width_cm ||
+                                    errors.height_cm
+                                }
+                            />
+                        </div>
                     </div>
                 </div>
 
@@ -619,6 +728,25 @@ export function ProductForm({ product, options }: Props) {
                             </span>
                             <span className="text-xs text-gray-500">
                                 Produk aktif dapat dilihat dan dibeli pelanggan.
+                            </span>
+                        </div>
+                    </label>
+
+                    <label className="flex cursor-pointer items-start gap-3 border-t border-gray-100 pt-4">
+                        <Checkbox
+                            checked={isBestSeller}
+                            onCheckedChange={(checked) =>
+                                setIsBestSeller(checked === true)
+                            }
+                            className="mt-0.5 cursor-pointer border-gray-300 data-[state=checked]:border-[#7D3394] data-[state=checked]:bg-[#7D3394]"
+                        />
+                        <div className="flex flex-col gap-0.5">
+                            <span className="text-sm font-medium text-gray-900">
+                                Pilihan Kami (Produk Terlaris)
+                            </span>
+                            <span className="text-xs text-gray-500">
+                                Produk diprioritaskan pada filter Pilihan Kami
+                                di beranda.
                             </span>
                         </div>
                     </label>

@@ -8,8 +8,10 @@ import {
     MessageCircle,
     MessageSquareText,
     Package,
+    Percent,
     ReceiptText,
     Tag,
+    Ticket,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
@@ -32,6 +34,8 @@ import { index as ordersIndex } from '@/routes/admin/orders';
 import { index as productsIndex } from '@/routes/admin/products';
 import { index as reportsIndex } from '@/routes/admin/reports';
 import { index as reviewsIndex } from '@/routes/admin/reviews';
+import { index as scheduledDiscountsIndex } from '@/routes/admin/scheduled-discounts';
+import { index as vouchersIndex } from '@/routes/admin/vouchers';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -49,6 +53,16 @@ const mainNavItems: NavItem[] = [
         title: 'Produk',
         href: productsIndex(),
         icon: Package,
+    },
+    {
+        title: 'Diskon Terjadwal',
+        href: scheduledDiscountsIndex(),
+        icon: Percent,
+    },
+    {
+        title: 'Voucher',
+        href: vouchersIndex(),
+        icon: Ticket,
     },
     {
         title: 'Transaksi',
