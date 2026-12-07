@@ -69,17 +69,17 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function addresses(): HasMany
     {
         return $this->hasMany(UserAddress::class)
-            ->orderByDesc('is_primary')
+            ->orderByDesc('is_default')
             ->orderByDesc('updated_at');
     }
 
     /**
      * @return HasOne<UserAddress, $this>
      */
-    public function primaryAddress(): HasOne
+    public function defaultAddress(): HasOne
     {
         return $this->hasOne(UserAddress::class)
-            ->orderByDesc('is_primary')
+            ->orderByDesc('is_default')
             ->orderByDesc('updated_at');
     }
 

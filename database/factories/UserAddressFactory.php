@@ -23,8 +23,9 @@ class UserAddressFactory extends Factory
             'label' => fake()->randomElement(['Rumah', 'Kantor', 'Rumah Orang Tua']),
             'recipient_name' => fake()->name(),
             'phone' => '0812'.fake()->numerify('########'),
-            'full_address' => fake()->streetAddress(),
-            'district' => fake()->randomElement([
+            'province_name' => 'Jawa Barat',
+            'city_name' => 'Kota Bogor',
+            'district_name' => fake()->randomElement([
                 'Tanah Sareal',
                 'Bogor Tengah',
                 'Bogor Utara',
@@ -32,17 +33,19 @@ class UserAddressFactory extends Factory
                 'Bogor Selatan',
                 'Bogor Barat',
             ]),
-            'city' => 'Kota Bogor, Jawa Barat',
             'postal_code' => '161'.fake()->numerify('##'),
-            'courier_note' => 'Pagar warna putih dekat masjid',
-            'is_primary' => false,
+            'full_address' => fake()->streetAddress(),
+            'courier_notes' => 'Pagar warna putih dekat masjid',
+            'latitude' => -6.5971469,
+            'longitude' => 106.8060388,
+            'is_default' => false,
         ];
     }
 
-    public function primary(): static
+    public function default(): static
     {
         return $this->state(fn (): array => [
-            'is_primary' => true,
+            'is_default' => true,
         ]);
     }
 }

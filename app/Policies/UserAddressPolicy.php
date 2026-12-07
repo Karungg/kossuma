@@ -17,7 +17,7 @@ class UserAddressPolicy
         return $address->user_id === $user->id;
     }
 
-    public function setPrimary(User $user, UserAddress $address): bool
+    public function setDefault(User $user, UserAddress $address): bool
     {
         return $address->user_id === $user->id;
     }
