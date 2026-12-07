@@ -52,9 +52,14 @@ export interface VoucherOption {
     code: string;
     title: string;
     description: string;
-    discountAmount: number;
-    type: 'subtotal' | 'shipping';
+    targetType: 'product_price' | 'shipping_cost';
+    discountType: 'percentage' | 'fixed_amount';
+    discountValue: number;
+    maxDiscountAmount: number | null;
     minPurchase: number;
+    remainingQuota?: number | null;
+    expiresAt?: string | null;
+    discountAmount?: number;
 }
 
 export type PaymentMethodType = 'online' | 'cod';
