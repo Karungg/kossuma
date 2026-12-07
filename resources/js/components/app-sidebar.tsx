@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import {
     BookOpen,
+    Building2,
     FileBarChart2,
     FolderGit2,
     LayoutGrid,
@@ -26,6 +27,7 @@ import {
 import { dashboard } from '@/routes/admin';
 import { index as categoriesIndex } from '@/routes/admin/categories';
 import { index as adminChatIndex } from '@/routes/admin/chat';
+import { edit as editOfficeSettings } from '@/routes/admin/office-settings';
 import { index as ordersIndex } from '@/routes/admin/orders';
 import { index as productsIndex } from '@/routes/admin/products';
 import { index as reportsIndex } from '@/routes/admin/reports';
@@ -67,6 +69,11 @@ const mainNavItems: NavItem[] = [
         title: 'Laporan',
         href: reportsIndex(),
         icon: FileBarChart2,
+    },
+    {
+        title: 'Pengaturan Gerai',
+        href: editOfficeSettings(),
+        icon: Building2,
     },
 ];
 
