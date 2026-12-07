@@ -3,6 +3,7 @@
 namespace App\Models\Product;
 
 use App\Models\Category\Category;
+use App\Models\Promotion\ScheduledDiscount;
 use App\Policies\Product\ProductPolicy;
 use Database\Factories\Product\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Storage;
@@ -19,18 +21,24 @@ use Illuminate\Support\Facades\Storage;
     'category_id',
     'name',
     'slug',
+    'sku',
     'description',
     'stock',
     'price',
     'original_price',
     'unit_label',
     'weight_grams',
+    'length_cm',
+    'width_cm',
+    'height_cm',
     'is_preorder',
     'preorder_days',
+    'is_best_seller',
     'composition',
     'cooking_instructions',
     'specifications',
     'sold_count',
+    'views_count',
     'rating_avg',
     'reviews_count',
     'is_active',
@@ -52,11 +60,16 @@ class Product extends Model
             'price' => 'integer',
             'original_price' => 'integer',
             'weight_grams' => 'integer',
+            'length_cm' => 'integer',
+            'width_cm' => 'integer',
+            'height_cm' => 'integer',
             'is_preorder' => 'boolean',
             'preorder_days' => 'integer',
+            'is_best_seller' => 'boolean',
             'cooking_instructions' => 'array',
             'specifications' => 'array',
             'sold_count' => 'integer',
+            'views_count' => 'integer',
             'rating_avg' => 'float',
             'reviews_count' => 'integer',
             'is_active' => 'boolean',
@@ -86,6 +99,16 @@ class Product extends Model
     public function reviews(): HasMany
     {
         return $this->hasMany(ProductReview::class)->latest();
+    }
+
+    /**
+     * @return BelongsToMany<ScheduledDiscount, $this>
+     */
+    public function scheduledDiscounts(): BelongsToMany
+    {
+        return $this->belongsToMany(ScheduledDiscount::class, 'scheduled_discount_product')
+            ->withPivot(['quota_limit', 'sold_count'])
+            ->withTimestamps();
     }
 
     public static function resolveImageUrl(?string $path, bool $thumbnail = false, ?string $disk = null): ?string

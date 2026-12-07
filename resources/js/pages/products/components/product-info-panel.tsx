@@ -45,13 +45,18 @@ export function ProductInfoPanel({ product }: ProductInfoPanelProps) {
                     {formatRupiah(product.price)}
                 </div>
                 {product.originalPrice > 0 && product.discountPercent > 0 && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <span className="px-1.5 py-0.5 rounded bg-red-50 text-[#DC2626] text-xs font-bold">
                             {product.discountPercent}%
                         </span>
                         <span className="text-xs sm:text-sm text-gray-400 line-through">
                             {formatRupiah(product.originalPrice)}
                         </span>
+                        {product.promoLabel && (
+                            <span className="px-2 py-0.5 rounded bg-[#F0E6F5] border border-[#E2C9EB] text-[#7D3394] text-xs font-semibold">
+                                {product.promoLabel}
+                            </span>
+                        )}
                     </div>
                 )}
             </div>

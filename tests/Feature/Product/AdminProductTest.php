@@ -454,3 +454,34 @@ test('admin can download product import template and run background import with 
     $this->get(route('notifications.download', $notification->id))
         ->assertOk();
 });
+
+test('admin can save product sku, best seller flag, and package dimensions', function () {
+    $admin = createProductAdmin();
+    $category = Category::factory()->create();
+
+    $this->actingAs($admin)
+        ->post(route('admin.products.store'), [
+            'category_id' => $category->id,
+            'name' => 'Ayam Ungkep Bumbu Kuning',
+            'sku' => 'ksm-auk-01',
+            'description' => 'Ayam kampung ungkep bumbu rempah segar.',
+            'price' => 55000,
+            'original_price' => 62000,
+            'stock' => 20,
+            'unit_label' => '1 Ekor',
+            'weight_grams' => 800,
+            'length_cm' => 22,
+            'width_cm' => 18,
+            'height_cm' => 12,
+            'is_best_seller' => true,
+            'is_preorder' => false,
+            'is_active' => true,
+        ])
+        ->assertRedirect(route('admin.products.index'));
+
+    $product = Product::query()->where('sku', 'KSM-AUK-01')->firstOrFail();
+    expect($product->is_best_seller)->toBeTrue();
+    expect($product->length_cm)->toBe(22);
+    expect($product->width_cm)->toBe(18);
+    expect($product->height_cm)->toBe(12);
+});

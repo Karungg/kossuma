@@ -4,6 +4,7 @@ namespace App\Models\Order;
 
 use App\Models\Product\Product;
 use App\Models\Product\ProductReview;
+use App\Models\Promotion\ScheduledDiscount;
 use Database\Factories\Order\OrderItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $order_id
  * @property int|null $product_id
+ * @property int|null $scheduled_discount_id
  * @property string $product_name
  * @property string $product_slug
  * @property string|null $product_image_path
@@ -30,6 +32,7 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'order_id',
     'product_id',
+    'scheduled_discount_id',
     'product_name',
     'product_slug',
     'product_image_path',
@@ -55,6 +58,7 @@ class OrderItem extends Model
     protected function casts(): array
     {
         return [
+            'scheduled_discount_id' => 'integer',
             'price' => 'integer',
             'original_price' => 'integer',
             'quantity' => 'integer',
@@ -76,6 +80,14 @@ class OrderItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /**
+     * @return BelongsTo<ScheduledDiscount, $this>
+     */
+    public function scheduledDiscount(): BelongsTo
+    {
+        return $this->belongsTo(ScheduledDiscount::class);
     }
 
     /**

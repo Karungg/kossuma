@@ -47,6 +47,8 @@ export interface ProductDetail {
     price: number;
     originalPrice: number;
     discountPercent: number;
+    promoLabel?: string | null;
+    isBestSeller?: boolean;
     rating: number;
     reviewCount: number;
     soldCount?: string;

@@ -10,10 +10,10 @@
 | Metadata | Detail |
 | :--- | :--- |
 | **Tanggal Audit** | 7 Desember 2026 |
-| **Branch** | `main` |
-| **Commit Terakhir Diaudit** | `67f2996` *(+ perubahan working tree: Fase 1 selesai 100%)* |
+| **Branch** | `feat/phase-1-addresses-office-settings-maps` |
+| **Commit Terakhir Diaudit** | `bf3ce43` *(+ perubahan working tree: Fase 2 selesai 100%)* |
 | **Dokumen Acuan** | [PRD.md](PRD.md) (Bab 3 & Bab 7: Fase 1–6) • [TDD.md](TDD.md) • [DESIGN.md](DESIGN.md) |
-| **Status Test Terakhir** | `php artisan test --compact`: **156 passed / 156 tests (1.856 assertions)** • PHPStan Fase 1: **0 errors** • `npm run types:check` & `npm run build`: **Lulus** |
+| **Status Test Terakhir** | `php artisan test --compact`: **167 passed / 167 tests (2.080 assertions)** • PHPStan Fase 2 Promotion & Checkout: **0 errors** • `npm run types:check` & `npm run build`: **Lulus** |
 
 ---
 
@@ -22,12 +22,12 @@
 | Fase | Fokus | Selesai (`[x]`) | Parsial (`[-]`) | Belum (`[ ]`) | Estimasi % | Status |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | **Fase 1** | Fondasi, Akun, Alamat, & Identitas Visual | 4 | 0 | 0 | **100%** | Selesai |
-| **Fase 2** | Katalog Produk, Kategori, & Promosi | 1 | 3 | 1 | **50%** | Berjalan |
-| **Fase 3** | Keranjang, Pengiriman Kurir, & Pembayaran Digital | 2 | 2 | 0 | **70%** | Berjalan |
+| **Fase 2** | Katalog Produk, Kategori, & Promosi | 5 | 0 | 0 | **100%** | Selesai |
+| **Fase 3** | Keranjang, Pengiriman Kurir, & Pembayaran Digital | 3 | 1 | 0 | **85%** | Hampir Selesai |
 | **Fase 4** | Pemrosesan Pesanan, Retur, & Ulasan | 0 | 3 | 1 | **55%** | Berjalan |
 | **Fase 5** | Layanan Chat Langsung (Pelanggan ↔ Head Office) | 0 | 1 | 0 | **90%** | Hampir Selesai |
 | **Fase 6** | Dashboard, Laporan Operasional, & Buku Besar | 2 | 0 | 1 | **70%** | Berjalan |
-| **Total** | **Keseluruhan Platform (21 Item Fitur)** | **9** | **9** | **3** | **~71%** | **Aktif Berkembang** |
+| **Total** | **Keseluruhan Platform (21 Item Fitur)** | **14** | **5** | **2** | **~84%** | **Aktif Berkembang** |
 
 ---
 
@@ -49,24 +49,20 @@ Simbol: `✓` Lengkap • `~` Parsial/Hardcoded • `✗` Belum Ada • `N/A` Ti
 ### Fase 2 — Katalog Produk, Kategori, & Promosi
 - [x] **Manajemen Kategori Head Office (CRUD, Hapus Massal, Ekspor Latar Belakang)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
   - **Bukti:** `2026_11_18_101844_create_categories_table.php`, `Category.php`, `CategoryService.php`, `CategoryQueuedExportProvider.php`, `CategoryController.php`, `routes/category/category.php`, `pages/admin/categories/*`, `CategoryTest.php`.
-- [-] **Manajemen Produk Terpusat (Galeri WebP, Pre-order, Impor XLSX, Ekspor)** — `DB ~ | BE ✓ | FE ✓ | Test ✓`
-  - **Bukti:** `2026_11_18_101846_create_products_table.php`, `2026_11_18_101847_create_product_images_table.php`, `Product.php`, `ProductService.php`, `ProductImageOptimizationService.php`, `ProductImportHandler.php`, `ProductController.php`, `pages/admin/products/*`, `AdminProductTest.php`, `ProductImageTest.php`.
-  - **Celah (`PRD 3.1`, `TDD 2.3 B.2`):** Tabel `products` belum memiliki kolom `sku`, `is_best_seller` (penanda *Pilihan Kami* / *Produk Terlaris*), `views_count`, serta dimensi paket (`length_cm`, `width_cm`, `height_cm`) untuk kalkulasi volumetrik Paxel/Lalamove.
-- [-] **Katalog Beranda, Detail Produk, Pencarian, & Filter** — `DB ✓ | BE ~ | FE ~ | Test ✓`
-  - **Bukti:** `HomeController.php`, `ProductService.php`, `pages/home/index.tsx`, `pages/products/show.tsx`, `HomeCatalogTest.php`.
-  - **Celah (`PRD 3.1`):** `HomeController` baru menerima filter `category` dan `search`; belum ada filter rentang harga, ketersediaan (*Stok Tersedia* vs *Pre-order*), produk terlaris/sedang diskon, dan pilihan urutan (*sort*).
-- [ ] **Diskon Hari Tertentu (`scheduled_discounts` & `PricingEngineService`)** — `DB ✗ | BE ✗ | FE ✗ | Test ✗`
-  - **Celah (`PRD 3.2`, `TDD 2.3 B.3 & 4.1`):** Belum ada tabel `scheduled_discounts` & `scheduled_discount_product`, `PricingEngineService`, rute `/admin/scheduled-discounts`, maupun UI Admin & potongan harga otomatis di katalog.
-- [-] **Voucher Belanja Dinamis (`vouchers` & `voucher_usages`)** — `DB ✗ | BE ~ | FE ~ | Test ~`
-  - **Bukti:** `CheckoutService::VOUCHERS` (`DISKON10K`, `GRATISONGKIR`), `pages/customer/checkout/index.tsx`, `MidtransCheckoutTest.php`.
-  - **Celah (`PRD 3.2`, `TDD 2.3 B.4`):** Daftar voucher masih **hardcoded konstan** di `CheckoutService`. Belum ada tabel `vouchers`/`voucher_usages`, CRUD Admin `/admin/vouchers`, input kode voucher manual, validasi periode/kuota total/batas per user, serta pengembalian kuota voucher saat pesanan batal atau kedaluwarsa.
+- [x] **Manajemen Produk Terpusat (Galeri WebP, Pre-order, SKU, Pilihan Kami, Dimensi Paket, Impor XLSX, Ekspor)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
+  - **Bukti:** `2026_11_18_101846_create_products_table.php` (`sku`, `is_best_seller`, `length_cm`, `width_cm`, `height_cm`, `views_count`), `2026_11_18_101847_create_product_images_table.php`, `Product.php`, `ProductFactory.php`, `StoreProductRequest.php`, `UpdateProductRequest.php`, `ProductService.php`, `ProductImageOptimizationService.php`, `ProductImportHandler.php`, `ProductController.php`, `pages/admin/products/components/product-form.tsx`, `AdminProductTest.php`, `ProductImageTest.php`.
+- [x] **Katalog Beranda, Detail Produk, Pencarian, Filter Lanjutan, & Sortir** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
+  - **Bukti:** `HomeController.php`, `ProductService.php` (filter `category`, `search`, `availability`, `min_price`, `max_price`, `best_seller`, `on_discount`, `sort`, serta `views_count` & harga promo efektif `PricingEngineService`), `pages/home/index.tsx`, `pages/products/components/product-info-panel.tsx`, `HomeCatalogTest.php`.
+- [x] **Diskon Hari Tertentu (`scheduled_discounts` & `PricingEngineService`)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
+  - **Bukti:** `2026_12_07_000002_create_promotion_tables.php`, `DiscountType.php`, `ScheduledDiscount.php`, `ScheduledDiscountPolicy.php`, `ScheduledDiscountFactory.php`, `PromotionSeeder.php`, `PricingEngineServiceInterface.php`, `PricingEngineService.php`, `ScheduledDiscountServiceInterface.php`, `ScheduledDiscountService.php`, `AdminScheduledDiscountController.php`, `StoreScheduledDiscountRequest.php`, `UpdateScheduledDiscountRequest.php`, `routes/promotion/promotion.php`, integrasi `ProductService`/`CartService`/`CheckoutService`, `pages/admin/promotions/scheduled-discounts/*`, `components/app-sidebar.tsx`, `ScheduledDiscountTest.php`.
+- [x] **Voucher Belanja Dinamis (`vouchers` & `voucher_usages`)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
+  - **Bukti:** `2026_12_07_000002_create_promotion_tables.php`, `VoucherTargetType.php`, `Voucher.php`, `VoucherUsage.php`, `VoucherPolicy.php`, `VoucherFactory.php`, `PromotionSeeder.php`, `VoucherServiceInterface.php`, `VoucherService.php` (`lockForUpdate()` redeem & idempotent restore), `AdminVoucherController.php`, `CheckoutVoucherController.php` (`POST /checkout/vouchers/validate`), `StoreVoucherRequest.php`, `UpdateVoucherRequest.php`, `ValidateVoucherRequest.php`, `CheckoutService.php`, `AdminOrderService.php`, `pages/admin/promotions/vouchers/*`, `pages/customer/checkout/index.tsx`, `VoucherTest.php`, `MidtransCheckoutTest.php`.
 
 ### Fase 3 — Keranjang, Pengiriman Kurir, & Pembayaran Digital
 - [x] **Keranjang Belanja Terpadu (Database, Guest Merge, & Stepper Stok)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
   - **Bukti:** `2026_11_21_000001_create_carts_table.php`, `Cart.php`, `CartItem.php`, `CartService.php`, `CartController.php`, `routes/cart/cart.php`, `pages/customer/cart/index.tsx`, `CartTest.php`.
-- [-] **Checkout Terpadu, Penguncian Stok Atomik, Idempotency, & Auto-Expire Cron** — `DB ~ | BE ✓ | FE ✓ | Test ✓`
-  - **Bukti:** `2026_11_22_000002_create_orders_tables.php`, `2026_12_01_000001_add_midtrans_payment_tables_and_columns.php`, `2026_12_05_000001_refactor_orders_and_payment_attempts_for_gateway_abstraction.php`, `CheckoutService.php`, `CheckoutController.php`, `ExpireUnpaidOrdersCommand.php`, `routes/console.php`, `pages/customer/checkout/index.tsx`, `MidtransCheckoutTest.php`.
-  - **Celah (`PRD 3.1/3.3`, `TDD 2.3 C.2`):** Tabel `orders` belum memiliki kolom `has_preorder`, `estimated_dispatch_date`, `voucher_id`, dan `voucher_code` (baru menyimpan `discount_amount`).
+- [x] **Checkout Terpadu, Penguncian Stok Atomik, Idempotency, Pre-order Dispatch, & Auto-Expire Cron** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
+  - **Bukti:** `2026_11_22_000002_create_orders_tables.php`, `2026_12_01_000001_add_midtrans_payment_tables_and_columns.php`, `2026_12_05_000001_refactor_orders_and_payment_attempts_for_gateway_abstraction.php`, `2026_12_07_000002_create_promotion_tables.php` (`has_preorder`, `estimated_dispatch_date`, `voucher_id`, `voucher_code`, `order_items.scheduled_discount_id`), `CheckoutService.php`, `CheckoutController.php`, `ExpireUnpaidOrdersCommand.php`, `routes/console.php`, `pages/customer/checkout/index.tsx`, `MidtransCheckoutTest.php`, `ScheduledDiscountTest.php`, `VoucherTest.php`.
 - [x] **Pembayaran Digital (Midtrans Snap & Core API + Abstraksi Gateway + Mock Dev + COD)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
   - **Bukti:** `config/payment.php`, `PaymentAttempt.php`, `PaymentWebhookLog.php`, `PaymentGatewayInterface.php`, `PaymentGatewayManager.php`, `MidtransGateway.php`, `MockPaymentGateway.php`, `PaymentController.php`, `PaymentWebhookController.php`, `routes/api.php`, `routes/payment/payment.php`, `pages/customer/payment/index.tsx`, `MidtransCheckoutTest.php`, `PaymentGatewayTest.php`.
   - **Catatan Operasional:** Menunggu approval kredensial Midtrans aktif; alur end-to-end sudah dapat diuji secara penuh melalui `PAYMENT_GATEWAY=mock` (diblokir otomatis di `production`). Pencatatan buku besar `financial_ledgers` otomatis saat `paid` masuk celah Fase 6.
@@ -124,24 +120,12 @@ Simbol: `✓` Lengkap • `~` Parsial/Hardcoded • `✗` Belum Ada • `N/A` Ti
 1. **Prioritas #1 — Penyelarasan Filter `payment_method = 'online'` di Admin Orders, Reports, & Dashboard**
    - **Alasan:** *Quick win* lintas-modul agar seluruh pesanan pembayaran online baru (`Midtrans` / `Mock`) muncul akurat pada filter, grafik, dan ekspor Admin.
    - **Referensi:** `PRD.md` Bab 3.9 • `TDD.md` Bab 4.5 (`AdminOrderService`, `AdminReportService`, `ExportOrderRequest`, `ExportAdminReportRequest`).
-2. **Prioritas #2 — Dimensi & Metadata Produk (`sku`, `is_best_seller`, `views_count`, `length_cm`/`width_cm`/`height_cm`)**
-   - **Alasan:** Prasyarat penting sebelum integrasi kalkulasi volumetrik kurir real (Paxel/Lalamove) dan filter katalog lanjutan (*Pilihan Kami* / terlaris). Fondasi koordinat `user_addresses` dan `office_settings` sudah tuntas 100% pada Fase 1.
-   - **Referensi:** `PRD.md` Bab 3.1 • `TDD.md` Bab 2.3 B.2.
-3. **Prioritas #3 — Modul Voucher Belanja Dinamis (`vouchers` & `voucher_usages`)**
-   - **Alasan:** Mengganti konstan hardcoded `CheckoutService::VOUCHERS`, menambahkan Admin CRUD `/admin/vouchers`, input kode voucher di checkout, validasi kuota/periode/per-user, serta pengembalian kuota atomik saat batal/kedaluwarsa (bisa dikerjakan penuh tanpa menunggu approval Midtrans/kurir).
-   - **Referensi:** `PRD.md` Bab 3.2 & 3.4 • `TDD.md` Bab 1.3 A.1 & 2.3 B.4.
-4. **Prioritas #4 — Modul Diskon Hari Tertentu (`scheduled_discounts` & `PricingEngineService`)**
-   - **Alasan:** Melengkapi pilar promosi Fase 2 agar kampanye terjadwal (mis. *Jumat Berkah* / *Promo Gajian*) otomatis memotong harga katalog berdasarkan hari/tanggal/jam aktif.
-   - **Referensi:** `PRD.md` Bab 3.2 • `TDD.md` Bab 1.3 A.1, 2.3 B.3, & 4.1.
-5. **Prioritas #5 — Pencarian & Filter Katalog Lanjutan di Beranda**
-   - **Alasan:** Menuntaskan Fase 2 secara 100% dengan menambah filter rentang harga, ketersediaan (*Stok Tersedia* vs *Pre-order*), produk terlaris (*Pilihan Kami*)/sedang diskon, serta pengurutan hasil di `HomeController` & `pages/home/index.tsx`.
-   - **Referensi:** `PRD.md` Bab 3.1 • `TDD.md` Bab 1.3 A.2.
-6. **Prioritas #6 — Modul Pengembalian Barang (Retur) & Resolusi (`return_requests`)**
+2. **Prioritas #2 — Integrasi Multi-Kurir Real (Paxel, Lalamove, GoSend) & Tombol Panggil Kurir**
+   - **Alasan:** Seluruh fondasi prasyarat (`office_settings`, koordinat `user_addresses`, & dimensi paket produk) kini 100% selesai! Siap mengganti tarif flat hardcoded di `CheckoutService::SHIPPING_OPTIONS` dengan `ShippingProviderInterface`, `ShippingAggregatorService`, XHR hitung ongkir (`useHttp`), aksi **Panggil Kurir** (`createBooking`), kolom `shipping_booking_id`/`tracking_url`, dan webhook `POST /api/webhooks/shipping/{provider}`.
+   - **Referensi:** `PRD.md` Bab 3.5 • `TDD.md` Bab 1.3 A.3, 2.3 C.2, & 4.3.
+3. **Prioritas #3 — Modul Pengembalian Barang (Retur) & Resolusi (`return_requests`)**
    - **Alasan:** Menutup celah terbesar Fase 4: pengajuan retur pelanggan dengan unggah bukti foto/video (`Refund` / `Exchange`), state machine persetujuan/penolakan Head Office di `/admin/returns`, hingga pencatatan resolusi.
    - **Referensi:** `PRD.md` Bab 3.7 & 4.2 • `TDD.md` Bab 1.3 A.1, 2.3 D.1, & 4.4.
-7. **Prioritas #7 — Integrasi Multi-Kurir Real (Paxel, Lalamove, GoSend) & Tombol Panggil Kurir**
-   - **Alasan:** Mengganti tarif flat hardcoded di `CheckoutService::SHIPPING_OPTIONS` dengan `ShippingProviderInterface`, `ShippingAggregatorService`, XHR hitung ongkir (`useHttp`), aksi **Panggil Kurir** (`createBooking`), kolom `shipping_booking_id`/`tracking_url`, dan webhook `POST /api/webhooks/shipping/{provider}` *(bergantung pada Prioritas #2)*.
-   - **Referensi:** `PRD.md` Bab 3.5 • `TDD.md` Bab 1.3 A.3, 2.3 C.2, & 4.3.
-8. **Prioritas #8 — Buku Besar Keuangan (`financial_ledgers`) & Penutup Gap Kecil Fase 3–5**
-   - **Alasan:** Menuntaskan Fase 3, 4, 5, dan 6 menuju 100%: tabel `financial_ledgers` + mutasi otomatis saat `paid`/`refund` + halaman `/admin/finance`, unggah foto ulasan pelanggan (`product_reviews`), lampiran referensi produk di chat (`messages.attached_product_id`), serta kolom `orders.has_preorder` & `estimated_dispatch_date`.
-   - **Referensi:** `PRD.md` Bab 3.1, 3.6, 3.8, 3.9 • `TDD.md` Bab 1.3 A.1, 2.3 C.2, D.3, & D.4.
+4. **Prioritas #4 — Buku Besar Keuangan (`financial_ledgers`) & Penutup Gap Kecil Fase 4–5**
+   - **Alasan:** Menuntaskan Fase 4, 5, dan 6 menuju 100%: tabel `financial_ledgers` + mutasi otomatis saat `paid`/`refund` + halaman `/admin/finance`, unggah foto ulasan pelanggan (`product_reviews`), dan lampiran referensi produk di chat (`messages.attached_product_id`).
+   - **Referensi:** `PRD.md` Bab 3.6, 3.8, 3.9 • `TDD.md` Bab 1.3 A.1, 2.3 D.3, & D.4.

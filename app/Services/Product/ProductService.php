@@ -5,6 +5,7 @@ namespace App\Services\Product;
 use App\Concerns\AppliesTableQuery;
 use App\Concerns\GeneratesUniqueSlug;
 use App\Contracts\Product\ProductServiceInterface;
+use App\Contracts\Promotion\PricingEngineServiceInterface;
 use App\Models\Category\Category;
 use App\Models\Product\Product;
 use App\Models\Product\ProductImage;
@@ -22,6 +23,7 @@ class ProductService implements ProductServiceInterface
 
     public function __construct(
         public readonly ProductImageOptimizationService $imageOptimizationService,
+        public readonly PricingEngineServiceInterface $pricingEngine,
     ) {}
 
     public function getStorefrontCategories(): array
@@ -65,6 +67,7 @@ class ProductService implements ProductServiceInterface
             $query->where(static function (Builder $searchQuery) use ($search): void {
                 $searchQuery
                     ->where('name', 'like', "%{$search}%")
+                    ->orWhere('sku', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%")
                     ->orWhereHas('category', static function (Builder $categoryQuery) use ($search): void {
                         $categoryQuery->where('name', 'like', "%{$search}%");
@@ -72,20 +75,70 @@ class ProductService implements ProductServiceInterface
             });
         }
 
-        $paginator = $query
-            ->orderByDesc('sold_count')
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->paginate($perPage, ['*'], 'page', max(1, $page));
+        $availability = trim((string) ($filters['availability'] ?? 'all'));
+
+        if ($availability === 'ready') {
+            $query->where('is_preorder', false)->where('stock', '>', 0);
+        } elseif ($availability === 'preorder') {
+            $query->where('is_preorder', true);
+        }
+
+        if (isset($filters['min_price']) && is_numeric($filters['min_price'])) {
+            $query->where('price', '>=', (int) $filters['min_price']);
+        }
+
+        if (isset($filters['max_price']) && is_numeric($filters['max_price'])) {
+            $query->where('price', '<=', (int) $filters['max_price']);
+        }
+
+        if (! empty($filters['best_seller'])) {
+            $query->where('is_best_seller', true);
+        }
+
+        if (! empty($filters['on_discount'])) {
+            $activePromoProductIds = $this->pricingEngine->getActiveDiscountedProductIds();
+            $query->where(static function (Builder $discountQuery) use ($activePromoProductIds): void {
+                $discountQuery->where(static function (Builder $directQuery): void {
+                    $directQuery->whereNotNull('original_price')
+                        ->whereColumn('original_price', '>', 'price');
+                });
+
+                if ($activePromoProductIds !== []) {
+                    $discountQuery->orWhereIn('id', $activePromoProductIds);
+                }
+            });
+        }
+
+        $sort = trim((string) ($filters['sort'] ?? 'popular'));
+
+        match ($sort) {
+            'newest' => $query->orderByDesc('created_at')->orderByDesc('id'),
+            'price_asc' => $query->orderBy('price')->orderByDesc('sold_count'),
+            'price_desc' => $query->orderByDesc('price')->orderByDesc('sold_count'),
+            'rating' => $query->orderByDesc('rating_avg')->orderByDesc('reviews_count')->orderByDesc('sold_count'),
+            default => $query->orderByDesc('is_best_seller')->orderByDesc('sold_count')->orderByDesc('created_at')->orderByDesc('id'),
+        };
+
+        $paginator = $query->paginate($perPage, ['*'], 'page', max(1, $page));
+
+        /** @var list<Product> $pageProducts */
+        $pageProducts = array_values(array_filter(
+            $paginator->items(),
+            static fn ($item): bool => $item instanceof Product,
+        ));
+        $resolvedPrices = $this->pricingEngine->resolveForProducts($pageProducts);
 
         $items = [];
 
-        foreach ($paginator->items() as $product) {
-            if (! $product instanceof Product) {
-                continue;
-            }
-
-            $originalPrice = (int) ($product->original_price ?? 0);
+        foreach ($pageProducts as $product) {
+            $pricing = $resolvedPrices[$product->id] ?? [
+                'effectivePrice' => $product->price,
+                'originalPrice' => $product->original_price !== null && $product->original_price > $product->price ? $product->original_price : null,
+                'discountPercent' => 0,
+                'isOnDiscount' => false,
+                'scheduledDiscountId' => null,
+                'scheduledDiscountName' => null,
+            ];
             $primaryThumbUrl = $product->getPrimaryImageUrl(true) ?? '';
             $primaryFullUrl = $product->getPrimaryImageUrl(false) ?? '';
 
@@ -96,8 +149,10 @@ class ProductService implements ProductServiceInterface
                 'description' => $product->description,
                 'category' => $product->category instanceof Category ? $product->category->slug : '',
                 'categoryName' => $product->category instanceof Category ? $product->category->name : '',
-                'price' => $product->price,
-                'originalPrice' => $originalPrice > $product->price ? $originalPrice : null,
+                'price' => $pricing['effectivePrice'],
+                'originalPrice' => $pricing['originalPrice'],
+                'promoLabel' => $pricing['scheduledDiscountName'],
+                'isBestSeller' => $product->is_best_seller,
                 'rating' => (float) $product->rating_avg,
                 'soldCount' => $this->formatCatalogSoldCount($product->sold_count),
                 'imageUrl' => $primaryThumbUrl,
@@ -152,12 +207,11 @@ class ProductService implements ProductServiceInterface
             ->where('is_active', true)
             ->firstOrFail();
 
-        $originalPrice = (int) ($product->original_price ?? 0);
-        $discountPercent = ($originalPrice > $product->price && $originalPrice > 0)
-            ? (int) round((($originalPrice - $product->price) / $originalPrice) * 100)
-            : 0;
+        $product->increment('views_count');
 
+        $pricing = $this->pricingEngine->resolveForProduct($product);
         $relatedProducts = $this->getRelatedProducts($product);
+        $relatedPrices = $this->pricingEngine->resolveForProducts($relatedProducts);
 
         return [
             'id' => (string) $product->id,
@@ -166,9 +220,11 @@ class ProductService implements ProductServiceInterface
             'category' => $product->category->name,
             'categorySlug' => $product->category->slug,
             'description' => $product->description,
-            'price' => $product->price,
-            'originalPrice' => $originalPrice,
-            'discountPercent' => $discountPercent,
+            'price' => $pricing['effectivePrice'],
+            'originalPrice' => (int) ($pricing['originalPrice'] ?? 0),
+            'discountPercent' => $pricing['discountPercent'],
+            'promoLabel' => $pricing['scheduledDiscountName'],
+            'isBestSeller' => $product->is_best_seller,
             'rating' => (float) $product->rating_avg,
             'reviewCount' => $product->reviews_count,
             'soldCount' => $this->formatSoldCount($product->sold_count),
@@ -205,7 +261,7 @@ class ProductService implements ProductServiceInterface
                 'id' => (string) $related->id,
                 'slug' => $related->slug,
                 'name' => $related->name,
-                'price' => $related->price,
+                'price' => $relatedPrices[$related->id]['effectivePrice'] ?? $related->price,
                 'portion' => $related->unit_label ?? '1 Pack',
                 'badge' => $related->is_preorder
                     ? ($related->preorder_days ? "Pre-order {$related->preorder_days} hari" : 'Pre-order')
@@ -349,7 +405,7 @@ class ProductService implements ProductServiceInterface
             'primaryImage:id,product_id,image_path,alt,is_primary,sort_order',
         ]);
 
-        $this->applySearch($query, $filters['search'] ?? null, ['name', 'slug', 'description']);
+        $this->applySearch($query, $filters['search'] ?? null, ['name', 'slug', 'sku', 'description']);
 
         if (! empty($filters['category_id'])) {
             $query->where('category_id', (int) $filters['category_id']);
@@ -429,14 +485,19 @@ class ProductService implements ProductServiceInterface
             'category_id' => (int) $data['category_id'],
             'name' => $data['name'],
             'slug' => $slug,
+            'sku' => isset($data['sku']) && trim((string) $data['sku']) !== '' ? strtoupper(trim((string) $data['sku'])) : null,
             'description' => $data['description'],
             'stock' => (int) ($data['stock'] ?? 0),
             'price' => (int) $data['price'],
             'original_price' => isset($data['original_price']) && $data['original_price'] !== '' ? (int) $data['original_price'] : null,
             'unit_label' => isset($data['unit_label']) && trim((string) $data['unit_label']) !== '' ? trim((string) $data['unit_label']) : null,
             'weight_grams' => isset($data['weight_grams']) && $data['weight_grams'] !== '' ? (int) $data['weight_grams'] : null,
+            'length_cm' => isset($data['length_cm']) && $data['length_cm'] !== '' ? (int) $data['length_cm'] : 10,
+            'width_cm' => isset($data['width_cm']) && $data['width_cm'] !== '' ? (int) $data['width_cm'] : 10,
+            'height_cm' => isset($data['height_cm']) && $data['height_cm'] !== '' ? (int) $data['height_cm'] : 10,
             'is_preorder' => $isPreorder,
             'preorder_days' => $isPreorder && isset($data['preorder_days']) && $data['preorder_days'] !== '' ? (int) $data['preorder_days'] : null,
+            'is_best_seller' => (bool) ($data['is_best_seller'] ?? false),
             'composition' => isset($data['composition']) && trim((string) $data['composition']) !== '' ? trim((string) $data['composition']) : null,
             'cooking_instructions' => $cookingInstructions !== [] ? $cookingInstructions : null,
             'specifications' => $specifications !== [] ? $specifications : null,

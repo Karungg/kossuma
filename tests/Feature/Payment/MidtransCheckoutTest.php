@@ -8,6 +8,7 @@ use App\Models\Order\Order;
 use App\Models\Payment\PaymentAttempt;
 use App\Models\Payment\PaymentWebhookLog;
 use App\Models\Product\Product;
+use App\Models\Promotion\Voucher;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserAddress;
@@ -75,6 +76,11 @@ beforeEach(function (): void {
 test('customer completes online midtrans sandbox checkout and valid settlement webhook marks order paid', function (): void {
     $customer = User::factory()->create(['phone' => '081288441122']);
     $address = UserAddress::factory()->default()->create(['user_id' => $customer->id]);
+    Voucher::factory()->create([
+        'code' => 'DISKON10K',
+        'discount_value' => 10000,
+        'min_purchase_amount' => 30000,
+    ]);
     $product = Product::factory()->create([
         'name' => 'Risol Mayo Smoked Beef',
         'price' => 35000,
@@ -98,7 +104,7 @@ test('customer completes online midtrans sandbox checkout and valid settlement w
         'idempotency_key' => $idempotencyKey,
         'user_address_id' => $address->id,
         'shipping_method' => 'sameday',
-        'voucher_id' => 'v-diskon10k',
+        'voucher_code' => 'DISKON10K',
         'payment_method' => 'online',
         'customer_note' => 'Tolong kirim dalam keadaan beku',
     ]);

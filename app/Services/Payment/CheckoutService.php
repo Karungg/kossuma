@@ -8,6 +8,8 @@ use App\Contracts\Notification\NotificationServiceInterface;
 use App\Contracts\OfficeSetting\OfficeSettingServiceInterface;
 use App\Contracts\Payment\CheckoutServiceInterface;
 use App\Contracts\Payment\PaymentGatewayInterface;
+use App\Contracts\Promotion\PricingEngineServiceInterface;
+use App\Contracts\Promotion\VoucherServiceInterface;
 use App\Enums\Order\OrderStatus;
 use App\Enums\Payment\NormalizedPaymentStatus;
 use App\Enums\Payment\PaymentAttemptStatus;
@@ -71,36 +73,14 @@ class CheckoutService implements CheckoutServiceInterface
         ],
     ];
 
-    /**
-     * @var array<string, array{id: string, code: string, title: string, description: string, discountAmount: int, type: string, minPurchase: int}>
-     */
-    private const array VOUCHERS = [
-        'v-diskon10k' => [
-            'id' => 'v-diskon10k',
-            'code' => 'DISKON10K',
-            'title' => 'Potongan Belanja Rp10.000',
-            'description' => 'Min. belanja Rp30.000 untuk seluruh produk Kossuma Bogor',
-            'discountAmount' => 10000,
-            'type' => 'subtotal',
-            'minPurchase' => 30000,
-        ],
-        'v-gratisongkir' => [
-            'id' => 'v-gratisongkir',
-            'code' => 'GRATISONGKIR',
-            'title' => 'Gratis Ongkos Kirim s.d. Rp15.000',
-            'description' => 'Berlaku untuk pengantaran wilayah Kota & Kab. Bogor',
-            'discountAmount' => 15000,
-            'type' => 'shipping',
-            'minPurchase' => 25000,
-        ],
-    ];
-
     public function __construct(
         public readonly CartServiceInterface $cartService,
         public readonly CustomerAddressServiceInterface $addressService,
         public readonly PaymentGatewayManager $gatewayManager,
         public readonly NotificationServiceInterface $notificationService,
         public readonly OfficeSettingServiceInterface $officeSettingService,
+        public readonly PricingEngineServiceInterface $pricingEngine,
+        public readonly VoucherServiceInterface $voucherService,
     ) {}
 
     public function getCheckoutPageData(?User $user, ?string $guestToken = null): array
@@ -161,7 +141,7 @@ class CheckoutService implements CheckoutServiceInterface
                 ],
                 self::SHIPPING_OPTIONS,
             )),
-            'vouchers' => array_values(self::VOUCHERS),
+            'vouchers' => $this->voucherService->listAvailableForCheckout($user),
             'serviceFee' => self::SERVICE_FEE,
             'idempotencyKey' => (string) Str::uuid(),
             'paymentGateway' => $gateway->frontendConfig(),
@@ -213,16 +193,9 @@ class CheckoutService implements CheckoutServiceInterface
             }
         }
 
-        $voucherId = is_string($data['voucher_id'] ?? null) && trim($data['voucher_id']) !== ''
-            ? trim($data['voucher_id'])
+        $voucherCode = is_string($data['voucher_code'] ?? null) && trim($data['voucher_code']) !== ''
+            ? strtoupper(trim($data['voucher_code']))
             : null;
-        $voucher = $voucherId !== null ? (self::VOUCHERS[$voucherId] ?? null) : null;
-
-        if ($voucherId !== null && $voucher === null) {
-            throw ValidationException::withMessages([
-                'voucher_id' => 'Kode voucher yang dipilih tidak valid.',
-            ]);
-        }
 
         $addressSnapshot = $this->resolveAddressSnapshot(
             $user,
@@ -269,7 +242,7 @@ class CheckoutService implements CheckoutServiceInterface
                     $shippingOption,
                     $paymentMethod,
                     $activeGateway,
-                    $voucher,
+                    $voucherCode,
                     $addressSnapshot,
                     $customerNote,
                 ): Order {
@@ -318,8 +291,13 @@ class CheckoutService implements CheckoutServiceInterface
                         ->get()
                         ->keyBy('id');
 
+                    $resolvedPrices = $this->pricingEngine->resolveForProducts($lockedProducts->values());
+
                     $subtotal = 0;
+                    $hasPreorder = false;
+                    $maxPreorderDays = 0;
                     $orderItemsPayload = [];
+                    $scheduledDiscountConsumptions = [];
 
                     foreach ($selectedCartItems as $cartItem) {
                         if (! $cartItem instanceof CartItem) {
@@ -344,26 +322,46 @@ class CheckoutService implements CheckoutServiceInterface
                             ]);
                         }
 
-                        $lineSubtotal = $product->price * $cartItem->quantity;
+                        $pricing = $resolvedPrices[$product->id] ?? [
+                            'effectivePrice' => $product->price,
+                            'originalPrice' => $product->original_price,
+                            'discountPercent' => 0,
+                            'isOnDiscount' => false,
+                            'scheduledDiscountId' => null,
+                            'scheduledDiscountName' => null,
+                        ];
+
+                        $effectivePrice = $pricing['effectivePrice'];
+                        $lineSubtotal = $effectivePrice * $cartItem->quantity;
                         $subtotal += $lineSubtotal;
+
+                        if ($product->is_preorder) {
+                            $hasPreorder = true;
+                            $maxPreorderDays = max($maxPreorderDays, (int) ($product->preorder_days ?? 1));
+                        }
+
+                        if ($pricing['scheduledDiscountId'] !== null) {
+                            $scheduledDiscountConsumptions[] = [
+                                'scheduled_discount_id' => $pricing['scheduledDiscountId'],
+                                'product_id' => $product->id,
+                                'quantity' => $cartItem->quantity,
+                            ];
+                        }
 
                         $orderItemsPayload[] = [
                             'product' => $product,
+                            'price' => $effectivePrice,
+                            'original_price' => $pricing['originalPrice'],
+                            'scheduled_discount_id' => $pricing['scheduledDiscountId'],
                             'quantity' => $cartItem->quantity,
                             'subtotal' => $lineSubtotal,
                         ];
                     }
 
-                    $shippingFee = $shippingOption['price'];
-                    $voucherDiscount = $this->calculateVoucherDiscount($voucher, $subtotal, $shippingFee);
-                    $serviceFee = self::SERVICE_FEE;
-                    $totalAmount = max(0, $subtotal + $shippingFee - $voucherDiscount + $serviceFee);
+                    $this->pricingEngine->consumeQuotaForOrderItems($scheduledDiscountConsumptions);
 
-                    if ($paymentMethod === 'online' && $totalAmount < 1) {
-                        throw ValidationException::withMessages([
-                            'total' => 'Total tagihan pembayaran online tidak valid.',
-                        ]);
-                    }
+                    $shippingFee = $shippingOption['price'];
+                    $serviceFee = self::SERVICE_FEE;
 
                     foreach ($orderItemsPayload as $row) {
                         /** @var Product $product */
@@ -374,12 +372,17 @@ class CheckoutService implements CheckoutServiceInterface
                     $now = now();
                     $expiryMinutes = $this->getPaymentExpiryMinutes();
                     $isCod = $paymentMethod === 'cod';
+                    $estimatedDispatchDate = $hasPreorder
+                        ? $now->copy()->setTimezone('Asia/Jakarta')->addDays(max(1, $maxPreorderDays))->toDateString()
+                        : null;
 
                     $order = Order::query()->create([
                         'order_number' => $this->generateUniqueOrderNumber(),
                         'user_id' => $user->id,
                         'idempotency_key' => $idempotencyKey,
                         'status' => $isCod ? OrderStatus::Processing : OrderStatus::PendingPayment,
+                        'has_preorder' => $hasPreorder,
+                        'estimated_dispatch_date' => $estimatedDispatchDate,
                         'payment_method' => $paymentMethod,
                         'payment_provider' => $activeGateway?->key(),
                         'payment_channel' => $isCod
@@ -392,11 +395,41 @@ class CheckoutService implements CheckoutServiceInterface
                         'shipping_address_snapshot' => $addressSnapshot,
                         'subtotal' => $subtotal,
                         'shipping_fee' => $shippingFee,
-                        'discount_amount' => $voucherDiscount,
+                        'discount_amount' => 0,
                         'service_fee' => $serviceFee,
-                        'total_amount' => $totalAmount,
+                        'total_amount' => max(0, $subtotal + $shippingFee + $serviceFee),
                         'customer_note' => $customerNote,
                     ]);
+
+                    $voucherDiscount = 0;
+
+                    if ($voucherCode !== null) {
+                        $redeemed = $this->voucherService->redeemForOrder(
+                            code: $voucherCode,
+                            user: $user,
+                            order: $order,
+                            subtotal: $subtotal,
+                            shippingFee: $shippingFee,
+                            at: $now,
+                        );
+                        $voucherDiscount = $redeemed['discountAmount'];
+                        $totalAmount = max(0, $subtotal + $shippingFee - $voucherDiscount + $serviceFee);
+
+                        $order->forceFill([
+                            'voucher_id' => $redeemed['voucher']->id,
+                            'voucher_code' => $redeemed['voucher']->code,
+                            'discount_amount' => $voucherDiscount,
+                            'total_amount' => $totalAmount,
+                        ])->save();
+                    } else {
+                        $totalAmount = max(0, $subtotal + $shippingFee + $serviceFee);
+                    }
+
+                    if ($paymentMethod === 'online' && $totalAmount < 1) {
+                        throw ValidationException::withMessages([
+                            'total' => 'Total tagihan pembayaran online tidak valid.',
+                        ]);
+                    }
 
                     foreach ($orderItemsPayload as $row) {
                         /** @var Product $product */
@@ -404,12 +437,13 @@ class CheckoutService implements CheckoutServiceInterface
                         $primaryImage = $product->primaryImage;
                         $order->items()->create([
                             'product_id' => $product->id,
+                            'scheduled_discount_id' => $row['scheduled_discount_id'],
                             'product_name' => $product->name,
                             'product_slug' => $product->slug,
                             'product_image_path' => $primaryImage instanceof ProductImage ? $primaryImage->image_path : null,
                             'unit_label' => $product->unit_label ?? '1 Pack',
-                            'price' => $product->price,
-                            'original_price' => $product->original_price,
+                            'price' => $row['price'],
+                            'original_price' => $row['original_price'],
                             'quantity' => $row['quantity'],
                             'subtotal' => $row['subtotal'],
                         ]);
@@ -925,6 +959,9 @@ class CheckoutService implements CheckoutServiceInterface
                     }
                 }
             }
+
+            $this->pricingEngine->restoreQuotaForOrder($lockedOrder);
+            $this->voucherService->restoreForOrder($lockedOrder);
 
             $lockedOrder->forceFill([
                 'stock_restored_at' => now(),
@@ -1529,22 +1566,6 @@ class CheckoutService implements CheckoutServiceInterface
         throw ValidationException::withMessages([
             'user_address_id' => 'Pilih alamat pengiriman terlebih dahulu sebelum melanjutkan pembayaran.',
         ]);
-    }
-
-    /**
-     * @param  array{id: string, code: string, title: string, description: string, discountAmount: int, type: string, minPurchase: int}|null  $voucher
-     */
-    private function calculateVoucherDiscount(?array $voucher, int $subtotal, int $shippingFee): int
-    {
-        if ($voucher === null || $subtotal < $voucher['minPurchase']) {
-            return 0;
-        }
-
-        if ($voucher['type'] === 'shipping') {
-            return min($shippingFee, $voucher['discountAmount']);
-        }
-
-        return min($subtotal, $voucher['discountAmount']);
     }
 
     private function generateUniqueOrderNumber(): string

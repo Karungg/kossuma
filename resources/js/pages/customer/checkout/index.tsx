@@ -18,6 +18,7 @@ import { useMemo, useRef, useState } from 'react';
 import { HomeLayout } from '@/layouts/home-layout';
 import { cart, home, login } from '@/routes';
 import { store as checkoutStore } from '@/routes/checkout';
+import { validate as validateVoucher } from '@/routes/checkout/vouchers';
 import { index as customerSettingsIndex } from '@/routes/customer/settings';
 import type {
     CheckoutAddress,
@@ -64,6 +65,43 @@ const DEFAULT_SHIPPING_OPTIONS: ShippingOption[] = [
     },
 ];
 
+function readXsrfToken(): string {
+    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+
+    return match ? decodeURIComponent(match[1]) : '';
+}
+
+function calculateVoucherOptionDiscount(
+    voucher: VoucherOption | null,
+    itemsSubtotal: number,
+    shippingFee: number,
+): number {
+    if (!voucher || itemsSubtotal < voucher.minPurchase) {
+        return 0;
+    }
+
+    const targetAmount =
+        voucher.targetType === 'shipping_cost' ? shippingFee : itemsSubtotal;
+
+    if (targetAmount <= 0 || voucher.discountValue <= 0) {
+        return 0;
+    }
+
+    if (voucher.discountType === 'percentage') {
+        const raw = Math.floor(
+            (targetAmount * Math.min(100, voucher.discountValue)) / 100,
+        );
+        const capped =
+            voucher.maxDiscountAmount && voucher.maxDiscountAmount > 0
+                ? Math.min(raw, voucher.maxDiscountAmount)
+                : raw;
+
+        return Math.min(targetAmount, Math.max(0, capped));
+    }
+
+    return Math.min(targetAmount, Math.max(0, voucher.discountValue));
+}
+
 export default function CheckoutPage({
     addresses = [],
     items = [],
@@ -97,9 +135,14 @@ export default function CheckoutPage({
     const [selectedShippingId, setSelectedShippingId] = useState(
         shippingOptions[0]?.id ?? 'sameday',
     );
-    const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(
-        null,
-    );
+    const [selectedVoucher, setSelectedVoucher] =
+        useState<VoucherOption | null>(null);
+    const [voucherCodeInput, setVoucherCodeInput] = useState('');
+    const [voucherMessage, setVoucherMessage] = useState<{
+        tone: 'success' | 'error';
+        text: string;
+    } | null>(null);
+    const [isValidatingVoucher, setIsValidatingVoucher] = useState(false);
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>(
         paymentGateway.configured ? 'online' : 'cod',
     );
@@ -110,7 +153,7 @@ export default function CheckoutPage({
         idempotency_key: idempotencyKey,
         user_address_id: defaultAddress ? Number(defaultAddress.id) : null,
         shipping_method: shippingOptions[0]?.id ?? 'sameday',
-        voucher_id: null as string | null,
+        voucher_code: null as string | null,
         payment_method: (paymentGateway.configured
             ? 'online'
             : 'cod') as PaymentMethodType,
@@ -126,8 +169,6 @@ export default function CheckoutPage({
         shippingOptions.find((option) => option.id === selectedShippingId) ??
         shippingOptions[0] ??
         DEFAULT_SHIPPING_OPTIONS[0];
-    const selectedVoucher =
-        vouchers.find((voucher) => voucher.id === selectedVoucherId) ?? null;
 
     const calculation = useMemo(() => {
         const itemsSubtotal = items.reduce(
@@ -145,20 +186,11 @@ export default function CheckoutPage({
         const originalItemsTotal = itemsSubtotal + productDiscount;
         const shippingFee = items.length > 0 ? selectedShipping.price : 0;
 
-        let voucherDiscount = 0;
-        if (selectedVoucher && itemsSubtotal >= selectedVoucher.minPurchase) {
-            if (selectedVoucher.type === 'subtotal') {
-                voucherDiscount = Math.min(
-                    itemsSubtotal,
-                    selectedVoucher.discountAmount,
-                );
-            } else {
-                voucherDiscount = Math.min(
-                    shippingFee,
-                    selectedVoucher.discountAmount,
-                );
-            }
-        }
+        const voucherDiscount = calculateVoucherOptionDiscount(
+            selectedVoucher,
+            itemsSubtotal,
+            shippingFee,
+        );
 
         const activeServiceFee = items.length > 0 ? serviceFee : 0;
         const grandTotal = Math.max(
@@ -176,6 +208,81 @@ export default function CheckoutPage({
             grandTotal,
         };
     }, [items, selectedShipping, selectedVoucher, serviceFee]);
+
+    const handleApplyVoucherCode = async (
+        event?: React.FormEvent<HTMLFormElement>,
+    ) => {
+        event?.preventDefault();
+
+        const normalizedCode = voucherCodeInput.trim().toUpperCase();
+
+        if (!normalizedCode) {
+            setVoucherMessage({
+                tone: 'error',
+                text: 'Masukkan kode voucher terlebih dahulu.',
+            });
+            return;
+        }
+
+        if (!isAuthenticated) {
+            setVoucherMessage({
+                tone: 'error',
+                text: 'Silakan masuk ke akun Anda terlebih dahulu untuk memakai kode voucher.',
+            });
+            return;
+        }
+
+        setIsValidatingVoucher(true);
+        setVoucherMessage(null);
+
+        try {
+            const response = await fetch(validateVoucher.url(), {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-XSRF-TOKEN': readXsrfToken(),
+                },
+                body: JSON.stringify({
+                    voucher_code: normalizedCode,
+                    shipping_method: selectedShipping.id,
+                }),
+            });
+
+            const payload = (await response.json()) as {
+                voucher?: VoucherOption;
+                discountAmount?: number;
+                message?: string;
+                errors?: Record<string, string[]>;
+            };
+
+            if (!response.ok || !payload.voucher) {
+                const firstError =
+                    payload.errors?.voucher_code?.[0] ??
+                    payload.message ??
+                    'Kode voucher tidak dapat digunakan.';
+                setVoucherMessage({
+                    tone: 'error',
+                    text: firstError,
+                });
+                return;
+            }
+
+            setSelectedVoucher(payload.voucher);
+            setVoucherCodeInput(payload.voucher.code);
+            setVoucherMessage({
+                tone: 'success',
+                text: `Voucher ${payload.voucher.code} berhasil diterapkan.`,
+            });
+        } catch {
+            setVoucherMessage({
+                tone: 'error',
+                text: 'Gagal memeriksa kode voucher. Coba lagi sebentar.',
+            });
+        } finally {
+            setIsValidatingVoucher(false);
+        }
+    };
 
     const requiresAddress = selectedShipping.id !== 'pickup';
     const hasBlockingStockIssue = Boolean(
@@ -204,10 +311,10 @@ export default function CheckoutPage({
             idempotency_key: idempotencyKey,
             user_address_id: selectedAddress ? Number(selectedAddress.id) : null,
             shipping_method: selectedShipping.id,
-            voucher_id:
+            voucher_code:
                 selectedVoucher &&
                 calculation.itemsSubtotal >= selectedVoucher.minPurchase
-                    ? selectedVoucher.id
+                    ? selectedVoucher.code
                     : null,
             payment_method: paymentMethod,
             customer_note: note.trim(),
@@ -623,60 +730,139 @@ export default function CheckoutPage({
                             )}
                         </section>
 
-                        {/* 3. Pilihan Voucher */}
-                        {items.length > 0 && vouchers.length > 0 && (
+                        {items.length > 0 && (
                             <section className="flex flex-col gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-xs sm:p-6">
-                                <div className="flex items-center gap-2">
-                                    <Ticket className="h-5 w-5 text-[#7D3394]" />
-                                    <h2 className="text-base font-bold text-gray-900">
-                                        Voucher &amp; Promo Tersedia
-                                    </h2>
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                        <Ticket className="h-5 w-5 text-[#7D3394]" />
+                                        <h2 className="text-base font-bold text-gray-900">
+                                            Voucher &amp; Promo Tersedia
+                                        </h2>
+                                    </div>
+                                    {selectedVoucher && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedVoucher(null);
+                                                setVoucherCodeInput('');
+                                                setVoucherMessage(null);
+                                            }}
+                                            className="cursor-pointer text-xs font-semibold text-[#DC2626]"
+                                        >
+                                            Hapus Voucher
+                                        </button>
+                                    )}
                                 </div>
 
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                    {vouchers.map((voucher) => {
-                                        const isSelected =
-                                            selectedVoucherId === voucher.id;
-                                        const isEligible =
-                                            calculation.itemsSubtotal >=
-                                            voucher.minPurchase;
+                                <form
+                                    onSubmit={(event) =>
+                                        void handleApplyVoucherCode(event)
+                                    }
+                                    className="flex flex-col gap-2 sm:flex-row"
+                                >
+                                    <input
+                                        type="text"
+                                        value={voucherCodeInput}
+                                        onChange={(event) =>
+                                            setVoucherCodeInput(
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder="Masukkan kode voucher"
+                                        data-test="checkout-voucher-code-input"
+                                        className="h-10 flex-1 rounded-xl border border-gray-200 px-3.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#7D3394] focus:ring-2 focus:ring-[#7D3394]/20 focus:outline-none"
+                                    />
+                                    <button
+                                        type="submit"
+                                        disabled={isValidatingVoucher}
+                                        data-test="checkout-voucher-apply-button"
+                                        className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#F0E6F5] px-4 text-xs font-bold text-[#7D3394] disabled:cursor-not-allowed disabled:opacity-60"
+                                    >
+                                        {isValidatingVoucher && (
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                        )}
+                                        <span>Terapkan</span>
+                                    </button>
+                                </form>
 
-                                        return (
-                                            <button
-                                                key={voucher.id}
-                                                type="button"
-                                                disabled={!isEligible}
-                                                onClick={() =>
-                                                    setSelectedVoucherId(
+                                {voucherMessage && (
+                                    <p
+                                        data-test="checkout-voucher-message"
+                                        className={`text-xs ${
+                                            voucherMessage.tone === 'error'
+                                                ? 'text-[#DC2626]'
+                                                : 'text-emerald-700'
+                                        }`}
+                                    >
+                                        {voucherMessage.text}
+                                    </p>
+                                )}
+
+                                {vouchers.length > 0 && (
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        {vouchers.map((voucher) => {
+                                            const isSelected =
+                                                selectedVoucher?.code ===
+                                                voucher.code;
+                                            const isEligible =
+                                                calculation.itemsSubtotal >=
+                                                voucher.minPurchase;
+
+                                            return (
+                                                <button
+                                                    key={voucher.id}
+                                                    type="button"
+                                                    disabled={!isEligible}
+                                                    onClick={() => {
+                                                        if (isSelected) {
+                                                            setSelectedVoucher(
+                                                                null,
+                                                            );
+                                                            setVoucherCodeInput(
+                                                                '',
+                                                            );
+                                                            setVoucherMessage(
+                                                                null,
+                                                            );
+                                                        } else {
+                                                            setSelectedVoucher(
+                                                                voucher,
+                                                            );
+                                                            setVoucherCodeInput(
+                                                                voucher.code,
+                                                            );
+                                                            setVoucherMessage(
+                                                                null,
+                                                            );
+                                                        }
+                                                    }}
+                                                    className={`flex cursor-pointer items-start justify-between gap-2 rounded-xl border p-3.5 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
                                                         isSelected
-                                                            ? null
-                                                            : voucher.id,
-                                                    )
-                                                }
-                                                className={`flex cursor-pointer items-start justify-between gap-2 rounded-xl border p-3.5 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
-                                                    isSelected
-                                                        ? 'border-[#7D3394] bg-[#F0E6F5]/50'
-                                                        : 'border-gray-200 bg-white'
-                                                }`}
-                                            >
-                                                <div className="flex flex-col gap-1">
-                                                    <span className="text-xs font-bold text-[#7D3394]">
-                                                        {voucher.code}
-                                                    </span>
-                                                    <span className="text-xs font-bold text-gray-900 sm:text-sm">
-                                                        {voucher.title}
-                                                    </span>
-                                                    <span className="text-[11px] text-gray-500">
-                                                        {voucher.description}
-                                                    </span>
-                                                </div>
-                                                {isSelected && (
-                                                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7D3394]" />
-                                                )}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
+                                                            ? 'border-[#7D3394] bg-[#F0E6F5]/50'
+                                                            : 'border-gray-200 bg-white'
+                                                    }`}
+                                                >
+                                                    <div className="flex flex-col gap-1">
+                                                        <span className="text-xs font-bold text-[#7D3394]">
+                                                            {voucher.code}
+                                                        </span>
+                                                        <span className="text-xs font-bold text-gray-900 sm:text-sm">
+                                                            {voucher.title}
+                                                        </span>
+                                                        <span className="text-[11px] text-gray-500">
+                                                            {
+                                                                voucher.description
+                                                            }
+                                                        </span>
+                                                    </div>
+                                                    {isSelected && (
+                                                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7D3394]" />
+                                                    )}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
                             </section>
                         )}
 
