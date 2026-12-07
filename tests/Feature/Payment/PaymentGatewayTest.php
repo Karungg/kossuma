@@ -30,7 +30,7 @@ test('mock payment gateway completes local checkout and handles paid, failed, an
     config(['payment.default' => 'mock']);
 
     $customer = User::factory()->create();
-    $address = UserAddress::factory()->primary()->create(['user_id' => $customer->id]);
+    $address = UserAddress::factory()->default()->create(['user_id' => $customer->id]);
     $product = Product::factory()->create([
         'name' => 'Pempek Kapal Selam',
         'price' => 30000,
@@ -120,7 +120,7 @@ test('zero-downtime cutover: existing midtrans order keeps using midtrans driver
     ]);
 
     $customer = User::factory()->create();
-    $address = UserAddress::factory()->primary()->create(['user_id' => $customer->id]);
+    $address = UserAddress::factory()->default()->create(['user_id' => $customer->id]);
     $product = Product::factory()->create(['price' => 25000, 'stock' => 5, 'is_active' => true]);
 
     Http::fake([
@@ -184,7 +184,7 @@ test('mock payment gateway and simulation endpoint are strictly forbidden in pro
     config(['payment.default' => 'mock']);
 
     $customer = User::factory()->create();
-    $address = UserAddress::factory()->primary()->create(['user_id' => $customer->id]);
+    $address = UserAddress::factory()->default()->create(['user_id' => $customer->id]);
     $product = Product::factory()->create(['price' => 20000, 'stock' => 3, 'is_active' => true]);
 
     app(CartServiceInterface::class)->addItem($customer, null, $product->id, 1);
