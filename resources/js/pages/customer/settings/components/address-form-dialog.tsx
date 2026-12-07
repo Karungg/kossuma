@@ -2,6 +2,10 @@ import { useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
 import InputError from '@/components/input-error';
 import {
+    LocationPickerMap,
+    type ResolvedMapAddress,
+} from '@/components/maps/location-picker-map';
+import {
     Dialog,
     DialogContent,
     DialogDescription,
@@ -21,6 +25,9 @@ interface AddressFormDialogProps {
     defaultPhone: string;
     onClose: () => void;
 }
+
+const DEFAULT_LATITUDE = -6.5971469;
+const DEFAULT_LONGITUDE = 106.791889;
 
 const BOGOR_DISTRICTS = [
     'Bogor Barat',
@@ -59,12 +66,15 @@ export function AddressFormDialog({
         label: 'Rumah',
         recipient_name: defaultRecipientName,
         phone: defaultPhone,
-        full_address: '',
-        district: '',
-        city: 'Kota Bogor, Jawa Barat',
+        province_name: 'Jawa Barat',
+        city_name: 'Kota Bogor',
+        district_name: '',
         postal_code: '',
-        courier_note: '',
-        is_primary: false,
+        full_address: '',
+        courier_notes: '',
+        latitude: DEFAULT_LATITUDE,
+        longitude: DEFAULT_LONGITUDE,
+        is_default: false,
     });
 
     useEffect(() => {
@@ -79,27 +89,54 @@ export function AddressFormDialog({
                 label: editingAddress.label,
                 recipient_name: editingAddress.recipientName,
                 phone: editingAddress.phone,
-                full_address: editingAddress.fullAddress,
-                district: editingAddress.district,
-                city: editingAddress.city,
+                province_name: editingAddress.provinceName,
+                city_name: editingAddress.cityName,
+                district_name: editingAddress.districtName,
                 postal_code: editingAddress.postalCode,
-                courier_note: editingAddress.courierNote,
-                is_primary: editingAddress.isPrimary,
+                full_address: editingAddress.fullAddress,
+                courier_notes: editingAddress.courierNotes,
+                latitude: editingAddress.latitude,
+                longitude: editingAddress.longitude,
+                is_default: editingAddress.isDefault,
             });
         } else {
             setData({
                 label: 'Rumah',
                 recipient_name: defaultRecipientName,
                 phone: defaultPhone,
-                full_address: '',
-                district: '',
-                city: 'Kota Bogor, Jawa Barat',
+                province_name: 'Jawa Barat',
+                city_name: 'Kota Bogor',
+                district_name: '',
                 postal_code: '',
-                courier_note: '',
-                is_primary: false,
+                full_address: '',
+                courier_notes: '',
+                latitude: DEFAULT_LATITUDE,
+                longitude: DEFAULT_LONGITUDE,
+                is_default: false,
             });
         }
     }, [open, editingAddress, defaultRecipientName, defaultPhone]);
+
+    const handleCoordinatesChange = (latitude: number, longitude: number) => {
+        setData((previous) => ({
+            ...previous,
+            latitude,
+            longitude,
+        }));
+    };
+
+    const handleAddressResolved = (resolved: ResolvedMapAddress) => {
+        setData((previous) => ({
+            ...previous,
+            latitude: resolved.latitude,
+            longitude: resolved.longitude,
+            province_name: resolved.provinceName || previous.province_name,
+            city_name: resolved.cityName || previous.city_name,
+            district_name: resolved.districtName || previous.district_name,
+            postal_code: resolved.postalCode || previous.postal_code,
+            full_address: resolved.fullAddress || previous.full_address,
+        }));
+    };
 
     const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -121,7 +158,7 @@ export function AddressFormDialog({
 
     return (
         <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-            <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl bg-white sm:max-w-xl">
+            <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl bg-white sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle className="text-lg font-bold text-gray-900">
                         {isEditing
@@ -129,8 +166,8 @@ export function AddressFormDialog({
                             : 'Tambah Alamat Baru'}
                     </DialogTitle>
                     <DialogDescription className="text-xs text-gray-500">
-                        Pastikan detail alamat dan patokan kurir sudah benar
-                        agar pesanan tiba tepat waktu.
+                        Pastikan detail alamat dan titik pin peta sudah tepat
+                        agar kurir koperasi mudah mengantarkan pesanan Anda.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -225,33 +262,47 @@ export function AddressFormDialog({
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div className="flex flex-col gap-2 border-t border-gray-100 pt-4">
+                        <div className="flex flex-col gap-0.5">
+                            <span className="text-sm font-medium text-gray-800">
+                                Pin Titik Lokasi
+                            </span>
+                            <span className="text-xs text-gray-500">
+                                Cari lokasi atau geser pin untuk menentukan
+                                titik antar kurir secara tepat.
+                            </span>
+                        </div>
+                        <LocationPickerMap
+                            latitude={data.latitude}
+                            longitude={data.longitude}
+                            onCoordinatesChange={handleCoordinatesChange}
+                            onAddressResolved={handleAddressResolved}
+                            latitudeError={errors.latitude}
+                            longitudeError={errors.longitude}
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 border-t border-gray-100 pt-4 sm:grid-cols-2">
                         <div className="flex flex-col gap-1.5">
                             <label
-                                htmlFor="address-district"
+                                htmlFor="address-province"
                                 className="text-sm font-medium text-gray-800"
                             >
-                                Kecamatan
+                                Provinsi
                             </label>
                             <input
-                                id="address-district"
+                                id="address-province"
                                 type="text"
-                                list="bogor-districts-list"
-                                value={data.district}
+                                value={data.province_name}
                                 onChange={(event) =>
-                                    setData('district', event.target.value)
+                                    setData('province_name', event.target.value)
                                 }
                                 required
-                                placeholder="Misal: Tanah Sareal"
-                                data-test="address-district-input"
+                                placeholder="Jawa Barat"
+                                data-test="address-province-input"
                                 className="h-11 w-full rounded-xl border border-gray-200 px-3.5 text-sm text-gray-900 focus:border-[#7D3394] focus:ring-2 focus:ring-[#7D3394]/20 focus:outline-none"
                             />
-                            <datalist id="bogor-districts-list">
-                                {BOGOR_DISTRICTS.map((district) => (
-                                    <option key={district} value={district} />
-                                ))}
-                            </datalist>
-                            <InputError message={errors.district} />
+                            <InputError message={errors.province_name} />
                         </div>
 
                         <div className="flex flex-col gap-1.5">
@@ -264,16 +315,44 @@ export function AddressFormDialog({
                             <input
                                 id="address-city"
                                 type="text"
-                                value={data.city}
+                                value={data.city_name}
                                 onChange={(event) =>
-                                    setData('city', event.target.value)
+                                    setData('city_name', event.target.value)
                                 }
                                 required
-                                placeholder="Kota Bogor, Jawa Barat"
+                                placeholder="Kota Bogor"
                                 data-test="address-city-input"
                                 className="h-11 w-full rounded-xl border border-gray-200 px-3.5 text-sm text-gray-900 focus:border-[#7D3394] focus:ring-2 focus:ring-[#7D3394]/20 focus:outline-none"
                             />
-                            <InputError message={errors.city} />
+                            <InputError message={errors.city_name} />
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                            <label
+                                htmlFor="address-district"
+                                className="text-sm font-medium text-gray-800"
+                            >
+                                Kecamatan
+                            </label>
+                            <input
+                                id="address-district"
+                                type="text"
+                                list="bogor-districts-list"
+                                value={data.district_name}
+                                onChange={(event) =>
+                                    setData('district_name', event.target.value)
+                                }
+                                required
+                                placeholder="Misal: Tanah Sareal"
+                                data-test="address-district-input"
+                                className="h-11 w-full rounded-xl border border-gray-200 px-3.5 text-sm text-gray-900 focus:border-[#7D3394] focus:ring-2 focus:ring-[#7D3394]/20 focus:outline-none"
+                            />
+                            <datalist id="bogor-districts-list">
+                                {BOGOR_DISTRICTS.map((district) => (
+                                    <option key={district} value={district} />
+                                ))}
+                            </datalist>
+                            <InputError message={errors.district_name} />
                         </div>
 
                         <div className="flex flex-col gap-1.5">
@@ -291,6 +370,7 @@ export function AddressFormDialog({
                                 onChange={(event) =>
                                     setData('postal_code', event.target.value)
                                 }
+                                required
                                 placeholder="16164"
                                 data-test="address-postal-input"
                                 className="h-11 w-full rounded-xl border border-gray-200 px-3.5 text-sm text-gray-900 focus:border-[#7D3394] focus:ring-2 focus:ring-[#7D3394]/20 focus:outline-none"
@@ -331,25 +411,25 @@ export function AddressFormDialog({
                         <input
                             id="address-note"
                             type="text"
-                            value={data.courier_note}
+                            value={data.courier_notes}
                             onChange={(event) =>
-                                setData('courier_note', event.target.value)
+                                setData('courier_notes', event.target.value)
                             }
                             placeholder="Misal: Rumah pagar putih sebelah masjid"
                             data-test="address-note-input"
                             className="h-11 w-full rounded-xl border border-gray-200 px-3.5 text-sm text-gray-900 focus:border-[#7D3394] focus:ring-2 focus:ring-[#7D3394]/20 focus:outline-none"
                         />
-                        <InputError message={errors.courier_note} />
+                        <InputError message={errors.courier_notes} />
                     </div>
 
                     <label className="flex cursor-pointer items-center gap-2.5 pt-1 text-sm text-gray-700 select-none">
                         <input
                             type="checkbox"
-                            checked={data.is_primary}
+                            checked={data.is_default}
                             onChange={(event) =>
-                                setData('is_primary', event.target.checked)
+                                setData('is_default', event.target.checked)
                             }
-                            data-test="address-primary-checkbox"
+                            data-test="address-default-checkbox"
                             className="h-4 w-4 cursor-pointer rounded accent-[#7D3394]"
                         />
                         <span>Jadikan sebagai alamat utama</span>
