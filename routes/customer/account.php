@@ -31,9 +31,9 @@ Route::middleware(['auth'])->prefix('customer')->name('customer.')->group(functi
     Route::patch('settings/addresses/{address}', [CustomerAddressController::class, 'update'])
         ->whereNumber('address')
         ->name('settings.addresses.update');
-    Route::patch('settings/addresses/{address}/primary', [CustomerAddressController::class, 'setPrimary'])
+    Route::patch('settings/addresses/{address}/default', [CustomerAddressController::class, 'setDefault'])
         ->whereNumber('address')
-        ->name('settings.addresses.primary');
+        ->name('settings.addresses.default');
     Route::delete('settings/addresses/{address}', [CustomerAddressController::class, 'destroy'])
         ->whereNumber('address')
         ->name('settings.addresses.destroy');

@@ -17,12 +17,15 @@ interface CustomerAddressServiceInterface
      *     label: string,
      *     recipient_name: string,
      *     phone: string,
+     *     province_name: string,
+     *     city_name: string,
+     *     district_name: string,
+     *     postal_code: string,
      *     full_address: string,
-     *     district: string,
-     *     city: string,
-     *     postal_code?: string|null,
-     *     courier_note?: string|null,
-     *     is_primary?: bool
+     *     courier_notes?: string|null,
+     *     latitude: float,
+     *     longitude: float,
+     *     is_default?: bool
      * } $data
      */
     public function create(User $user, array $data): UserAddress;
@@ -32,17 +35,20 @@ interface CustomerAddressServiceInterface
      *     label: string,
      *     recipient_name: string,
      *     phone: string,
+     *     province_name: string,
+     *     city_name: string,
+     *     district_name: string,
+     *     postal_code: string,
      *     full_address: string,
-     *     district: string,
-     *     city: string,
-     *     postal_code?: string|null,
-     *     courier_note?: string|null,
-     *     is_primary?: bool
+     *     courier_notes?: string|null,
+     *     latitude: float,
+     *     longitude: float,
+     *     is_default?: bool
      * } $data
      */
     public function update(User $user, UserAddress $address, array $data): UserAddress;
 
-    public function setPrimary(User $user, UserAddress $address): UserAddress;
+    public function setDefault(User $user, UserAddress $address): UserAddress;
 
     public function delete(User $user, UserAddress $address): void;
 }

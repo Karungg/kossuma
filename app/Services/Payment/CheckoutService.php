@@ -5,6 +5,7 @@ namespace App\Services\Payment;
 use App\Contracts\Cart\CartServiceInterface;
 use App\Contracts\Customer\CustomerAddressServiceInterface;
 use App\Contracts\Notification\NotificationServiceInterface;
+use App\Contracts\OfficeSetting\OfficeSettingServiceInterface;
 use App\Contracts\Payment\CheckoutServiceInterface;
 use App\Contracts\Payment\PaymentGatewayInterface;
 use App\Enums\Order\OrderStatus;
@@ -65,7 +66,7 @@ class CheckoutService implements CheckoutServiceInterface
             'name' => 'Ambil Sendiri di Koperasi',
             'estimate' => 'Siap diambil hari ini',
             'price' => 0,
-            'description' => 'Jl. Merdeka No. 22, Bogor Tengah',
+            'description' => 'Ambil langsung di gerai Head Office Kossuma',
             'courier' => 'Ambil Sendiri di Koperasi',
         ],
     ];
@@ -99,6 +100,7 @@ class CheckoutService implements CheckoutServiceInterface
         public readonly CustomerAddressServiceInterface $addressService,
         public readonly PaymentGatewayManager $gatewayManager,
         public readonly NotificationServiceInterface $notificationService,
+        public readonly OfficeSettingServiceInterface $officeSettingService,
     ) {}
 
     public function getCheckoutPageData(?User $user, ?string $guestToken = null): array
@@ -115,6 +117,7 @@ class CheckoutService implements CheckoutServiceInterface
         ));
 
         $gateway = $this->gatewayManager->driver();
+        $office = $this->officeSettingService->get();
 
         return [
             'addresses' => $user instanceof User
@@ -152,7 +155,9 @@ class CheckoutService implements CheckoutServiceInterface
                     'name' => $option['name'],
                     'estimate' => $option['estimate'],
                     'price' => $option['price'],
-                    'description' => $option['description'],
+                    'description' => $option['id'] === 'pickup'
+                        ? "{$office->full_address}, {$office->district_name}"
+                        : $option['description'],
                 ],
                 self::SHIPPING_OPTIONS,
             )),
@@ -1475,7 +1480,7 @@ class CheckoutService implements CheckoutServiceInterface
     }
 
     /**
-     * @return array<string, string>
+     * @return array<string, float|string>
      */
     private function resolveAddressSnapshot(User $user, string $shippingMethod, ?int $addressId): array
     {
@@ -1493,23 +1498,31 @@ class CheckoutService implements CheckoutServiceInterface
                 'recipientName' => $address->recipient_name,
                 'phone' => $address->phone,
                 'fullAddress' => $address->full_address,
-                'district' => $address->district,
-                'city' => $address->city,
-                'postalCode' => $address->postal_code ?? '',
-                'courierNote' => $address->courier_note ?? '',
+                'district' => $address->district_name,
+                'city' => $address->city_name,
+                'provinceName' => $address->province_name,
+                'postalCode' => $address->postal_code,
+                'courierNote' => $address->courier_notes ?? '',
+                'latitude' => (float) $address->latitude,
+                'longitude' => (float) $address->longitude,
             ];
         }
 
         if ($shippingMethod === 'pickup') {
+            $office = $this->officeSettingService->get();
+
             return [
-                'label' => 'Ambil Sendiri di Koperasi',
+                'label' => $office->name,
                 'recipientName' => $user->name,
-                'phone' => $user->phone ?? '',
-                'fullAddress' => 'Jl. Merdeka No. 22, Bogor Tengah',
-                'district' => 'Bogor Tengah',
-                'city' => 'Kota Bogor, Jawa Barat',
-                'postalCode' => '16114',
-                'courierNote' => 'Pengambilan langsung di Kantor Koperasi Kossuma Bogor',
+                'phone' => $user->phone ?? $office->phone,
+                'fullAddress' => $office->full_address,
+                'district' => $office->district_name,
+                'city' => $office->city_name,
+                'provinceName' => $office->province_name,
+                'postalCode' => $office->postal_code,
+                'courierNote' => "Pengambilan langsung di {$office->name}",
+                'latitude' => (float) $office->latitude,
+                'longitude' => (float) $office->longitude,
             ];
         }
 
