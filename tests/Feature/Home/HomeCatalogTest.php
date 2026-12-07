@@ -148,6 +148,8 @@ test('product detail resolves full and thumbnail image urls across local, storag
         ],
     ]);
 
+    $initialViews = $product->views_count;
+
     $this->get(route('products.show', ['slug' => 'risol-mayo-spesial']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -159,4 +161,79 @@ test('product detail resolves full and thumbnail image urls across local, storag
             ->where('product.images.1.thumbnailUrl', 'https://cdn.kossuma.id/products/risol-2.webp')
             ->where('product.images.2.url', '/assets/images/products/lumpia-ayam.jpg')
             ->where('product.images.2.thumbnailUrl', '/assets/images/products/lumpia-ayam.jpg'));
+
+    expect($product->fresh()->views_count)->toBe($initialViews + 1);
+});
+
+test('home supports availability, price range, best seller, discount filters, and sorting', function () {
+    $category = Category::factory()->create(['name' => 'Lauk Siap Masak', 'slug' => 'lauk-siap-masak']);
+
+    Product::factory()->create([
+        'category_id' => $category->id,
+        'name' => 'Produk Hemat Ready',
+        'price' => 20000,
+        'original_price' => null,
+        'stock' => 10,
+        'is_preorder' => false,
+        'is_best_seller' => false,
+        'rating_avg' => 4.2,
+        'is_active' => true,
+    ]);
+
+    Product::factory()->bestSeller()->create([
+        'category_id' => $category->id,
+        'name' => 'Produk Pilihan Promo',
+        'price' => 45000,
+        'original_price' => 55000,
+        'stock' => 8,
+        'is_preorder' => false,
+        'rating_avg' => 5.0,
+        'is_active' => true,
+    ]);
+
+    Product::factory()->preorder(3)->create([
+        'category_id' => $category->id,
+        'name' => 'Produk Preorder Premium',
+        'price' => 95000,
+        'original_price' => null,
+        'stock' => 5,
+        'is_best_seller' => false,
+        'rating_avg' => 4.8,
+        'is_active' => true,
+    ]);
+
+    $this->get(route('home', ['availability' => 'preorder']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('catalog.total', 1)
+            ->where('catalog.data.0.title', 'Produk Preorder Premium'));
+
+    $this->get(route('home', ['best_seller' => 1]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('catalog.total', 1)
+            ->where('catalog.data.0.title', 'Produk Pilihan Promo'));
+
+    $this->get(route('home', ['on_discount' => 1]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('catalog.total', 1)
+            ->where('catalog.data.0.title', 'Produk Pilihan Promo'));
+
+    $this->get(route('home', ['min_price' => 30000, 'max_price' => 60000]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('catalog.total', 1)
+            ->where('catalog.data.0.title', 'Produk Pilihan Promo'));
+
+    $this->get(route('home', ['sort' => 'price_asc']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('catalog.data.0.title', 'Produk Hemat Ready')
+            ->where('catalog.data.2.title', 'Produk Preorder Premium'));
+
+    $this->get(route('home', ['sort' => 'price_desc']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('catalog.data.0.title', 'Produk Preorder Premium'));
 });
