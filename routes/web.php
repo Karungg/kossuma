@@ -9,6 +9,7 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 require __DIR__.'/cart/cart.php';
 require __DIR__.'/customer/account.php';
 require __DIR__.'/payment/payment.php';
+require __DIR__.'/promotion/promotion.php';
 
 Route::middleware(['auth', 'throttle:30,1'])->prefix('locations')->name('locations.')->group(function () {
     Route::get('search', [LocationLookupController::class, 'search'])->name('search');

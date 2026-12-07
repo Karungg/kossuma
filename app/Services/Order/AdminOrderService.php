@@ -3,6 +3,7 @@
 namespace App\Services\Order;
 
 use App\Contracts\Order\AdminOrderServiceInterface;
+use App\Contracts\Payment\CheckoutServiceInterface;
 use App\Enums\Order\OrderStatus;
 use App\Models\Order\Order;
 use App\Models\Order\OrderInternalNote;
@@ -27,6 +28,10 @@ class AdminOrderService implements AdminOrderServiceInterface
         'order_number',
         'status',
     ];
+
+    public function __construct(
+        public readonly CheckoutServiceInterface $checkoutService,
+    ) {}
 
     public function getPaginated(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
@@ -430,22 +435,7 @@ class AdminOrderService implements AdminOrderServiceInterface
             $now = now();
             $cleanReason = trim($reason);
 
-            $order->loadMissing('items');
-
-            foreach ($order->items as $item) {
-                if ($item->product_id === null) {
-                    continue;
-                }
-
-                $product = Product::query()
-                    ->whereKey($item->product_id)
-                    ->lockForUpdate()
-                    ->first();
-
-                if ($product instanceof Product) {
-                    $product->increment('stock', $item->quantity);
-                }
-            }
+            $this->checkoutService->restoreOrderStockOnce($order);
 
             $order->forceFill([
                 'status' => OrderStatus::Cancelled,

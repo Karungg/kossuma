@@ -3,6 +3,7 @@
 namespace App\Services\Cart;
 
 use App\Contracts\Cart\CartServiceInterface;
+use App\Contracts\Promotion\PricingEngineServiceInterface;
 use App\Models\Cart\Cart;
 use App\Models\Cart\CartItem;
 use App\Models\Product\Product;
@@ -14,6 +15,10 @@ use Illuminate\Validation\ValidationException;
 
 class CartService implements CartServiceInterface
 {
+    public function __construct(
+        public readonly PricingEngineServiceInterface $pricingEngine,
+    ) {}
+
     public function resolveCart(?User $user, ?string $guestToken, bool $createIfMissing = false): ?Cart
     {
         if ($user instanceof User) {
@@ -136,6 +141,12 @@ class CartService implements CartServiceInterface
         $hasBlockingSelectionIssue = false;
 
         if ($cart instanceof Cart) {
+            $cartProducts = $cart->items
+                ->map(static fn (CartItem $item): ?Product => $item->product)
+                ->filter(static fn (?Product $p): bool => $p instanceof Product)
+                ->values();
+            $resolvedPrices = $this->pricingEngine->resolveForProducts($cartProducts);
+
             foreach ($cart->items as $cartItem) {
                 if (! $cartItem instanceof CartItem) {
                     continue;
@@ -168,22 +179,29 @@ class CartService implements CartServiceInterface
                     }
                 }
 
-                $originalPrice = (int) ($product->original_price ?? 0);
-                $hasDiscount = $originalPrice > $product->price;
-                $discountPercent = $hasDiscount
-                    ? (int) round((($originalPrice - $product->price) / $originalPrice) * 100)
-                    : null;
+                $pricing = $resolvedPrices[$product->id] ?? [
+                    'effectivePrice' => $product->price,
+                    'originalPrice' => $product->original_price !== null && $product->original_price > $product->price ? $product->original_price : null,
+                    'discountPercent' => 0,
+                    'isOnDiscount' => false,
+                    'scheduledDiscountId' => null,
+                    'scheduledDiscountName' => null,
+                ];
+                $effectivePrice = $pricing['effectivePrice'];
+                $originalPrice = (int) ($pricing['originalPrice'] ?? 0);
+                $hasDiscount = $originalPrice > $effectivePrice;
+                $discountPercent = $hasDiscount ? $pricing['discountPercent'] : null;
 
                 $priceSnapshot = $cartItem->unit_price_snapshot;
-                $priceChanged = $priceSnapshot !== null && $priceSnapshot !== $product->price;
+                $priceChanged = $priceSnapshot !== null && $priceSnapshot !== $effectivePrice;
 
                 if ($effectiveSelected) {
                     $selectedCount++;
                     $selectedUnits += $cartItem->quantity;
-                    $subtotal += $product->price * $cartItem->quantity;
+                    $subtotal += $effectivePrice * $cartItem->quantity;
 
                     if ($hasDiscount) {
-                        $discountTotal += ($originalPrice - $product->price) * $cartItem->quantity;
+                        $discountTotal += ($originalPrice - $effectivePrice) * $cartItem->quantity;
                     }
 
                     if ($exceedsStock) {
@@ -197,9 +215,10 @@ class CartService implements CartServiceInterface
                     'slug' => $product->slug,
                     'name' => $product->name,
                     'variant' => $product->unit_label ?? '1 Pack',
-                    'price' => $product->price,
+                    'price' => $effectivePrice,
                     'originalPrice' => $hasDiscount ? $originalPrice : null,
                     'discountPercent' => $discountPercent,
+                    'promoLabel' => $pricing['scheduledDiscountName'],
                     'imageUrl' => $product->getPrimaryImageUrl(true) ?? '',
                     'imageFullUrl' => $product->getPrimaryImageUrl(false) ?? '',
                     'imageAlt' => $product->primaryImage?->alt ?? $product->name,
@@ -294,11 +313,13 @@ class CartService implements CartServiceInterface
                 $cart->items()->update(['is_selected' => false]);
             }
 
+            $effectivePrice = $this->pricingEngine->resolveForProduct($product)['effectivePrice'];
+
             if ($existing instanceof CartItem) {
                 $existing->update([
                     'quantity' => $nextQuantity,
                     'is_selected' => true,
-                    'unit_price_snapshot' => $product->price,
+                    'unit_price_snapshot' => $effectivePrice,
                 ]);
 
                 return $existing->refresh();
@@ -308,7 +329,7 @@ class CartService implements CartServiceInterface
                 'product_id' => $product->id,
                 'quantity' => $nextQuantity,
                 'is_selected' => true,
-                'unit_price_snapshot' => $product->price,
+                'unit_price_snapshot' => $effectivePrice,
             ]);
         });
     }

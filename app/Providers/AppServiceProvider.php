@@ -15,6 +15,9 @@ use App\Contracts\Order\AdminOrderServiceInterface;
 use App\Contracts\Order\CustomerOrderServiceInterface;
 use App\Contracts\Payment\CheckoutServiceInterface;
 use App\Contracts\Product\ProductServiceInterface;
+use App\Contracts\Promotion\PricingEngineServiceInterface;
+use App\Contracts\Promotion\ScheduledDiscountServiceInterface;
+use App\Contracts\Promotion\VoucherServiceInterface;
 use App\Contracts\Report\AdminReportServiceInterface;
 use App\Contracts\Review\AdminReviewServiceInterface;
 use App\Listeners\Cart\MergeGuestCartOnLogin;
@@ -32,6 +35,9 @@ use App\Services\Order\CustomerOrderService;
 use App\Services\Payment\CheckoutService;
 use App\Services\Payment\PaymentGatewayManager;
 use App\Services\Product\ProductService;
+use App\Services\Promotion\PricingEngineService;
+use App\Services\Promotion\ScheduledDiscountService;
+use App\Services\Promotion\VoucherService;
 use App\Services\Report\AdminReportService;
 use App\Services\Review\AdminReviewService;
 use Carbon\CarbonImmutable;
@@ -65,7 +71,10 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(GeocodingServiceInterface::class, NominatimGeocodingService::class);
         $this->app->bind(NotificationServiceInterface::class, NotificationService::class);
         $this->app->bind(OfficeSettingServiceInterface::class, OfficeSettingService::class);
+        $this->app->bind(PricingEngineServiceInterface::class, PricingEngineService::class);
         $this->app->bind(ProductServiceInterface::class, ProductService::class);
+        $this->app->bind(ScheduledDiscountServiceInterface::class, ScheduledDiscountService::class);
+        $this->app->bind(VoucherServiceInterface::class, VoucherService::class);
     }
 
     /**
