@@ -8,7 +8,9 @@ use App\Contracts\Chat\ChatServiceInterface;
 use App\Contracts\Customer\CustomerAddressServiceInterface;
 use App\Contracts\Customer\CustomerProfileServiceInterface;
 use App\Contracts\Dashboard\AdminDashboardServiceInterface;
+use App\Contracts\Location\GeocodingServiceInterface;
 use App\Contracts\Notification\NotificationServiceInterface;
+use App\Contracts\OfficeSetting\OfficeSettingServiceInterface;
 use App\Contracts\Order\AdminOrderServiceInterface;
 use App\Contracts\Order\CustomerOrderServiceInterface;
 use App\Contracts\Payment\CheckoutServiceInterface;
@@ -22,7 +24,9 @@ use App\Services\Chat\ChatService;
 use App\Services\Customer\CustomerAddressService;
 use App\Services\Customer\CustomerProfileService;
 use App\Services\Dashboard\AdminDashboardService;
+use App\Services\Location\NominatimGeocodingService;
 use App\Services\Notification\NotificationService;
+use App\Services\OfficeSetting\OfficeSettingService;
 use App\Services\Order\AdminOrderService;
 use App\Services\Order\CustomerOrderService;
 use App\Services\Payment\CheckoutService;
@@ -58,7 +62,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(CustomerProfileServiceInterface::class, CustomerProfileService::class);
         $this->app->bind(CheckoutServiceInterface::class, CheckoutService::class);
         $this->app->singleton(PaymentGatewayManager::class);
+        $this->app->bind(GeocodingServiceInterface::class, NominatimGeocodingService::class);
         $this->app->bind(NotificationServiceInterface::class, NotificationService::class);
+        $this->app->bind(OfficeSettingServiceInterface::class, OfficeSettingService::class);
         $this->app->bind(ProductServiceInterface::class, ProductService::class);
     }
 

@@ -17,12 +17,15 @@ use Illuminate\Support\Carbon;
  * @property string $label
  * @property string $recipient_name
  * @property string $phone
+ * @property string $province_name
+ * @property string $city_name
+ * @property string $district_name
+ * @property string $postal_code
  * @property string $full_address
- * @property string $district
- * @property string $city
- * @property string|null $postal_code
- * @property string|null $courier_note
- * @property bool $is_primary
+ * @property string|null $courier_notes
+ * @property float $latitude
+ * @property float $longitude
+ * @property bool $is_default
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -31,12 +34,15 @@ use Illuminate\Support\Carbon;
     'label',
     'recipient_name',
     'phone',
-    'full_address',
-    'district',
-    'city',
+    'province_name',
+    'city_name',
+    'district_name',
     'postal_code',
-    'courier_note',
-    'is_primary',
+    'full_address',
+    'courier_notes',
+    'latitude',
+    'longitude',
+    'is_default',
 ])]
 #[UsePolicy(UserAddressPolicy::class)]
 class UserAddress extends Model
@@ -55,7 +61,9 @@ class UserAddress extends Model
     protected function casts(): array
     {
         return [
-            'is_primary' => 'boolean',
+            'latitude' => 'float',
+            'longitude' => 'float',
+            'is_default' => 'boolean',
         ];
     }
 

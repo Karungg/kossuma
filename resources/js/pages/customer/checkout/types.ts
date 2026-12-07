@@ -3,12 +3,15 @@ export interface CheckoutAddress {
     label: string;
     recipientName: string;
     phone: string;
+    provinceName: string;
+    cityName: string;
+    districtName: string;
+    postalCode: string;
     fullAddress: string;
-    district: string;
-    city: string;
-    postalCode?: string;
-    courierNote?: string;
-    isPrimary?: boolean;
+    courierNotes: string;
+    latitude: number;
+    longitude: number;
+    isDefault: boolean;
 }
 
 export interface CheckoutItem {

@@ -19,12 +19,15 @@ class CustomerAddressService implements CustomerAddressServiceInterface
                     'label' => $address->label,
                     'recipientName' => $address->recipient_name,
                     'phone' => $address->phone,
+                    'provinceName' => $address->province_name,
+                    'cityName' => $address->city_name,
+                    'districtName' => $address->district_name,
+                    'postalCode' => $address->postal_code,
                     'fullAddress' => $address->full_address,
-                    'district' => $address->district,
-                    'city' => $address->city,
-                    'postalCode' => $address->postal_code ?? '',
-                    'courierNote' => $address->courier_note ?? '',
-                    'isPrimary' => $address->is_primary,
+                    'courierNotes' => $address->courier_notes ?? '',
+                    'latitude' => $address->latitude,
+                    'longitude' => $address->longitude,
+                    'isDefault' => $address->is_default,
                 ])
                 ->all()
         );
@@ -34,10 +37,10 @@ class CustomerAddressService implements CustomerAddressServiceInterface
     {
         return DB::transaction(function () use ($user, $data): UserAddress {
             $hasExisting = $user->addresses()->exists();
-            $shouldBePrimary = ! $hasExisting || (bool) ($data['is_primary'] ?? false);
+            $shouldBeDefault = ! $hasExisting || (bool) ($data['is_default'] ?? false);
 
-            if ($shouldBePrimary && $hasExisting) {
-                $user->addresses()->update(['is_primary' => false]);
+            if ($shouldBeDefault && $hasExisting) {
+                $user->addresses()->update(['is_default' => false]);
             }
 
             /** @var UserAddress $address */
@@ -45,12 +48,15 @@ class CustomerAddressService implements CustomerAddressServiceInterface
                 'label' => trim($data['label']),
                 'recipient_name' => trim($data['recipient_name']),
                 'phone' => trim($data['phone']),
+                'province_name' => trim($data['province_name']),
+                'city_name' => trim($data['city_name']),
+                'district_name' => trim($data['district_name']),
+                'postal_code' => trim($data['postal_code']),
                 'full_address' => trim($data['full_address']),
-                'district' => trim($data['district']),
-                'city' => trim($data['city']),
-                'postal_code' => $this->nullableTrim($data['postal_code'] ?? null),
-                'courier_note' => $this->nullableTrim($data['courier_note'] ?? null),
-                'is_primary' => $shouldBePrimary,
+                'courier_notes' => $this->nullableTrim($data['courier_notes'] ?? null),
+                'latitude' => round($data['latitude'], 8),
+                'longitude' => round($data['longitude'], 8),
+                'is_default' => $shouldBeDefault,
             ]);
 
             return $address;
@@ -60,23 +66,23 @@ class CustomerAddressService implements CustomerAddressServiceInterface
     public function update(User $user, UserAddress $address, array $data): UserAddress
     {
         return DB::transaction(function () use ($user, $address, $data): UserAddress {
-            $wantsPrimary = (bool) ($data['is_primary'] ?? $address->is_primary);
+            $wantsDefault = (bool) ($data['is_default'] ?? $address->is_default);
             $otherCount = $user->addresses()->where('id', '!=', $address->id)->count();
 
             if ($otherCount === 0) {
-                $wantsPrimary = true;
+                $wantsDefault = true;
             }
 
-            if ($wantsPrimary) {
-                $user->addresses()->where('id', '!=', $address->id)->update(['is_primary' => false]);
-            } elseif ($address->is_primary) {
+            if ($wantsDefault) {
+                $user->addresses()->where('id', '!=', $address->id)->update(['is_default' => false]);
+            } elseif ($address->is_default) {
                 $replacement = $user->addresses()
                     ->where('id', '!=', $address->id)
                     ->orderByDesc('updated_at')
                     ->first();
 
                 if ($replacement instanceof UserAddress) {
-                    $replacement->forceFill(['is_primary' => true])->save();
+                    $replacement->forceFill(['is_default' => true])->save();
                 }
             }
 
@@ -84,12 +90,15 @@ class CustomerAddressService implements CustomerAddressServiceInterface
                 'label' => trim($data['label']),
                 'recipient_name' => trim($data['recipient_name']),
                 'phone' => trim($data['phone']),
+                'province_name' => trim($data['province_name']),
+                'city_name' => trim($data['city_name']),
+                'district_name' => trim($data['district_name']),
+                'postal_code' => trim($data['postal_code']),
                 'full_address' => trim($data['full_address']),
-                'district' => trim($data['district']),
-                'city' => trim($data['city']),
-                'postal_code' => $this->nullableTrim($data['postal_code'] ?? null),
-                'courier_note' => $this->nullableTrim($data['courier_note'] ?? null),
-                'is_primary' => $wantsPrimary,
+                'courier_notes' => $this->nullableTrim($data['courier_notes'] ?? null),
+                'latitude' => round($data['latitude'], 8),
+                'longitude' => round($data['longitude'], 8),
+                'is_default' => $wantsDefault,
             ]);
             $address->save();
 
@@ -97,11 +106,11 @@ class CustomerAddressService implements CustomerAddressServiceInterface
         });
     }
 
-    public function setPrimary(User $user, UserAddress $address): UserAddress
+    public function setDefault(User $user, UserAddress $address): UserAddress
     {
         return DB::transaction(function () use ($user, $address): UserAddress {
-            $user->addresses()->where('id', '!=', $address->id)->update(['is_primary' => false]);
-            $address->forceFill(['is_primary' => true])->save();
+            $user->addresses()->where('id', '!=', $address->id)->update(['is_default' => false]);
+            $address->forceFill(['is_default' => true])->save();
 
             return $address->fresh() ?? $address;
         });
@@ -110,14 +119,14 @@ class CustomerAddressService implements CustomerAddressServiceInterface
     public function delete(User $user, UserAddress $address): void
     {
         DB::transaction(function () use ($user, $address): void {
-            $wasPrimary = $address->is_primary;
+            $wasDefault = $address->is_default;
             $address->delete();
 
-            if ($wasPrimary) {
-                $nextPrimary = $user->addresses()->orderByDesc('updated_at')->first();
+            if ($wasDefault) {
+                $nextDefault = $user->addresses()->orderByDesc('updated_at')->first();
 
-                if ($nextPrimary instanceof UserAddress) {
-                    $nextPrimary->forceFill(['is_primary' => true])->save();
+                if ($nextDefault instanceof UserAddress) {
+                    $nextDefault->forceFill(['is_default' => true])->save();
                 }
             }
         });

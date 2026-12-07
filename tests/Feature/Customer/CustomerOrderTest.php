@@ -243,7 +243,7 @@ test('order seeder populates sample addresses and orders idempotently for demo c
     $customer = User::query()->where('email', 'customer@example.com')->firstOrFail();
 
     expect($customer->addresses()->count())->toBe(2);
-    expect($customer->addresses()->where('is_primary', true)->count())->toBe(1);
+    expect($customer->addresses()->where('is_default', true)->count())->toBe(1);
     expect($customer->orders()->count())->toBe(5);
 
     $this->actingAs($customer)

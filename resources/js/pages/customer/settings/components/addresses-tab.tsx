@@ -9,8 +9,8 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import {
+    defaultMethod as setDefaultAddress,
     destroy as destroyAddress,
-    primary as setPrimaryAddress,
 } from '@/routes/customer/settings/addresses';
 import type { CustomerAddress } from '../types';
 import { AddressFormDialog } from './address-form-dialog';
@@ -43,14 +43,14 @@ export function AddressesTab({
         setIsFormOpen(true);
     };
 
-    const handleSetPrimary = (address: CustomerAddress) => {
-        if (busyAddressId !== null || address.isPrimary) {
+    const handleSetDefault = (address: CustomerAddress) => {
+        if (busyAddressId !== null || address.isDefault) {
             return;
         }
 
         setBusyAddressId(address.id);
         router.patch(
-            setPrimaryAddress.url(Number(address.id)),
+            setDefaultAddress.url(Number(address.id)),
             {},
             {
                 preserveScroll: true,
@@ -127,7 +127,7 @@ export function AddressesTab({
                                 key={address.id}
                                 data-test={`address-item-${address.id}`}
                                 className={`flex flex-col gap-3 py-5 first:pt-1 last:pb-1 sm:flex-row sm:items-start sm:justify-between ${
-                                    address.isPrimary
+                                    address.isDefault
                                         ? '-mx-5 rounded-xl bg-[#F9F5FB]/60 px-5 sm:-mx-6 sm:px-6'
                                         : ''
                                 }`}
@@ -137,9 +137,9 @@ export function AddressesTab({
                                         <span className="text-sm font-bold text-gray-900">
                                             {address.label}
                                         </span>
-                                        {address.isPrimary && (
+                                        {address.isDefault && (
                                             <span
-                                                data-test="primary-address-badge"
+                                                data-test="default-address-badge"
                                                 className="inline-flex items-center gap-1 rounded-md border border-[#E2C9EB] bg-[#F0E6F5] px-2 py-0.5 text-[11px] font-bold text-[#7D3394]"
                                             >
                                                 <CheckCircle2 className="h-3 w-3" />
@@ -158,28 +158,30 @@ export function AddressesTab({
 
                                     <p className="text-xs leading-relaxed text-gray-600 sm:text-sm">
                                         {address.fullAddress},{' '}
-                                        {address.district}, {address.city}
+                                        {address.districtName},{' '}
+                                        {address.cityName},{' '}
+                                        {address.provinceName}
                                         {address.postalCode
                                             ? ` ${address.postalCode}`
                                             : ''}
                                     </p>
 
-                                    {address.courierNote && (
+                                    {address.courierNotes && (
                                         <p className="text-xs text-gray-500">
-                                            Patokan: {address.courierNote}
+                                            Patokan: {address.courierNotes}
                                         </p>
                                     )}
                                 </div>
 
                                 <div className="flex shrink-0 flex-wrap items-center gap-2 pt-1 sm:pt-0">
-                                    {!address.isPrimary && (
+                                    {!address.isDefault && (
                                         <button
                                             type="button"
                                             disabled={isBusy}
                                             onClick={() =>
-                                                handleSetPrimary(address)
+                                                handleSetDefault(address)
                                             }
-                                            data-test={`set-primary-address-${address.id}`}
+                                            data-test={`set-default-address-${address.id}`}
                                             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E2C9EB] bg-[#F0E6F5] px-3 py-1.5 text-xs font-bold text-[#7D3394] disabled:cursor-not-allowed disabled:opacity-50"
                                         >
                                             <Star className="h-3.5 w-3.5" />

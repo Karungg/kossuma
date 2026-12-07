@@ -74,7 +74,7 @@ beforeEach(function (): void {
 
 test('customer completes online midtrans sandbox checkout and valid settlement webhook marks order paid', function (): void {
     $customer = User::factory()->create(['phone' => '081288441122']);
-    $address = UserAddress::factory()->primary()->create(['user_id' => $customer->id]);
+    $address = UserAddress::factory()->default()->create(['user_id' => $customer->id]);
     $product = Product::factory()->create([
         'name' => 'Risol Mayo Smoked Beef',
         'price' => 35000,
@@ -194,7 +194,7 @@ test('customer can place cod pickup order without calling payment gateway', func
 
 test('rule 1: duplicate checkout clicks with same idempotency key create only one order and decrement stock once', function (): void {
     $customer = User::factory()->create();
-    $address = UserAddress::factory()->primary()->create(['user_id' => $customer->id]);
+    $address = UserAddress::factory()->default()->create(['user_id' => $customer->id]);
     $product = Product::factory()->create(['price' => 40000, 'stock' => 5, 'is_active' => true]);
 
     app(CartServiceInterface::class)->addItem($customer, null, $product->id, 2);
@@ -232,8 +232,8 @@ test('rule 1: duplicate checkout clicks with same idempotency key create only on
 test('rule 2: when only 1 stock remains, second customer checkout fails cleanly without overselling', function (): void {
     $customerA = User::factory()->create();
     $customerB = User::factory()->create();
-    $addressA = UserAddress::factory()->primary()->create(['user_id' => $customerA->id]);
-    $addressB = UserAddress::factory()->primary()->create(['user_id' => $customerB->id]);
+    $addressA = UserAddress::factory()->default()->create(['user_id' => $customerA->id]);
+    $addressB = UserAddress::factory()->default()->create(['user_id' => $customerB->id]);
 
     $product = Product::factory()->create([
         'name' => 'Dimsum Ayam Udang',
@@ -280,7 +280,7 @@ test('rule 2: when only 1 stock remains, second customer checkout fails cleanly 
 
 test('rule 3: slow internet or gateway timeout keeps order recoverable and retry issues new attempt', function (): void {
     $customer = User::factory()->create();
-    $address = UserAddress::factory()->primary()->create(['user_id' => $customer->id]);
+    $address = UserAddress::factory()->default()->create(['user_id' => $customer->id]);
     $product = Product::factory()->create(['price' => 35000, 'stock' => 5, 'is_active' => true]);
 
     app(CartServiceInterface::class)->addItem($customer, null, $product->id, 1);
@@ -341,7 +341,7 @@ test('rule 3: slow internet or gateway timeout keeps order recoverable and retry
 test('rule 4: reopening payment page reuses active session, sync handles 404 safely and settlement updates status, and another user is forbidden', function (): void {
     $customer = User::factory()->create();
     $intruder = User::factory()->create();
-    $address = UserAddress::factory()->primary()->create(['user_id' => $customer->id]);
+    $address = UserAddress::factory()->default()->create(['user_id' => $customer->id]);
     $product = Product::factory()->create(['price' => 35000, 'stock' => 4, 'is_active' => true]);
 
     app(CartServiceInterface::class)->addItem($customer, null, $product->id, 1);
@@ -432,7 +432,7 @@ test('webhook enforces sha512 signature, monotonic state transitions, single res
     $admin->assignRole($adminRole);
 
     $customer = User::factory()->create();
-    $address = UserAddress::factory()->primary()->create(['user_id' => $customer->id]);
+    $address = UserAddress::factory()->default()->create(['user_id' => $customer->id]);
     $product = Product::factory()->create(['price' => 30000, 'stock' => 5, 'is_active' => true]);
 
     app(CartServiceInterface::class)->addItem($customer, null, $product->id, 2);
@@ -564,7 +564,7 @@ test('webhook enforces sha512 signature, monotonic state transitions, single res
 
 test('customer cancelling pending online order cancels provider transaction and restores stock once', function (): void {
     $customer = User::factory()->create();
-    $address = UserAddress::factory()->primary()->create(['user_id' => $customer->id]);
+    $address = UserAddress::factory()->default()->create(['user_id' => $customer->id]);
     $product = Product::factory()->create(['price' => 25000, 'stock' => 4, 'is_active' => true]);
 
     app(CartServiceInterface::class)->addItem($customer, null, $product->id, 2);
@@ -605,7 +605,7 @@ test('customer cancelling pending online order cancels provider transaction and 
 
 test('expire unpaid orders command releases zombie stock on 404 and settles missed webhook orders', function (): void {
     $customer = User::factory()->create();
-    $address = UserAddress::factory()->primary()->create(['user_id' => $customer->id]);
+    $address = UserAddress::factory()->default()->create(['user_id' => $customer->id]);
     $productA = Product::factory()->create(['price' => 20000, 'stock' => 5, 'is_active' => true]);
     $productB = Product::factory()->create(['price' => 25000, 'stock' => 5, 'is_active' => true]);
 

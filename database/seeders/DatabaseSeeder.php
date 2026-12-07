@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RoleSeeder::class,
             UserSeeder::class,
+            OfficeSetting\OfficeSettingSeeder::class,
             CatalogSeeder::class,
             OrderSeeder::class,
             ChatQuickReplySeeder::class,

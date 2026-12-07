@@ -28,12 +28,15 @@ class CustomerAddressController extends Controller
             'label' => (string) $validated['label'],
             'recipient_name' => (string) $validated['recipient_name'],
             'phone' => (string) $validated['phone'],
+            'province_name' => (string) $validated['province_name'],
+            'city_name' => (string) $validated['city_name'],
+            'district_name' => (string) $validated['district_name'],
+            'postal_code' => (string) $validated['postal_code'],
             'full_address' => (string) $validated['full_address'],
-            'district' => (string) $validated['district'],
-            'city' => (string) $validated['city'],
-            'postal_code' => isset($validated['postal_code']) ? (string) $validated['postal_code'] : null,
-            'courier_note' => isset($validated['courier_note']) ? (string) $validated['courier_note'] : null,
-            'is_primary' => (bool) ($validated['is_primary'] ?? false),
+            'courier_notes' => isset($validated['courier_notes']) ? (string) $validated['courier_notes'] : null,
+            'latitude' => (float) $validated['latitude'],
+            'longitude' => (float) $validated['longitude'],
+            'is_default' => (bool) ($validated['is_default'] ?? false),
         ]);
 
         Inertia::flash('toast', [
@@ -55,12 +58,15 @@ class CustomerAddressController extends Controller
             'label' => (string) $validated['label'],
             'recipient_name' => (string) $validated['recipient_name'],
             'phone' => (string) $validated['phone'],
+            'province_name' => (string) $validated['province_name'],
+            'city_name' => (string) $validated['city_name'],
+            'district_name' => (string) $validated['district_name'],
+            'postal_code' => (string) $validated['postal_code'],
             'full_address' => (string) $validated['full_address'],
-            'district' => (string) $validated['district'],
-            'city' => (string) $validated['city'],
-            'postal_code' => isset($validated['postal_code']) ? (string) $validated['postal_code'] : null,
-            'courier_note' => isset($validated['courier_note']) ? (string) $validated['courier_note'] : null,
-            'is_primary' => (bool) ($validated['is_primary'] ?? $address->is_primary),
+            'courier_notes' => isset($validated['courier_notes']) ? (string) $validated['courier_notes'] : null,
+            'latitude' => (float) $validated['latitude'],
+            'longitude' => (float) $validated['longitude'],
+            'is_default' => (bool) ($validated['is_default'] ?? $address->is_default),
         ]);
 
         Inertia::flash('toast', [
@@ -71,12 +77,12 @@ class CustomerAddressController extends Controller
         return to_route('customer.settings.index', ['tab' => 'addresses']);
     }
 
-    public function setPrimary(Request $request, UserAddress $address): RedirectResponse
+    public function setDefault(Request $request, UserAddress $address): RedirectResponse
     {
         $user = $this->requireUser($request);
-        Gate::forUser($user)->authorize('setPrimary', $address);
+        Gate::forUser($user)->authorize('setDefault', $address);
 
-        $this->addressService->setPrimary($user, $address);
+        $this->addressService->setDefault($user, $address);
 
         Inertia::flash('toast', [
             'type' => 'success',

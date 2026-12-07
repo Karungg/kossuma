@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Home\HomeController;
+use App\Http\Controllers\Location\LocationLookupController;
 use App\Http\Controllers\Product\ProductController;
 use Illuminate\Support\Facades\Route;
 
@@ -8,6 +9,12 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 require __DIR__.'/cart/cart.php';
 require __DIR__.'/customer/account.php';
 require __DIR__.'/payment/payment.php';
+
+Route::middleware(['auth', 'throttle:30,1'])->prefix('locations')->name('locations.')->group(function () {
+    Route::get('search', [LocationLookupController::class, 'search'])->name('search');
+    Route::get('reverse', [LocationLookupController::class, 'reverse'])->name('reverse');
+    Route::get('resolve-link', [LocationLookupController::class, 'resolveLink'])->name('resolve-link');
+});
 
 Route::get('products/{slug}', [ProductController::class, 'show'])->name('products.show');
 Route::inertia('about', 'home/about')->name('about');
@@ -20,6 +27,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     require __DIR__.'/product/product.php';
     require __DIR__.'/order/order.php';
     require __DIR__.'/review/review.php';
+    require __DIR__.'/office/office.php';
 });
 
 require __DIR__.'/notification/notification.php';

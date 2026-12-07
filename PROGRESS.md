@@ -9,11 +9,11 @@
 
 | Metadata | Detail |
 | :--- | :--- |
-| **Tanggal Audit** | 5 Desember 2026 |
+| **Tanggal Audit** | 7 Desember 2026 |
 | **Branch** | `main` |
-| **Commit Terakhir Diaudit** | `67f2996` |
+| **Commit Terakhir Diaudit** | `67f2996` *(+ perubahan working tree: Fase 1 selesai 100%)* |
 | **Dokumen Acuan** | [PRD.md](PRD.md) (Bab 3 & Bab 7: Fase 1–6) • [TDD.md](TDD.md) • [DESIGN.md](DESIGN.md) |
-| **Status Test Terakhir** | `php artisan test --compact`: **146 passed / 146 tests (1.751 assertions)** • PHPStan Payment & Order: **0 errors** • `npm run types:check` & `npm run build`: **Lulus** |
+| **Status Test Terakhir** | `php artisan test --compact`: **156 passed / 156 tests (1.856 assertions)** • PHPStan Fase 1: **0 errors** • `npm run types:check` & `npm run build`: **Lulus** |
 
 ---
 
@@ -21,13 +21,13 @@
 
 | Fase | Fokus | Selesai (`[x]`) | Parsial (`[-]`) | Belum (`[ ]`) | Estimasi % | Status |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Fase 1** | Fondasi, Akun, Alamat, & Identitas Visual | 2 | 1 | 1 | **65%** | Berjalan |
+| **Fase 1** | Fondasi, Akun, Alamat, & Identitas Visual | 4 | 0 | 0 | **100%** | Selesai |
 | **Fase 2** | Katalog Produk, Kategori, & Promosi | 1 | 3 | 1 | **50%** | Berjalan |
 | **Fase 3** | Keranjang, Pengiriman Kurir, & Pembayaran Digital | 2 | 2 | 0 | **70%** | Berjalan |
 | **Fase 4** | Pemrosesan Pesanan, Retur, & Ulasan | 0 | 3 | 1 | **55%** | Berjalan |
 | **Fase 5** | Layanan Chat Langsung (Pelanggan ↔ Head Office) | 0 | 1 | 0 | **90%** | Hampir Selesai |
 | **Fase 6** | Dashboard, Laporan Operasional, & Buku Besar | 2 | 0 | 1 | **70%** | Berjalan |
-| **Total** | **Keseluruhan Platform (21 Item Fitur)** | **7** | **10** | **4** | **~64%** | **Aktif Berkembang** |
+| **Total** | **Keseluruhan Platform (21 Item Fitur)** | **9** | **9** | **3** | **~71%** | **Aktif Berkembang** |
 
 ---
 
@@ -41,11 +41,10 @@ Simbol: `✓` Lengkap • `~` Parsial/Hardcoded • `✗` Belum Ada • `N/A` Ti
   - **Bukti:** `database/migrations/*users*|*passkeys*|*two_factor*|*permission*`, `app/Models/User.php`, `Role.php`, `Permission.php`, `resources/js/pages/auth/*`, `settings/*`, `tests/Feature/Auth/*`, `PermissionUuidTest.php`.
 - [x] **Identitas Visual `DESIGN.md`, Storefront Shell, & Halaman Informasi** — `DB N/A | BE ✓ | FE ✓ | Test ✓`
   - **Bukti:** `resources/css/app.css`, `resources/js/app.tsx`, `resources/js/layouts/home-layout.tsx`, `auth/auth-simple-layout.tsx`, `resources/js/pages/home/about.tsx`, `blog.tsx`, `home-faq-section.tsx`, `errors/show.tsx`, `HandleErrorResponseTest.php`.
-- [-] **Profil Pelanggan & Multi-Alamat Pengiriman** — `DB ~ | BE ✓ | FE ✓ | Test ✓`
-  - **Bukti:** `2026_11_22_000001_create_user_addresses_table.php`, `UserAddress.php`, `CustomerAddressService.php`, `CustomerProfileService.php`, `CustomerAddressController.php`, `CustomerSettingsController.php`, `pages/customer/settings/index.tsx`, `CustomerProfileTest.php`, `CustomerAddressTest.php`.
-  - **Celah (`PRD 3.3`, `TDD 2.3 A.2`):** Tabel `user_addresses` belum memiliki kolom `province_name`, `latitude`, dan `longitude` (titik koordinat peta dibutuhkan untuk kalkulasi ongkir GoSend/Lalamove); kolom masih memakai `district`/`city`/`courier_note`/`is_primary`.
-- [ ] **Pengaturan Gerai & Titik Jemput Head Office (`office_settings`)** — `DB ✗ | BE ✗ | FE ✗ | Test ✗`
-  - **Celah (`PRD 3.5`, `TDD 1.3 A.1 & 2.3 A.3`):** Belum ada tabel `office_settings`, model, service, rute `/admin/office-settings`, maupun halaman Admin. Alamat gerai (`Jl. Merdeka No. 22, Bogor Tengah`) masih hardcoded di `CheckoutService.php`.
+- [x] **Profil Pelanggan & Multi-Alamat Pengiriman (dengan Pin Peta Leaflet + OSM)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
+  - **Bukti:** `2026_11_22_000001_create_user_addresses_table.php` (`province_name`, `city_name`, `district_name`, `postal_code`, `full_address`, `courier_notes`, `latitude`, `longitude`, `is_default`), `UserAddress.php`, `UserAddressPolicy.php`, `CustomerAddressService.php`, `CustomerProfileService.php`, `CustomerAddressController.php`, `NominatimGeocodingService.php`, `LocationLookupController.php`, `components/maps/location-picker-map.tsx`, `pages/customer/settings/components/address-form-dialog.tsx`, `addresses-tab.tsx`, `pages/customer/checkout/index.tsx`, `CustomerProfileTest.php`, `CustomerAddressTest.php`, `LocationLookupTest.php`.
+- [x] **Pengaturan Gerai & Titik Jemput Head Office (`office_settings`)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
+  - **Bukti:** `2026_12_07_000001_create_office_settings_table.php`, `OfficeSetting.php`, `OfficeSettingPolicy.php`, `OfficeSettingFactory.php`, `OfficeSettingSeeder.php`, `OfficeSettingServiceInterface.php`, `OfficeSettingService.php`, `UpdateOfficeSettingRequest.php`, `AdminOfficeSettingController.php`, `routes/office/office.php`, `CheckoutService.php` (integrasi opsi `pickup` & `shipping_address_snapshot`), `pages/admin/office-settings/index.tsx`, `components/app-sidebar.tsx`, `AdminOfficeSettingTest.php`.
 
 ### Fase 2 — Katalog Produk, Kategori, & Promosi
 - [x] **Manajemen Kategori Head Office (CRUD, Hapus Massal, Ekspor Latar Belakang)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
@@ -125,9 +124,9 @@ Simbol: `✓` Lengkap • `~` Parsial/Hardcoded • `✗` Belum Ada • `N/A` Ti
 1. **Prioritas #1 — Penyelarasan Filter `payment_method = 'online'` di Admin Orders, Reports, & Dashboard**
    - **Alasan:** *Quick win* lintas-modul agar seluruh pesanan pembayaran online baru (`Midtrans` / `Mock`) muncul akurat pada filter, grafik, dan ekspor Admin.
    - **Referensi:** `PRD.md` Bab 3.9 • `TDD.md` Bab 4.5 (`AdminOrderService`, `AdminReportService`, `ExportOrderRequest`, `ExportAdminReportRequest`).
-2. **Prioritas #2 — Fondasi `office_settings`, Koordinat `user_addresses`, & Dimensi/Metadata Produk**
-   - **Alasan:** Prasyarat mutlak sebelum integrasi kurir real (Paxel/Lalamove/GoSend) dan filter katalog lanjutan. Mencakup tabel & CRUD `/admin/office-settings` (titik jemput + jam operasional), penambahan `province_name`/`latitude`/`longitude` di `user_addresses`, serta `sku`/`is_best_seller`/`length_cm`/`width_cm`/`height_cm` di `products`.
-   - **Referensi:** `PRD.md` Bab 3.1, 3.3, 3.5 • `TDD.md` Bab 1.3 A.1, 2.3 A.2, A.3, & B.2.
+2. **Prioritas #2 — Dimensi & Metadata Produk (`sku`, `is_best_seller`, `views_count`, `length_cm`/`width_cm`/`height_cm`)**
+   - **Alasan:** Prasyarat penting sebelum integrasi kalkulasi volumetrik kurir real (Paxel/Lalamove) dan filter katalog lanjutan (*Pilihan Kami* / terlaris). Fondasi koordinat `user_addresses` dan `office_settings` sudah tuntas 100% pada Fase 1.
+   - **Referensi:** `PRD.md` Bab 3.1 • `TDD.md` Bab 2.3 B.2.
 3. **Prioritas #3 — Modul Voucher Belanja Dinamis (`vouchers` & `voucher_usages`)**
    - **Alasan:** Mengganti konstan hardcoded `CheckoutService::VOUCHERS`, menambahkan Admin CRUD `/admin/vouchers`, input kode voucher di checkout, validasi kuota/periode/per-user, serta pengembalian kuota atomik saat batal/kedaluwarsa (bisa dikerjakan penuh tanpa menunggu approval Midtrans/kurir).
    - **Referensi:** `PRD.md` Bab 3.2 & 3.4 • `TDD.md` Bab 1.3 A.1 & 2.3 B.4.

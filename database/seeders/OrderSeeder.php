@@ -29,12 +29,15 @@ class OrderSeeder extends Seeder
                 'label' => 'Rumah',
                 'recipient_name' => $customer->name,
                 'phone' => '081288441122',
-                'full_address' => 'Jl. Cimanggu Permai Blok B2 No. 14',
-                'district' => 'Tanah Sareal',
-                'city' => 'Kota Bogor, Jawa Barat',
+                'province_name' => 'Jawa Barat',
+                'city_name' => 'Kota Bogor',
+                'district_name' => 'Tanah Sareal',
                 'postal_code' => '16164',
-                'courier_note' => 'Rumah pagar hijau dekat masjid Al-Ikhlas',
-                'is_primary' => true,
+                'full_address' => 'Jl. Cimanggu Permai Blok B2 No. 14',
+                'courier_notes' => 'Rumah pagar hijau dekat masjid Al-Ikhlas',
+                'latitude' => -6.5653412,
+                'longitude' => 106.7918456,
+                'is_default' => true,
             ]);
 
             UserAddress::query()->create([
@@ -42,12 +45,15 @@ class OrderSeeder extends Seeder
                 'label' => 'Kantor',
                 'recipient_name' => $customer->name,
                 'phone' => '081288441122',
-                'full_address' => 'Jl. Raya Pajajaran No. 45, Gedung Koperasi',
-                'district' => 'Bogor Tengah',
-                'city' => 'Kota Bogor, Jawa Barat',
+                'province_name' => 'Jawa Barat',
+                'city_name' => 'Kota Bogor',
+                'district_name' => 'Bogor Tengah',
                 'postal_code' => '16143',
-                'courier_note' => 'Titip di meja resepsionis lantai 1',
-                'is_primary' => false,
+                'full_address' => 'Jl. Raya Pajajaran No. 45, Gedung Koperasi',
+                'courier_notes' => 'Titip di meja resepsionis lantai 1',
+                'latitude' => -6.5978124,
+                'longitude' => 106.8063218,
+                'is_default' => false,
             ]);
         }
 
@@ -66,16 +72,19 @@ class OrderSeeder extends Seeder
             return;
         }
 
-        $primaryAddress = $customer->primaryAddress()->first();
+        $defaultAddress = $customer->defaultAddress()->first();
         $addressSnapshot = [
-            'label' => $primaryAddress?->label ?? 'Rumah',
-            'recipientName' => $primaryAddress?->recipient_name ?? $customer->name,
-            'phone' => $primaryAddress?->phone ?? '081288441122',
-            'fullAddress' => $primaryAddress?->full_address ?? 'Jl. Cimanggu Permai Blok B2 No. 14',
-            'district' => $primaryAddress?->district ?? 'Tanah Sareal',
-            'city' => $primaryAddress?->city ?? 'Kota Bogor, Jawa Barat',
-            'postalCode' => $primaryAddress?->postal_code ?? '16164',
-            'courierNote' => $primaryAddress?->courier_note,
+            'label' => $defaultAddress?->label ?? 'Rumah',
+            'recipientName' => $defaultAddress?->recipient_name ?? $customer->name,
+            'phone' => $defaultAddress?->phone ?? '081288441122',
+            'fullAddress' => $defaultAddress?->full_address ?? 'Jl. Cimanggu Permai Blok B2 No. 14',
+            'district' => $defaultAddress?->district_name ?? 'Tanah Sareal',
+            'city' => $defaultAddress?->city_name ?? 'Kota Bogor',
+            'provinceName' => $defaultAddress?->province_name ?? 'Jawa Barat',
+            'postalCode' => $defaultAddress?->postal_code ?? '16164',
+            'courierNote' => $defaultAddress?->courier_notes ?? '',
+            'latitude' => (float) ($defaultAddress?->latitude ?? -6.5653412),
+            'longitude' => (float) ($defaultAddress?->longitude ?? 106.7918456),
         ];
 
         $scenarios = [

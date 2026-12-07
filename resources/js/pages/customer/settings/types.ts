@@ -13,10 +13,13 @@ export interface CustomerAddress {
     label: string;
     recipientName: string;
     phone: string;
-    fullAddress: string;
-    district: string;
-    city: string;
+    provinceName: string;
+    cityName: string;
+    districtName: string;
     postalCode: string;
-    courierNote: string;
-    isPrimary: boolean;
+    fullAddress: string;
+    courierNotes: string;
+    latitude: number;
+    longitude: number;
+    isDefault: boolean;
 }

@@ -60,7 +60,7 @@ const DEFAULT_SHIPPING_OPTIONS: ShippingOption[] = [
         name: 'Ambil Sendiri di Koperasi',
         estimate: 'Siap diambil hari ini',
         price: 0,
-        description: 'Jl. Merdeka No. 22, Bogor Tengah',
+        description: 'Ambil langsung di gerai Head Office Kossuma',
     },
 ];
 
@@ -88,7 +88,7 @@ export default function CheckoutPage({
     };
     const isAuthenticated = Boolean(auth?.user);
     const defaultAddress =
-        addresses.find((address) => address.isPrimary) ?? addresses[0] ?? null;
+        addresses.find((address) => address.isDefault) ?? addresses[0] ?? null;
 
     const [selectedAddressId, setSelectedAddressId] = useState<string | null>(
         defaultAddress?.id ?? null,
@@ -347,7 +347,7 @@ export default function CheckoutPage({
                                         <span className="text-xs font-semibold text-[#7D3394]">
                                             {selectedAddress.label}
                                         </span>
-                                        {selectedAddress.isPrimary && (
+                                        {selectedAddress.isDefault && (
                                             <span className="rounded bg-[#F0E6F5] px-2 py-0.5 text-[10px] font-bold text-[#7D3394]">
                                                 Alamat Utama
                                             </span>
@@ -358,16 +358,17 @@ export default function CheckoutPage({
                                     </span>
                                     <p className="pt-0.5 text-xs leading-relaxed text-gray-700 sm:text-sm">
                                         {selectedAddress.fullAddress},{' '}
-                                        {selectedAddress.district},{' '}
-                                        {selectedAddress.city}
+                                        {selectedAddress.districtName},{' '}
+                                        {selectedAddress.cityName},{' '}
+                                        {selectedAddress.provinceName}
                                         {selectedAddress.postalCode
                                             ? ` ${selectedAddress.postalCode}`
                                             : ''}
                                     </p>
-                                    {selectedAddress.courierNote && (
+                                    {selectedAddress.courierNotes && (
                                         <span className="text-xs text-gray-500">
                                             Patokan:{' '}
-                                            {selectedAddress.courierNote}
+                                            {selectedAddress.courierNotes}
                                         </span>
                                     )}
                                 </div>
@@ -431,7 +432,7 @@ export default function CheckoutPage({
                                                     <div className="flex items-center justify-between">
                                                         <span className="text-xs font-bold text-[#7D3394]">
                                                             {addr.label}
-                                                            {addr.isPrimary
+                                                            {addr.isDefault
                                                                 ? ' • Utama'
                                                                 : ''}
                                                         </span>
@@ -444,7 +445,7 @@ export default function CheckoutPage({
                                                     </span>
                                                     <span className="line-clamp-2 text-xs text-gray-600">
                                                         {addr.fullAddress},{' '}
-                                                        {addr.district}
+                                                        {addr.districtName}
                                                     </span>
                                                 </button>
                                             );
