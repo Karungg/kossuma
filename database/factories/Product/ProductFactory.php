@@ -20,14 +20,19 @@ class ProductFactory extends Factory
             'category_id' => Category::factory(),
             'name' => $name,
             'slug' => Str::slug($name),
+            'sku' => strtoupper('KSM-'.fake()->unique()->bothify('###??')),
             'description' => fake()->paragraph(),
             'stock' => fake()->numberBetween(5, 50),
             'price' => $price,
             'original_price' => $price + 5000,
             'unit_label' => '1 Pack (Isi 10)',
             'weight_grams' => 250,
+            'length_cm' => 15,
+            'width_cm' => 12,
+            'height_cm' => 8,
             'is_preorder' => false,
             'preorder_days' => null,
+            'is_best_seller' => false,
             'composition' => 'Bahan pangan segar pilihan dengan bumbu rempah alami tanpa pengawet buatan.',
             'cooking_instructions' => [
                 'Diamkan di suhu ruang selama 10-15 menit sebelum digoreng atau dimasak.',
@@ -41,6 +46,7 @@ class ProductFactory extends Factory
                 ],
             ],
             'sold_count' => fake()->numberBetween(10, 500),
+            'views_count' => fake()->numberBetween(5, 250),
             'rating_avg' => 4.9,
             'reviews_count' => 3,
             'is_active' => true,
@@ -52,6 +58,13 @@ class ProductFactory extends Factory
         return $this->state(fn (): array => [
             'is_preorder' => true,
             'preorder_days' => $days,
+        ]);
+    }
+
+    public function bestSeller(): static
+    {
+        return $this->state(fn (): array => [
+            'is_best_seller' => true,
         ]);
     }
 
