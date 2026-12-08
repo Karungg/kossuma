@@ -103,6 +103,24 @@ class AdminOrderController extends Controller
         return back();
     }
 
+    public function bookCourier(Request $request, Order $order): RedirectResponse
+    {
+        Gate::authorize('manage', $order);
+        $admin = $this->requireUser($request);
+
+        $updatedOrder = $this->orderService->bookCourier(
+            admin: $admin,
+            order: $order,
+        );
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "Kurir untuk pesanan {$updatedOrder->order_number} berhasil dipesan (Resi: {$updatedOrder->tracking_number}).",
+        ]);
+
+        return back();
+    }
+
     public function ship(ShipOrderRequest $request, Order $order): RedirectResponse
     {
         Gate::authorize('manage', $order);

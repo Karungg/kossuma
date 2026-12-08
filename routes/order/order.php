@@ -16,6 +16,7 @@ Route::middleware('role:Admin')
                 Route::get('/{order}', 'show')->name('show');
                 Route::get('/{order}/invoice', 'invoice')->name('invoice');
                 Route::post('/{order}/confirm-payment', 'confirmPayment')->name('confirm-payment');
+                Route::post('/{order}/book-courier', 'bookCourier')->name('book-courier');
                 Route::post('/{order}/ship', 'ship')->name('ship');
                 Route::post('/{order}/tracking', 'storeTracking')->name('tracking');
                 Route::post('/{order}/complete', 'complete')->name('complete');
