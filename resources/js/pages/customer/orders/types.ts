@@ -66,8 +66,11 @@ export interface CustomerOrder {
     paymentStatus: string;
     paymentDueAtLabel: string | null;
     shippingMethod: string;
+    shippingProvider: string | null;
     shippingCourier: string;
+    shippingBookingId: string | null;
     trackingNumber: string | null;
+    trackingUrl: string | null;
     shippingAddress: OrderShippingAddress;
     subtotal: number;
     shippingFee: number;

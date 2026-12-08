@@ -18,6 +18,7 @@ import { useMemo, useRef, useState } from 'react';
 import { HomeLayout } from '@/layouts/home-layout';
 import { cart, home, login } from '@/routes';
 import { store as checkoutStore } from '@/routes/checkout';
+import { rates as calculateShippingRates } from '@/routes/checkout/shipping';
 import { validate as validateVoucher } from '@/routes/checkout/vouchers';
 import { index as customerSettingsIndex } from '@/routes/customer/settings';
 import type {
@@ -40,30 +41,6 @@ interface CheckoutPageProps {
     idempotencyKey?: string;
     paymentGateway?: PaymentGatewayConfig;
 }
-
-const DEFAULT_SHIPPING_OPTIONS: ShippingOption[] = [
-    {
-        id: 'sameday',
-        name: 'Kirim Hari yang Sama',
-        estimate: 'Tiba hari ini (3–6 jam)',
-        price: 12000,
-        description: 'Kurir koperasi menjaga suhu makanan tetap segar',
-    },
-    {
-        id: 'instant',
-        name: 'Kirim Instan',
-        estimate: 'Tiba dalam 1–2 jam',
-        price: 20000,
-        description: 'Pengantaran langsung ke alamat tujuan',
-    },
-    {
-        id: 'pickup',
-        name: 'Ambil Sendiri di Koperasi',
-        estimate: 'Siap diambil hari ini',
-        price: 0,
-        description: 'Ambil langsung di gerai Head Office Kossuma',
-    },
-];
 
 function readXsrfToken(): string {
     const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
@@ -106,7 +83,7 @@ export default function CheckoutPage({
     addresses = [],
     items = [],
     calculation: serverCalculation,
-    shippingOptions = DEFAULT_SHIPPING_OPTIONS,
+    shippingOptions = [],
     vouchers = [],
     serviceFee = 1000,
     idempotencyKey = '',
@@ -132,8 +109,14 @@ export default function CheckoutPage({
         defaultAddress?.id ?? null,
     );
     const [isAddressListOpen, setIsAddressListOpen] = useState(false);
+    const [shippingOptionsState, setShippingOptionsState] =
+        useState<ShippingOption[]>(shippingOptions);
+    const [isLoadingRates, setIsLoadingRates] = useState(false);
+    const [shippingRateError, setShippingRateError] = useState<string | null>(
+        null,
+    );
     const [selectedShippingId, setSelectedShippingId] = useState(
-        shippingOptions[0]?.id ?? 'sameday',
+        shippingOptions[0]?.id ?? 'pickup:store',
     );
     const [selectedVoucher, setSelectedVoucher] =
         useState<VoucherOption | null>(null);
@@ -148,11 +131,12 @@ export default function CheckoutPage({
     );
     const [note, setNote] = useState('');
     const submitLockRef = useRef(false);
+    const rateRequestIdRef = useRef(0);
 
     const form = useForm({
         idempotency_key: idempotencyKey,
         user_address_id: defaultAddress ? Number(defaultAddress.id) : null,
-        shipping_method: shippingOptions[0]?.id ?? 'sameday',
+        shipping_method: shippingOptions[0]?.id ?? 'pickup:store',
         voucher_code: null as string | null,
         payment_method: (paymentGateway.configured
             ? 'online'
@@ -166,9 +150,74 @@ export default function CheckoutPage({
         addresses.find((address) => address.id === selectedAddressId) ??
         defaultAddress;
     const selectedShipping =
-        shippingOptions.find((option) => option.id === selectedShippingId) ??
-        shippingOptions[0] ??
-        DEFAULT_SHIPPING_OPTIONS[0];
+        shippingOptionsState.find((option) => option.id === selectedShippingId) ??
+        shippingOptionsState[0] ??
+        null;
+
+    const handleSelectAddress = async (addressId: string) => {
+        setSelectedAddressId(addressId);
+        setIsAddressListOpen(false);
+
+        if (!isAuthenticated || items.length === 0) {
+            return;
+        }
+
+        const currentRequestId = ++rateRequestIdRef.current;
+        setIsLoadingRates(true);
+        setShippingRateError(null);
+
+        try {
+            const response = await fetch(calculateShippingRates.url(), {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-XSRF-TOKEN': readXsrfToken(),
+                },
+                body: JSON.stringify({
+                    user_address_id: Number(addressId),
+                }),
+            });
+
+            if (currentRequestId !== rateRequestIdRef.current) {
+                return;
+            }
+
+            if (!response.ok) {
+                setShippingRateError(
+                    'Gagal memuat tarif pengiriman terbaru. Anda tetap dapat memilih Ambil Sendiri di Koperasi.',
+                );
+                return;
+            }
+
+            const payload = (await response.json()) as {
+                shippingOptions?: ShippingOption[];
+            };
+
+            if (
+                Array.isArray(payload.shippingOptions) &&
+                payload.shippingOptions.length > 0
+            ) {
+                const nextOptions = payload.shippingOptions;
+                setShippingOptionsState(nextOptions);
+                setSelectedShippingId((prev) =>
+                    nextOptions.some((option) => option.id === prev)
+                        ? prev
+                        : nextOptions[0].id,
+                );
+            }
+        } catch {
+            if (currentRequestId === rateRequestIdRef.current) {
+                setShippingRateError(
+                    'Koneksi terganggu saat menghitung ongkos kirim. Silakan coba lagi.',
+                );
+            }
+        } finally {
+            if (currentRequestId === rateRequestIdRef.current) {
+                setIsLoadingRates(false);
+            }
+        }
+    };
 
     const calculation = useMemo(() => {
         const itemsSubtotal = items.reduce(
@@ -184,7 +233,8 @@ export default function CheckoutPage({
             0,
         );
         const originalItemsTotal = itemsSubtotal + productDiscount;
-        const shippingFee = items.length > 0 ? selectedShipping.price : 0;
+        const shippingFee =
+            items.length > 0 && selectedShipping ? selectedShipping.price : 0;
 
         const voucherDiscount = calculateVoucherOptionDiscount(
             selectedVoucher,
@@ -245,7 +295,10 @@ export default function CheckoutPage({
                 },
                 body: JSON.stringify({
                     voucher_code: normalizedCode,
-                    shipping_method: selectedShipping.id,
+                    shipping_method: selectedShipping?.id ?? 'pickup:store',
+                    user_address_id: selectedAddress
+                        ? Number(selectedAddress.id)
+                        : null,
                 }),
             });
 
@@ -284,7 +337,9 @@ export default function CheckoutPage({
         }
     };
 
-    const requiresAddress = selectedShipping.id !== 'pickup';
+    const requiresAddress = selectedShipping
+        ? selectedShipping.id !== 'pickup:store'
+        : true;
     const hasBlockingStockIssue = Boolean(
         serverCalculation?.hasBlockingSelectionIssue ||
             items.some((item) => item.exceedsStock),
@@ -292,6 +347,8 @@ export default function CheckoutPage({
     const canSubmit =
         isAuthenticated &&
         items.length > 0 &&
+        Boolean(selectedShipping) &&
+        !isLoadingRates &&
         !hasBlockingStockIssue &&
         (!requiresAddress || Boolean(selectedAddress)) &&
         (paymentMethod === 'cod' || paymentGateway.configured) &&
@@ -302,7 +359,7 @@ export default function CheckoutPage({
     );
 
     const handlePayNow = () => {
-        if (!canSubmit || submitLockRef.current) {
+        if (!canSubmit || !selectedShipping || submitLockRef.current) {
             return;
         }
 
@@ -523,11 +580,8 @@ export default function CheckoutPage({
                                                     key={addr.id}
                                                     type="button"
                                                     onClick={() => {
-                                                        setSelectedAddressId(
+                                                        void handleSelectAddress(
                                                             addr.id,
-                                                        );
-                                                        setIsAddressListOpen(
-                                                            false,
                                                         );
                                                     }}
                                                     className={`flex cursor-pointer flex-col gap-1 rounded-xl border p-3 text-left ${
@@ -678,53 +732,100 @@ export default function CheckoutPage({
                                     </div>
 
                                     <div className="flex flex-col gap-2.5 border-t border-gray-100 pt-4">
-                                        <div className="flex items-center gap-2">
-                                            <Truck className="h-4 w-4 text-[#7D3394]" />
-                                            <span className="text-sm font-bold text-gray-900">
-                                                Pilih Metode Pengiriman
-                                            </span>
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2">
+                                                <Truck className="h-4 w-4 text-[#7D3394]" />
+                                                <span className="text-sm font-bold text-gray-900">
+                                                    Pilih Metode Pengiriman
+                                                </span>
+                                            </div>
+                                            {isLoadingRates && (
+                                                <span className="inline-flex items-center gap-1.5 text-xs text-gray-500">
+                                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7D3394]" />
+                                                    <span>
+                                                        Menghitung ongkos kirim...
+                                                    </span>
+                                                </span>
+                                            )}
                                         </div>
 
-                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                            {shippingOptions.map((opt) => {
-                                                const isSelected =
-                                                    opt.id ===
-                                                    selectedShippingId;
-                                                return (
-                                                    <button
-                                                        key={opt.id}
-                                                        type="button"
-                                                        data-test={`shipping-option-${opt.id}`}
-                                                        onClick={() =>
-                                                            setSelectedShippingId(
-                                                                opt.id,
-                                                            )
-                                                        }
-                                                        className={`flex cursor-pointer flex-col justify-between gap-2 rounded-xl border p-3.5 text-left ${
-                                                            isSelected
-                                                                ? 'border-[#7D3394] bg-[#F0E6F5]/40'
-                                                                : 'border-gray-200 bg-white'
-                                                        }`}
-                                                    >
-                                                        <div className="flex flex-col gap-0.5">
-                                                            <span className="text-xs font-bold text-gray-900 sm:text-sm">
-                                                                {opt.name}
-                                                            </span>
-                                                            <span className="text-[11px] text-gray-500">
-                                                                {opt.estimate}
-                                                            </span>
-                                                        </div>
-                                                        <span className="text-xs font-extrabold text-[#7D3394] sm:text-sm">
-                                                            {opt.price === 0
-                                                                ? 'Gratis'
-                                                                : formatRupiah(
-                                                                      opt.price,
-                                                                  )}
-                                                        </span>
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
+                                        {shippingRateError && (
+                                            <p className="text-xs text-amber-700">
+                                                {shippingRateError}
+                                            </p>
+                                        )}
+
+                                        {isLoadingRates ? (
+                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                                {[0, 1, 2].map((index) => (
+                                                    <div
+                                                        key={index}
+                                                        className="h-24 animate-pulse rounded-xl bg-gray-100"
+                                                    />
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                                {shippingOptionsState.map(
+                                                    (opt) => {
+                                                        const isSelected =
+                                                            opt.id ===
+                                                            selectedShipping?.id;
+                                                        return (
+                                                            <button
+                                                                key={opt.id}
+                                                                type="button"
+                                                                data-test={`shipping-option-${opt.id}`}
+                                                                onClick={() =>
+                                                                    setSelectedShippingId(
+                                                                        opt.id,
+                                                                    )
+                                                                }
+                                                                className={`flex cursor-pointer flex-col justify-between gap-2 rounded-xl border p-3.5 text-left ${
+                                                                    isSelected
+                                                                        ? 'border-[#7D3394] bg-[#F0E6F5]/40'
+                                                                        : 'border-gray-200 bg-white'
+                                                                }`}
+                                                            >
+                                                                <div className="flex flex-col gap-0.5">
+                                                                    <span className="text-xs font-bold text-gray-900 sm:text-sm">
+                                                                        {
+                                                                            opt.name
+                                                                        }
+                                                                    </span>
+                                                                    <span className="text-[11px] text-gray-500">
+                                                                        {
+                                                                            opt.estimate
+                                                                        }
+                                                                        {typeof opt.distanceKm ===
+                                                                            'number' &&
+                                                                        opt.distanceKm >
+                                                                            0
+                                                                            ? ` • ${opt.distanceKm} km`
+                                                                            : ''}
+                                                                    </span>
+                                                                    {opt.description && (
+                                                                        <span className="line-clamp-2 pt-0.5 text-[11px] text-gray-400">
+                                                                            {
+                                                                                opt.description
+                                                                            }
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                                <span className="text-xs font-extrabold text-[#7D3394] tabular-nums sm:text-sm">
+                                                                    {opt.price ===
+                                                                    0
+                                                                        ? 'Gratis'
+                                                                        : formatRupiah(
+                                                                              opt.price,
+                                                                          )}
+                                                                </span>
+                                                            </button>
+                                                        );
+                                                    },
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                 </>
                             )}
