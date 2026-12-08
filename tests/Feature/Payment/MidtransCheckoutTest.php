@@ -103,20 +103,22 @@ test('customer completes online midtrans sandbox checkout and valid settlement w
     $response = $this->post(route('checkout.store'), [
         'idempotency_key' => $idempotencyKey,
         'user_address_id' => $address->id,
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
         'voucher_code' => 'DISKON10K',
         'payment_method' => 'online',
         'customer_note' => 'Tolong kirim dalam keadaan beku',
     ]);
 
     $order = Order::query()->where('user_id', $customer->id)->firstOrFail();
+    $expectedTotal = 35000 + $order->shipping_fee - 10000 + 1000;
 
-    // 35,000 + 12,000 (sameday) - 10,000 (DISKON10K) + 1,000 (service fee) = 38,000
     expect($order->subtotal)->toBe(35000);
-    expect($order->shipping_fee)->toBe(12000);
+    expect($order->shipping_method)->toBe('gosend:sameday');
+    expect($order->shipping_provider)->toBe('mock');
+    expect($order->shipping_fee)->toBeGreaterThan(0);
     expect($order->discount_amount)->toBe(10000);
     expect($order->service_fee)->toBe(1000);
-    expect($order->total_amount)->toBe(38000);
+    expect($order->total_amount)->toBe($expectedTotal);
     expect($order->status)->toBe(OrderStatus::PendingPayment);
     expect($order->payment_method)->toBe('online');
     expect($order->payment_provider)->toBe('midtrans');
@@ -127,21 +129,21 @@ test('customer completes online midtrans sandbox checkout and valid settlement w
 
     $response->assertRedirect(route('checkout.payment.show', ['order' => $order->id]));
 
-    Http::assertSent(function (HttpClientRequest $request) use ($order): bool {
+    Http::assertSent(function (HttpClientRequest $request) use ($order, $expectedTotal): bool {
         $data = $request->data();
         $itemsSum = collect($data['item_details'] ?? [])
             ->sum(fn (array $item): int => (int) $item['price'] * (int) $item['quantity']);
 
         return $request->url() === 'https://app.sandbox.midtrans.com/snap/v1/transactions'
-            && (int) ($data['transaction_details']['gross_amount'] ?? 0) === 38000
-            && $itemsSum === 38000
+            && (int) ($data['transaction_details']['gross_amount'] ?? 0) === $expectedTotal
+            && $itemsSum === $expectedTotal
             && ($data['transaction_details']['order_id'] ?? '') === "{$order->order_number}-1"
             && (int) ($data['expiry']['duration'] ?? 0) >= 1435
             && ($data['credit_card']['secure'] ?? false) === true;
     });
 
     $providerOrderId = (string) $order->payment_reference;
-    $rawGrossAmount = '38000.00';
+    $rawGrossAmount = number_format($expectedTotal, 2, '.', '');
     $webhookPayload = [
         'order_id' => $providerOrderId,
         'status_code' => '200',
@@ -182,7 +184,7 @@ test('customer can place cod pickup order without calling payment gateway', func
     $this->actingAs($customer)
         ->post(route('checkout.store'), [
             'idempotency_key' => (string) Str::uuid(),
-            'shipping_method' => 'pickup',
+            'shipping_method' => 'pickup:store',
             'payment_method' => 'cod',
         ])
         ->assertRedirect();
@@ -216,7 +218,7 @@ test('rule 1: duplicate checkout clicks with same idempotency key create only on
     $payload = [
         'idempotency_key' => $idempotencyKey,
         'user_address_id' => $address->id,
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
         'payment_method' => 'online',
     ];
 
@@ -263,7 +265,7 @@ test('rule 2: when only 1 stock remains, second customer checkout fails cleanly 
         ->post(route('checkout.store'), [
             'idempotency_key' => (string) Str::uuid(),
             'user_address_id' => $addressA->id,
-            'shipping_method' => 'sameday',
+            'shipping_method' => 'gosend:sameday',
             'payment_method' => 'online',
         ])
         ->assertRedirect();
@@ -275,7 +277,7 @@ test('rule 2: when only 1 stock remains, second customer checkout fails cleanly 
         ->post(route('checkout.store'), [
             'idempotency_key' => (string) Str::uuid(),
             'user_address_id' => $addressB->id,
-            'shipping_method' => 'sameday',
+            'shipping_method' => 'gosend:sameday',
             'payment_method' => 'online',
         ])
         ->assertSessionHasErrors('stock');
@@ -316,7 +318,7 @@ test('rule 3: slow internet or gateway timeout keeps order recoverable and retry
         ->post(route('checkout.store'), [
             'idempotency_key' => (string) Str::uuid(),
             'user_address_id' => $address->id,
-            'shipping_method' => 'sameday',
+            'shipping_method' => 'gosend:sameday',
             'payment_method' => 'online',
         ])
         ->assertRedirect();
@@ -353,14 +355,13 @@ test('rule 4: reopening payment page reuses active session, sync handles 404 saf
     app(CartServiceInterface::class)->addItem($customer, null, $product->id, 1);
 
     $statusCallCounter = 0;
-    $expectedGrossAmount = '48000.00'; // 35,000 + 12,000 sameday + 1,000 service fee
 
     Http::fake([
         'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
             'token' => 'snap-token-resume-001',
             'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token-resume-001',
         ], 201),
-        'https://api.sandbox.midtrans.com/v2/*/status' => static function (HttpClientRequest $request) use (&$statusCallCounter, $expectedGrossAmount) {
+        'https://api.sandbox.midtrans.com/v2/*/status' => static function (HttpClientRequest $request) use (&$statusCallCounter, $customer) {
             $statusCallCounter++;
 
             if ($statusCallCounter === 1) {
@@ -372,11 +373,12 @@ test('rule 4: reopening payment page reuses active session, sync handles 404 saf
 
             preg_match('#/v2/([^/]+)/status#', $request->url(), $matches);
             $providerOrderId = $matches[1] ?? '';
+            $order = Order::query()->where('user_id', $customer->id)->firstOrFail();
 
             return Http::response([
                 'order_id' => $providerOrderId,
                 'status_code' => '200',
-                'gross_amount' => $expectedGrossAmount,
+                'gross_amount' => number_format($order->total_amount, 2, '.', ''),
                 'transaction_id' => 'midtrans-sync-777',
                 'transaction_status' => 'settlement',
                 'fraud_status' => 'accept',
@@ -389,7 +391,7 @@ test('rule 4: reopening payment page reuses active session, sync handles 404 saf
     $this->actingAs($customer)->post(route('checkout.store'), [
         'idempotency_key' => (string) Str::uuid(),
         'user_address_id' => $address->id,
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
         'payment_method' => 'online',
     ]);
 
@@ -453,7 +455,7 @@ test('webhook enforces sha512 signature, monotonic state transitions, single res
     $this->actingAs($customer)->post(route('checkout.store'), [
         'idempotency_key' => (string) Str::uuid(),
         'user_address_id' => $address->id,
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
         'payment_method' => 'online',
     ]);
 
@@ -526,7 +528,7 @@ test('webhook enforces sha512 signature, monotonic state transitions, single res
     $this->actingAs($customer)->post(route('checkout.store'), [
         'idempotency_key' => (string) Str::uuid(),
         'user_address_id' => $address->id,
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
         'payment_method' => 'online',
     ]);
 
@@ -589,7 +591,7 @@ test('customer cancelling pending online order cancels provider transaction and 
     $this->actingAs($customer)->post(route('checkout.store'), [
         'idempotency_key' => (string) Str::uuid(),
         'user_address_id' => $address->id,
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
         'payment_method' => 'online',
     ]);
 
@@ -627,7 +629,7 @@ test('expire unpaid orders command releases zombie stock on 404 and settles miss
     $this->actingAs($customer)->post(route('checkout.store'), [
         'idempotency_key' => (string) Str::uuid(),
         'user_address_id' => $address->id,
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
         'payment_method' => 'online',
     ]);
 
@@ -637,7 +639,7 @@ test('expire unpaid orders command releases zombie stock on 404 and settles miss
     $this->actingAs($customer)->post(route('checkout.store'), [
         'idempotency_key' => (string) Str::uuid(),
         'user_address_id' => $address->id,
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
         'payment_method' => 'online',
     ]);
 

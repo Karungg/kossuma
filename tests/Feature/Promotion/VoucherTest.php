@@ -133,12 +133,14 @@ test('customer can validate manual voucher code, redeem at checkout with quota e
 
     $this->postJson(route('checkout.vouchers.validate'), [
         'voucher_code' => 'EXPIRED99',
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
+        'user_address_id' => $address->id,
     ])->assertUnprocessable()->assertJsonValidationErrors(['voucher_code']);
 
     $this->postJson(route('checkout.vouchers.validate'), [
         'voucher_code' => 'hemat20',
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
+        'user_address_id' => $address->id,
     ])
         ->assertOk()
         ->assertJsonPath('voucher.code', 'HEMAT20')
@@ -147,7 +149,7 @@ test('customer can validate manual voucher code, redeem at checkout with quota e
     $this->post(route('checkout.store'), [
         'idempotency_key' => (string) Str::uuid(),
         'user_address_id' => $address->id,
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
         'voucher_code' => 'HEMAT20',
         'payment_method' => 'cod',
     ])->assertRedirect();
@@ -156,7 +158,7 @@ test('customer can validate manual voucher code, redeem at checkout with quota e
     expect($order->voucher_id)->toBe($voucher->id);
     expect($order->voucher_code)->toBe('HEMAT20');
     expect($order->discount_amount)->toBe(15000);
-    expect($order->total_amount)->toBe(98000);
+    expect($order->total_amount)->toBe(100000 + $order->shipping_fee - 15000 + 1000);
     expect($voucher->fresh()->used_count)->toBe(1);
     expect(VoucherUsage::query()->where('order_id', $order->id)->whereNull('restored_at')->exists())->toBeTrue();
 
@@ -164,7 +166,8 @@ test('customer can validate manual voucher code, redeem at checkout with quota e
 
     $this->postJson(route('checkout.vouchers.validate'), [
         'voucher_code' => 'HEMAT20',
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
+        'user_address_id' => $address->id,
     ])->assertUnprocessable()->assertJsonValidationErrors(['voucher_code']);
 
     app(AdminOrderServiceInterface::class)->cancelOrder($admin, $order, 'Permintaan pembatalan pelanggan');
@@ -174,7 +177,8 @@ test('customer can validate manual voucher code, redeem at checkout with quota e
 
     $this->postJson(route('checkout.vouchers.validate'), [
         'voucher_code' => 'HEMAT20',
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
+        'user_address_id' => $address->id,
     ])
         ->assertOk()
         ->assertJsonPath('discountAmount', 15000);

@@ -47,7 +47,7 @@ test('mock payment gateway completes local checkout and handles paid, failed, an
         ->post(route('checkout.store'), [
             'idempotency_key' => (string) Str::uuid(),
             'user_address_id' => $address->id,
-            'shipping_method' => 'sameday',
+            'shipping_method' => 'gosend:sameday',
             'payment_method' => 'online',
         ])
         ->assertRedirect();
@@ -85,7 +85,7 @@ test('mock payment gateway completes local checkout and handles paid, failed, an
         ->post(route('checkout.store'), [
             'idempotency_key' => (string) Str::uuid(),
             'user_address_id' => $address->id,
-            'shipping_method' => 'sameday',
+            'shipping_method' => 'gosend:sameday',
             'payment_method' => 'online',
         ])
         ->assertRedirect();
@@ -128,14 +128,18 @@ test('zero-downtime cutover: existing midtrans order keeps using midtrans driver
             'token' => 'snap-token-cutover-old',
             'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token-cutover-old',
         ], 201),
-        'https://api.sandbox.midtrans.com/v2/*/status' => Http::response([
-            'status_code' => '200',
-            'gross_amount' => '38000.00',
-            'transaction_id' => 'midtrans-cutover-tx-1',
-            'transaction_status' => 'settlement',
-            'fraud_status' => 'accept',
-            'payment_type' => 'qris',
-        ], 200),
+        'https://api.sandbox.midtrans.com/v2/*/status' => static function () use ($customer) {
+            $order = Order::query()->where('user_id', $customer->id)->orderBy('id')->firstOrFail();
+
+            return Http::response([
+                'status_code' => '200',
+                'gross_amount' => number_format($order->total_amount, 2, '.', ''),
+                'transaction_id' => 'midtrans-cutover-tx-1',
+                'transaction_status' => 'settlement',
+                'fraud_status' => 'accept',
+                'payment_type' => 'qris',
+            ], 200);
+        },
     ]);
 
     // Order #1 created while default gateway is Midtrans
@@ -143,7 +147,7 @@ test('zero-downtime cutover: existing midtrans order keeps using midtrans driver
     $this->actingAs($customer)->post(route('checkout.store'), [
         'idempotency_key' => (string) Str::uuid(),
         'user_address_id' => $address->id,
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
         'payment_method' => 'online',
     ]);
 
@@ -158,7 +162,7 @@ test('zero-downtime cutover: existing midtrans order keeps using midtrans driver
     $this->actingAs($customer)->post(route('checkout.store'), [
         'idempotency_key' => (string) Str::uuid(),
         'user_address_id' => $address->id,
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
         'payment_method' => 'online',
     ]);
 
@@ -191,7 +195,7 @@ test('mock payment gateway and simulation endpoint are strictly forbidden in pro
     $this->actingAs($customer)->post(route('checkout.store'), [
         'idempotency_key' => (string) Str::uuid(),
         'user_address_id' => $address->id,
-        'shipping_method' => 'sameday',
+        'shipping_method' => 'gosend:sameday',
         'payment_method' => 'online',
     ]);
 
