@@ -20,6 +20,7 @@ use App\Contracts\Promotion\ScheduledDiscountServiceInterface;
 use App\Contracts\Promotion\VoucherServiceInterface;
 use App\Contracts\Report\AdminReportServiceInterface;
 use App\Contracts\Review\AdminReviewServiceInterface;
+use App\Contracts\Shipping\ShippingServiceInterface;
 use App\Listeners\Cart\MergeGuestCartOnLogin;
 use App\Services\Cart\CartService;
 use App\Services\Category\CategoryService;
@@ -40,6 +41,8 @@ use App\Services\Promotion\ScheduledDiscountService;
 use App\Services\Promotion\VoucherService;
 use App\Services\Report\AdminReportService;
 use App\Services\Review\AdminReviewService;
+use App\Services\Shipping\ShippingGatewayManager;
+use App\Services\Shipping\ShippingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Date;
@@ -74,6 +77,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(PricingEngineServiceInterface::class, PricingEngineService::class);
         $this->app->bind(ProductServiceInterface::class, ProductService::class);
         $this->app->bind(ScheduledDiscountServiceInterface::class, ScheduledDiscountService::class);
+        $this->app->singleton(ShippingGatewayManager::class);
+        $this->app->bind(ShippingServiceInterface::class, ShippingService::class);
         $this->app->bind(VoucherServiceInterface::class, VoucherService::class);
     }
 
