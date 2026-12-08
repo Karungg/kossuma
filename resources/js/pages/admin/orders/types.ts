@@ -168,8 +168,11 @@ export type AdminOrderDetail = {
     cancelledAtLabel: string | null;
     createdAtLabel: string;
     shippingMethod: string;
+    shippingProvider: string | null;
     shippingCourier: string;
+    shippingBookingId: string | null;
     trackingNumber: string | null;
+    trackingUrl: string | null;
     shippingAddress: {
         label: string;
         recipientName: string;
@@ -215,6 +218,7 @@ export type AdminOrderDetail = {
     internalNotes: AdminOrderInternalNote[];
     actions: {
         canConfirmPayment: boolean;
+        canBookCourier: boolean;
         canShip: boolean;
         canAddTracking: boolean;
         canComplete: boolean;

@@ -2,7 +2,9 @@ import { useForm } from '@inertiajs/react';
 import {
     CheckCircle2,
     CreditCard,
+    Loader2,
     MapPinPlus,
+    Send,
     Truck,
     XCircle,
 } from 'lucide-react';
@@ -17,6 +19,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import {
+    bookCourier,
     cancel,
     complete,
     confirmPayment,
@@ -43,6 +46,7 @@ export function OrderActionsCard({ order, couriers }: Props) {
     >(null);
 
     const paymentForm = useForm({ note: '' });
+    const bookCourierForm = useForm({});
     const shipForm = useForm({
         shipping_courier: order.shippingCourier || 'Kurir Koperasi Kossuma',
         tracking_number: order.trackingNumber ?? '',
@@ -59,6 +63,7 @@ export function OrderActionsCard({ order, couriers }: Props) {
     const { actions } = order;
     const hasAnyAction =
         actions.canConfirmPayment ||
+        actions.canBookCourier ||
         actions.canShip ||
         actions.canAddTracking ||
         actions.canComplete ||
@@ -96,6 +101,34 @@ export function OrderActionsCard({ order, couriers }: Props) {
                             </button>
                         )}
 
+                        {actions.canBookCourier && (
+                            <button
+                                type="button"
+                                disabled={bookCourierForm.processing}
+                                onClick={() => {
+                                    bookCourierForm.post(
+                                        bookCourier.url(order.id),
+                                        {
+                                            preserveScroll: true,
+                                        },
+                                    );
+                                }}
+                                data-test="admin-book-courier-trigger"
+                                className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#7D3394] px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                {bookCourierForm.processing ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                    <Send className="h-4 w-4" />
+                                )}
+                                <span>
+                                    {bookCourierForm.processing
+                                        ? 'Memesan Kurir...'
+                                        : 'Panggil Kurir'}
+                                </span>
+                            </button>
+                        )}
+
                         {actions.canShip && (
                             <button
                                 type="button"
@@ -111,13 +144,17 @@ export function OrderActionsCard({ order, couriers }: Props) {
                                     setActiveModal('ship');
                                 }}
                                 data-test="admin-ship-order-trigger"
-                                className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#7D3394] px-4 text-sm font-bold text-white"
+                                className={`inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold ${
+                                    actions.canBookCourier
+                                        ? 'bg-gray-100 text-gray-800'
+                                        : 'bg-[#7D3394] text-white'
+                                }`}
                             >
                                 <Truck className="h-4 w-4" />
                                 <span>
                                     {order.status === 'shipped'
                                         ? 'Perbarui Kurir & Resi'
-                                        : 'Input Resi & Kirim Pesanan'}
+                                        : 'Input Resi Manual'}
                                 </span>
                             </button>
                         )}
