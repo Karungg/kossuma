@@ -440,8 +440,11 @@ class CustomerOrderService implements CustomerOrderServiceInterface
                 ? $this->formatIndonesianDate($order->payment_due_at, true)
                 : null,
             'shippingMethod' => $order->shipping_method,
+            'shippingProvider' => $order->shipping_provider,
             'shippingCourier' => $order->shipping_courier ?? 'Kurir Koperasi Kossuma',
+            'shippingBookingId' => $order->shipping_booking_id,
             'trackingNumber' => $order->tracking_number,
+            'trackingUrl' => $order->tracking_url,
             'shippingAddress' => [
                 'label' => (string) ($order->shipping_address_snapshot['label'] ?? 'Alamat'),
                 'recipientName' => (string) ($order->shipping_address_snapshot['recipientName'] ?? ''),

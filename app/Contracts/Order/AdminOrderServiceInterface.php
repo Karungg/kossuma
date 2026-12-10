@@ -46,6 +46,8 @@ interface AdminOrderServiceInterface
 
     public function confirmPayment(User $admin, Order $order, ?string $note = null): Order;
 
+    public function bookCourier(User $admin, Order $order): Order;
+
     public function shipOrder(
         User $admin,
         Order $order,

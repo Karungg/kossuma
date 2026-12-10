@@ -15,6 +15,7 @@ class ValidateVoucherRequest extends FormRequest
     {
         $this->merge([
             'voucher_code' => is_string($this->input('voucher_code')) ? strtoupper(trim($this->input('voucher_code'))) : '',
+            'shipping_method' => is_string($this->input('shipping_method')) ? strtolower(trim($this->input('shipping_method'))) : '',
         ]);
     }
 
@@ -25,7 +26,8 @@ class ValidateVoucherRequest extends FormRequest
     {
         return [
             'voucher_code' => ['required', 'string', 'max:40'],
-            'shipping_method' => ['required', 'string', 'in:sameday,instant,pickup'],
+            'shipping_method' => ['required', 'string', 'max:60', 'regex:/^[a-z0-9_]+:[a-z0-9_-]+$/'],
+            'user_address_id' => ['nullable', 'integer'],
         ];
     }
 
@@ -36,7 +38,7 @@ class ValidateVoucherRequest extends FormRequest
     {
         return [
             'voucher_code.required' => 'Masukkan kode voucher terlebih dahulu.',
-            'shipping_method.in' => 'Metode pengiriman tidak valid.',
+            'shipping_method.regex' => 'Metode pengiriman tidak valid.',
         ];
     }
 }

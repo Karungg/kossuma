@@ -1,4 +1,4 @@
-import { Check, Copy, MapPin, Truck } from 'lucide-react';
+import { Check, Copy, ExternalLink, MapPin, Truck } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -56,12 +56,21 @@ export function OrderTrackingDialog({
                                 <div className="flex items-center gap-2 text-gray-700">
                                     <Truck className="h-4 w-4 text-[#7D3394]" />
                                     <span className="font-semibold text-gray-900">
-                                        {order.shippingMethod}
+                                        {order.shippingCourier}
                                     </span>
                                 </div>
-                                <span className="text-xs text-gray-500">
-                                    {order.shippingCourier}
-                                </span>
+                                {order.trackingUrl && (
+                                    <a
+                                        href={order.trackingUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        data-test="customer-live-tracking-link"
+                                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-[#F0E6F5] px-2.5 py-1 text-xs font-semibold text-[#7D3394]"
+                                    >
+                                        <ExternalLink className="h-3.5 w-3.5" />
+                                        <span>Lacak Kurir Secara Langsung</span>
+                                    </a>
+                                )}
                             </div>
 
                             {order.trackingNumber && (

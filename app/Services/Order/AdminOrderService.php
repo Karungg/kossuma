@@ -4,6 +4,7 @@ namespace App\Services\Order;
 
 use App\Contracts\Order\AdminOrderServiceInterface;
 use App\Contracts\Payment\CheckoutServiceInterface;
+use App\Contracts\Shipping\ShippingServiceInterface;
 use App\Enums\Order\OrderStatus;
 use App\Models\Order\Order;
 use App\Models\Order\OrderInternalNote;
@@ -12,6 +13,7 @@ use App\Models\Order\OrderStatusHistory;
 use App\Models\Product\Product;
 use App\Models\Product\ProductReview;
 use App\Models\User;
+use App\Services\Shipping\ShippingService;
 use DateTimeInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,6 +33,7 @@ class AdminOrderService implements AdminOrderServiceInterface
 
     public function __construct(
         public readonly CheckoutServiceInterface $checkoutService,
+        public readonly ShippingServiceInterface $shippingService,
     ) {}
 
     public function getPaginated(array $filters = [], int $perPage = 15): LengthAwarePaginator
@@ -250,8 +253,11 @@ class AdminOrderService implements AdminOrderServiceInterface
             'cancelledAtLabel' => $this->formatIndonesianDate($order->cancelled_at, true) ?: null,
             'createdAtLabel' => $this->formatIndonesianDate($order->created_at, true),
             'shippingMethod' => $order->shipping_method,
+            'shippingProvider' => $order->shipping_provider,
             'shippingCourier' => $order->shipping_courier ?? 'Kurir Koperasi Kossuma',
+            'shippingBookingId' => $order->shipping_booking_id,
             'trackingNumber' => $order->tracking_number,
+            'trackingUrl' => $order->tracking_url,
             'shippingAddress' => $address,
             'subtotal' => $order->subtotal,
             'shippingFee' => $order->shipping_fee,
@@ -280,6 +286,9 @@ class AdminOrderService implements AdminOrderServiceInterface
             'internalNotes' => $internalNotes,
             'actions' => [
                 'canConfirmPayment' => $order->status === OrderStatus::PendingPayment,
+                'canBookCourier' => $order->status === OrderStatus::Processing
+                    && strtolower(trim($order->shipping_method)) !== ShippingService::PICKUP_METHOD_ID
+                    && ($order->shipping_booking_id === null || trim($order->shipping_booking_id) === ''),
                 'canShip' => in_array($order->status, [OrderStatus::Processing, OrderStatus::Shipped], true),
                 'canAddTracking' => in_array($order->status, [OrderStatus::Processing, OrderStatus::Shipped], true),
                 'canComplete' => $order->status === OrderStatus::Shipped,
@@ -310,6 +319,46 @@ class AdminOrderService implements AdminOrderServiceInterface
                 'status' => OrderStatus::Processing->value,
                 'title' => 'Pembayaran dikonfirmasi oleh Admin Kossuma',
                 'description' => $cleanNote !== '' ? $cleanNote : 'Pembayaran telah diverifikasi dan pesanan sedang disiapkan oleh tim Kossuma Bogor.',
+                'location' => 'Kossuma Bogor',
+                'actor_type' => 'admin',
+                'actor_id' => $admin->id,
+                'occurred_at' => $now,
+            ]);
+
+            return $order->fresh() ?? $order;
+        });
+    }
+
+    public function bookCourier(User $admin, Order $order): Order
+    {
+        if ($order->status !== OrderStatus::Processing) {
+            throw ValidationException::withMessages([
+                'order' => 'Pemanggilan kurir hanya dapat dilakukan untuk pesanan berstatus Diproses.',
+            ]);
+        }
+
+        $booking = $this->shippingService->bookCourierForOrder($order);
+
+        return DB::transaction(function () use ($admin, $order, $booking): Order {
+            $now = now();
+            $courierLabel = $booking->courierName !== ''
+                ? $booking->courierName
+                : ($order->shipping_courier ?? 'Kurir Ekspedisi');
+
+            $order->forceFill([
+                'status' => OrderStatus::Shipped,
+                'shipping_provider' => $booking->provider,
+                'shipping_booking_id' => $booking->bookingId,
+                'tracking_number' => $booking->trackingNumber,
+                'tracking_url' => $booking->trackingUrl,
+                'shipping_courier' => $courierLabel,
+                'shipped_at' => $order->shipped_at ?? $now,
+            ])->save();
+
+            $order->statusHistories()->create([
+                'status' => OrderStatus::Shipped->value,
+                'title' => 'Kurir berhasil dipesan oleh Admin Kossuma',
+                'description' => "Booking {$booking->bookingId} dibuat melalui {$courierLabel}. Nomor resi: {$booking->trackingNumber}.",
                 'location' => 'Kossuma Bogor',
                 'actor_type' => 'admin',
                 'actor_id' => $admin->id,
@@ -436,6 +485,7 @@ class AdminOrderService implements AdminOrderServiceInterface
             $cleanReason = trim($reason);
 
             $this->checkoutService->restoreOrderStockOnce($order);
+            $this->shippingService->cancelCourierBookingIfPresent($order);
 
             $order->forceFill([
                 'status' => OrderStatus::Cancelled,
@@ -675,8 +725,10 @@ class AdminOrderService implements AdminOrderServiceInterface
         $info = is_array($matched) ? $matched : $fallback;
         $trackingNumber = $order->tracking_number;
 
-        $trackingUrl = null;
-        if (is_string($info['tracking_url'] ?? null) && $info['tracking_url'] !== '') {
+        $trackingUrl = is_string($order->tracking_url) && trim($order->tracking_url) !== ''
+            ? trim($order->tracking_url)
+            : null;
+        if ($trackingUrl === null && is_string($info['tracking_url'] ?? null) && $info['tracking_url'] !== '') {
             $trackingUrl = str_replace(
                 '{tracking_number}',
                 rawurlencode((string) ($trackingNumber ?? '')),

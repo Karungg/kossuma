@@ -41,10 +41,16 @@ export interface CheckoutCalculation {
 
 export interface ShippingOption {
     id: string;
+    provider: string;
+    courierCode: string;
+    serviceCode: string;
     name: string;
+    courier: string;
     estimate: string;
     price: number;
     description: string;
+    distanceKm?: number | null;
+    isSimulated?: boolean;
 }
 
 export interface VoucherOption {

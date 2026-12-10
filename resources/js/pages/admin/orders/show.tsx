@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import {
     ArrowLeft,
     Download,
+    ExternalLink,
     MapPin,
     MessageSquareText,
     Receipt,
@@ -49,6 +50,10 @@ function actorLabel(actorType: string, actorName: string | null): string {
 
     if (actorType === 'customer') {
         return actorName ? `Pembeli: ${actorName}` : 'Pembeli';
+    }
+
+    if (actorType === 'courier') {
+        return 'Kurir Ekspedisi';
     }
 
     return 'Sistem Kossuma';
@@ -267,13 +272,30 @@ export default function AdminOrderShow({ order, couriers }: Props) {
                                         Metode &amp; Ekspedisi
                                     </span>
                                     <span className="font-semibold text-gray-900">
-                                        {order.shippingMethod} (
-                                        {order.shippingCourier})
+                                        {order.shippingCourier}
                                     </span>
                                     <span className="text-gray-600 tabular-nums">
                                         Nomor Resi:{' '}
                                         {order.trackingNumber ?? 'Belum diisi'}
                                     </span>
+                                    {order.shippingBookingId && (
+                                        <span className="text-gray-500 tabular-nums">
+                                            Kode Booking:{' '}
+                                            {order.shippingBookingId}
+                                        </span>
+                                    )}
+                                    {order.trackingUrl && (
+                                        <a
+                                            href={order.trackingUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            data-test="admin-live-tracking-link"
+                                            className="mt-1 inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-lg bg-[#F0E6F5] px-2.5 py-1 text-xs font-semibold text-[#7D3394]"
+                                        >
+                                            <ExternalLink className="h-3.5 w-3.5" />
+                                            <span>Lacak Pengiriman Live</span>
+                                        </a>
+                                    )}
                                 </div>
 
                                 <div className="flex flex-col gap-1">

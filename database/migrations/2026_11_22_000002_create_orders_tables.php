@@ -18,8 +18,13 @@ return new class extends Migration
             $table->string('payment_status', 30)->default('unpaid');
             $table->timestamp('payment_due_at')->nullable();
             $table->string('shipping_method', 60);
+            $table->string('shipping_provider', 40)->nullable()->index();
             $table->string('shipping_courier', 80)->nullable();
-            $table->string('tracking_number', 80)->nullable();
+            $table->string('shipping_courier_code', 40)->nullable();
+            $table->string('shipping_service_code', 60)->nullable();
+            $table->string('shipping_booking_id', 100)->nullable()->index();
+            $table->string('tracking_number', 80)->nullable()->index();
+            $table->string('tracking_url', 500)->nullable();
             $table->json('shipping_address_snapshot');
             $table->unsignedBigInteger('subtotal')->default(0);
             $table->unsignedBigInteger('shipping_fee')->default(0);

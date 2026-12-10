@@ -35,8 +35,13 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $provider_transaction_id
  * @property string|null $payment_redirect_url
  * @property string $shipping_method
+ * @property string|null $shipping_provider
  * @property string|null $shipping_courier
+ * @property string|null $shipping_courier_code
+ * @property string|null $shipping_service_code
+ * @property string|null $shipping_booking_id
  * @property string|null $tracking_number
+ * @property string|null $tracking_url
  * @property array<string, mixed> $shipping_address_snapshot
  * @property int $subtotal
  * @property int $shipping_fee
@@ -71,8 +76,13 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'provider_transaction_id',
     'payment_redirect_url',
     'shipping_method',
+    'shipping_provider',
     'shipping_courier',
+    'shipping_courier_code',
+    'shipping_service_code',
+    'shipping_booking_id',
     'tracking_number',
+    'tracking_url',
     'shipping_address_snapshot',
     'subtotal',
     'shipping_fee',

@@ -163,7 +163,7 @@ test('scheduled discount applies deterministically by day and time across catalo
         ->post(route('checkout.store'), [
             'idempotency_key' => (string) Str::uuid(),
             'user_address_id' => $address->id,
-            'shipping_method' => 'pickup',
+            'shipping_method' => 'pickup:store',
             'payment_method' => 'cod',
         ])
         ->assertRedirect();

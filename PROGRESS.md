@@ -9,11 +9,11 @@
 
 | Metadata | Detail |
 | :--- | :--- |
-| **Tanggal Audit** | 7 Desember 2026 |
-| **Branch** | `feat/phase-1-addresses-office-settings-maps` |
-| **Commit Terakhir Diaudit** | `bf3ce43` *(+ perubahan working tree: Fase 2 selesai 100%)* |
+| **Tanggal Audit** | 8 Desember 2026 |
+| **Branch** | `main` |
+| **Commit Terakhir Diaudit** | `5bad9e8` *(+ perubahan working tree: Fase 3 selesai 100% — Abstraksi Shipping Gateway & KiriminAja)* |
 | **Dokumen Acuan** | [PRD.md](PRD.md) (Bab 3 & Bab 7: Fase 1–6) • [TDD.md](TDD.md) • [DESIGN.md](DESIGN.md) |
-| **Status Test Terakhir** | `php artisan test --compact`: **167 passed / 167 tests (2.080 assertions)** • PHPStan Fase 2 Promotion & Checkout: **0 errors** • `npm run types:check` & `npm run build`: **Lulus** |
+| **Status Test Terakhir** | `php artisan test --compact`: **172 passed / 172 tests (2.173 assertions)** • PHPStan Fase 3 Shipping, Checkout, & Order: **0 errors** • `npm run types:check` & `npm run build`: **Lulus** |
 
 ---
 
@@ -23,11 +23,11 @@
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | **Fase 1** | Fondasi, Akun, Alamat, & Identitas Visual | 4 | 0 | 0 | **100%** | Selesai |
 | **Fase 2** | Katalog Produk, Kategori, & Promosi | 5 | 0 | 0 | **100%** | Selesai |
-| **Fase 3** | Keranjang, Pengiriman Kurir, & Pembayaran Digital | 3 | 1 | 0 | **85%** | Hampir Selesai |
-| **Fase 4** | Pemrosesan Pesanan, Retur, & Ulasan | 0 | 3 | 1 | **55%** | Berjalan |
+| **Fase 3** | Keranjang, Pengiriman Kurir, & Pembayaran Digital | 4 | 0 | 0 | **100%** | Selesai |
+| **Fase 4** | Pemrosesan Pesanan, Retur, & Ulasan | 1 | 2 | 1 | **68%** | Berjalan |
 | **Fase 5** | Layanan Chat Langsung (Pelanggan ↔ Head Office) | 0 | 1 | 0 | **90%** | Hampir Selesai |
 | **Fase 6** | Dashboard, Laporan Operasional, & Buku Besar | 2 | 0 | 1 | **70%** | Berjalan |
-| **Total** | **Keseluruhan Platform (21 Item Fitur)** | **14** | **5** | **2** | **~84%** | **Aktif Berkembang** |
+| **Total** | **Keseluruhan Platform (21 Item Fitur)** | **16** | **3** | **2** | **~89%** | **Aktif Berkembang** |
 
 ---
 
@@ -66,17 +66,16 @@ Simbol: `✓` Lengkap • `~` Parsial/Hardcoded • `✗` Belum Ada • `N/A` Ti
 - [x] **Pembayaran Digital (Midtrans Snap & Core API + Abstraksi Gateway + Mock Dev + COD)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
   - **Bukti:** `config/payment.php`, `PaymentAttempt.php`, `PaymentWebhookLog.php`, `PaymentGatewayInterface.php`, `PaymentGatewayManager.php`, `MidtransGateway.php`, `MockPaymentGateway.php`, `PaymentController.php`, `PaymentWebhookController.php`, `routes/api.php`, `routes/payment/payment.php`, `pages/customer/payment/index.tsx`, `MidtransCheckoutTest.php`, `PaymentGatewayTest.php`.
   - **Catatan Operasional:** Menunggu approval kredensial Midtrans aktif; alur end-to-end sudah dapat diuji secara penuh melalui `PAYMENT_GATEWAY=mock` (diblokir otomatis di `production`). Pencatatan buku besar `financial_ledgers` otomatis saat `paid` masuk celah Fase 6.
-- [-] **Pengiriman Kurir Terintegrasi (Paxel, Lalamove, GoSend) & Hitung Ongkir Otomatis** — `DB ✗ | BE ~ | FE ~ | Test ~`
-  - **Bukti:** `CheckoutService::SHIPPING_OPTIONS` (`sameday` Rp12.000, `instant` Rp20.000, `pickup` Rp0), `pages/customer/checkout/index.tsx`.
-  - **Celah (`PRD 3.5`, `TDD 4.3`):** Tarif pengiriman masih **100% flat hardcoded**. Belum ada `ShippingProviderInterface`, `ShippingAggregatorService`, driver `PaxelDriver`/`LalamoveDriver`/`GoSendDriver`, endpoint XHR hitung ongkir dari koordinat Head Office → Customer, webhook `POST /api/webhooks/shipping/{provider}`, serta kolom `orders.shipping_booking_id` & `orders.tracking_url`.
+- [x] **Pengiriman Kurir Terintegrasi (Abstraksi Vendor-Agnostik KiriminAja + Mock Dev + Ambil di Koperasi) & Hitung Ongkir Otomatis** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
+  - **Bukti:** `config/shipping.php`, `.env.example`, `2026_11_22_000002_create_orders_tables.php` (`shipping_provider`, `shipping_courier_code`, `shipping_service_code`, `shipping_booking_id`, `tracking_url`), `2026_12_08_000001_create_shipping_webhook_logs_table.php`, `ShippingEventStatus.php`, `ShippingGatewayException.php`, `ShippingWebhookLog.php`, `ShippingGatewayInterface.php`, `ShippingServiceInterface.php`, `ShippingGatewayManager.php`, `KiriminAjaGateway.php`, `MockShippingGateway.php`, `ShippingService.php`, `ShippingQuoteRequest.php`, `ShippingRateData.php`, `ShippingBookingPayload.php`, `ShippingBookingResult.php`, `NormalizedShippingEvent.php`, `CalculateShippingRatesRequest.php`, `CheckoutShippingController.php` (`POST /checkout/shipping/rates`), `ShippingWebhookController.php` (`POST /api/webhooks/shipping/{provider}`), `CheckoutService.php`, `CheckoutVoucherController.php`, `AdminOrderService.php` (`bookCourier()`), `AdminOrderController.php` (`POST /admin/orders/{order}/book-courier`), `pages/customer/checkout/index.tsx`, `pages/admin/orders/show.tsx`, `pages/admin/orders/components/order-actions-card.tsx`, `pages/customer/orders/components/order-tracking-dialog.tsx`, `ShippingGatewayTest.php`.
+  - **Catatan Operasional:** Siap produksi dengan `SHIPPING_GATEWAY=kiriminaja` (+ `KIRIMINAJA_API_KEY` & `KIRIMINAJA_WEBHOOK_SECRET`) dan dapat diuji lokal secara penuh melalui `SHIPPING_GATEWAY=mock` (jarak Haversine + berat volumetrik, otomatis diblokir di `production`). Opsi `pickup:store` (Ambil Sendiri di Koperasi, Rp0) bersifat vendor-independen dan tetap tersedia jika gateway eksternal sedang gangguan.
 
 ### Fase 4 — Pemrosesan Pesanan, Retur, & Ulasan
-- [-] **Manajemen Pesanan Admin (Daftar, Detail, Konfirmasi, Resi, Catatan Internal, Invoice PDF, Ekspor)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
-  - **Bukti:** `2026_11_22_100001_add_admin_operational_tables_and_columns.php`, `OrderInternalNote.php`, `AdminOrderService.php`, `AdminOrderController.php`, `routes/order/order.php`, `pages/admin/orders/index.tsx`, `show.tsx`, `AdminOrderTest.php`.
-  - **Celah (`PRD 3.5`, `TDD 4.2`):** Aksi kirim (`POST /admin/orders/{order}/ship`) masih berupa input kurir & nomor resi **manual**, belum terhubung ke aksi **Panggil Kurir** otomatis via API ekspedisi (`createBooking()`). Selain itu, filter `payment_method` pada `ExportOrderRequest` & toolbar Admin Orders masih menggunakan `['qris', 'bank_transfer', 'cod']` dan belum mencakup `'online'`.
-- [-] **Riwayat Pesanan, Pelacakan, Batal, Konfirmasi Diterima, & Beli Lagi (Pelanggan)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
-  - **Bukti:** `CustomerOrderService.php`, `CustomerOrderController.php`, `routes/customer/account.php`, `pages/customer/orders/index.tsx`, `CustomerOrderTest.php`.
-  - **Celah (`PRD 3.5`):** Riwayat pelacakan (`order_status_histories`) baru diperbarui secara manual oleh Admin/sistem—belum menerima pembaruan status real-time dari webhook kurir maupun menampilkan `tracking_url` live driver.
+- [-] **Manajemen Pesanan Admin (Daftar, Detail, Konfirmasi, Panggil Kurir, Resi, Catatan Internal, Invoice PDF, Ekspor)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
+  - **Bukti:** `2026_11_22_100001_add_admin_operational_tables_and_columns.php`, `OrderInternalNote.php`, `AdminOrderService.php` (termasuk `bookCourier()` & pembatalan booking otomatis saat order dibatalkan), `AdminOrderController.php` (`POST /admin/orders/{order}/book-courier`), `routes/order/order.php`, `pages/admin/orders/index.tsx`, `show.tsx`, `order-actions-card.tsx`, `AdminOrderTest.php`, `ShippingGatewayTest.php`.
+  - **Celah (`PRD 3.9`):** Aksi **Panggil Kurir** otomatis & tautan **Lacak Pengiriman Live** sudah lengkap. Celah tersisa: filter `payment_method` pada `ExportOrderRequest` & toolbar Admin Orders masih menggunakan `['qris', 'bank_transfer', 'cod']` dan belum mencakup `'online'`.
+- [x] **Riwayat Pesanan, Pelacakan Live Webhook, Batal, Konfirmasi Diterima, & Beli Lagi (Pelanggan)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
+  - **Bukti:** `CustomerOrderService.php` (`shippingProvider`, `shippingBookingId`, `trackingUrl`), `CustomerOrderController.php`, `ShippingService::handleGatewayWebhook()`, `routes/customer/account.php`, `routes/api.php`, `pages/customer/orders/index.tsx`, `pages/customer/orders/components/order-tracking-dialog.tsx`, `CustomerOrderTest.php`, `ShippingGatewayTest.php`.
 - [ ] **Pengembalian Barang (Retur) & Resolusi (Customer + Head Office)** — `DB ✗ | BE ✗ | FE ✗ | Test ✗`
   - **Celah (`PRD 3.7 & 4.2`, `TDD 2.3 D.1 & 4.4`):** Belum ada tabel `return_requests` & `return_request_items`, enum/model/service/controller/rute (`/customer/orders/{order}/returns`, `/admin/returns`), unggah bukti foto/video, maupun UI keputusan Head Office (Refund/Tukar Barang).
 - [-] **Ulasan & Penilaian Pelanggan + Moderasi Admin** — `DB ~ | BE ✓ | FE ✓ | Test ✓`
@@ -104,11 +103,13 @@ Simbol: `✓` Lengkap • `~` Parsial/Hardcoded • `✗` Belum Ada • `N/A` Ti
 1. **Abstraksi Payment Gateway Bebas Vendor Lock-In (Melampaui `TDD.md`):**
    - `TDD.md` masih menulis `MidtransService`, `orders.midtrans_*`, dan `POST /api/webhooks/midtrans`.
    - Implementasi aktual telah berevolusi ke **Ports & Adapters**: `config/payment.php`, `PaymentGatewayInterface`, `PaymentGatewayManager`, `MidtransGateway` (mendukung *Multiple Server Keys*, `Signature Secret Key`, 3DS, & diagnostik `401`/`403`), `MockPaymentGateway` (khusus dev/staging), tabel `payment_attempts` & `payment_webhook_logs`, kolom netral `orders.payment_provider`/`payment_reference`/`provider_transaction_id`/`payment_redirect_url`, serta rute universal `POST /api/webhooks/payments/{provider}`.
-2. **Fitur Tambahan pada Modul Chat:**
+2. **Abstraksi Shipping Gateway Bebas Vendor Lock-In (Melampaui `TDD.md`):**
+   - Selaras dengan arsitektur Payment Gateway, integrasi ekspedisi tidak mengunci ke satu API kurir tunggal, melainkan memakai **Canonical Ports & Adapters**: `config/shipping.php`, `ShippingGatewayInterface`, `ShippingGatewayManager`, adapter utama `KiriminAjaGateway` (cakupan GoSend, Paxel, JNE, J&T, SiCepat via satu integrasi), `MockShippingGateway` (simulasi dev Haversine + volumetrik, otomatis diblokir di `production`), tabel `shipping_webhook_logs`, kolom netral `orders.shipping_provider`/`shipping_courier_code`/`shipping_service_code`/`shipping_booking_id`/`tracking_url`, serta rute universal `POST /api/webhooks/shipping/{provider}`. Berpindah vendor di masa depan cukup menambah 1 class adapter dan mengubah `SHIPPING_GATEWAY` di `.env` tanpa merombak database, checkout, maupun UI.
+3. **Fitur Tambahan pada Modul Chat:**
    - Penambahan `FloatingChatWidget` di storefront, manajemen *Quick Replies* berbasis database (`chat_quick_replies`), serta opsi sembunyikan nama admin saat membalas pelanggan.
-3. **Pengayaan Storefront & Infrastruktur:**
+4. **Pengayaan Storefront & Infrastruktur:**
    - Seksi FAQ vertikal di beranda (`home-faq-section.tsx`), pipeline optimasi gambar WebP (`ProductImageOptimizationService`), cron penjadwalan pembatalan otomatis `orders:expire-unpaid` tiap 5 menit, dan konfigurasi Docker production.
-4. **Ketidakselarasan Filter `payment_method` di Admin:**
+5. **Ketidakselarasan Filter `payment_method` di Admin:**
    - Checkout baru menyimpan `payment_method = 'online' | 'cod'`, sedangkan validasi/filter di `ExportOrderRequest`, `ExportAdminReportRequest`, `AdminOrderService`, dan `AdminReportService` masih menggunakan `['qris', 'bank_transfer', 'cod']`.
 
 ---
@@ -120,12 +121,9 @@ Simbol: `✓` Lengkap • `~` Parsial/Hardcoded • `✗` Belum Ada • `N/A` Ti
 1. **Prioritas #1 — Penyelarasan Filter `payment_method = 'online'` di Admin Orders, Reports, & Dashboard**
    - **Alasan:** *Quick win* lintas-modul agar seluruh pesanan pembayaran online baru (`Midtrans` / `Mock`) muncul akurat pada filter, grafik, dan ekspor Admin.
    - **Referensi:** `PRD.md` Bab 3.9 • `TDD.md` Bab 4.5 (`AdminOrderService`, `AdminReportService`, `ExportOrderRequest`, `ExportAdminReportRequest`).
-2. **Prioritas #2 — Integrasi Multi-Kurir Real (Paxel, Lalamove, GoSend) & Tombol Panggil Kurir**
-   - **Alasan:** Seluruh fondasi prasyarat (`office_settings`, koordinat `user_addresses`, & dimensi paket produk) kini 100% selesai! Siap mengganti tarif flat hardcoded di `CheckoutService::SHIPPING_OPTIONS` dengan `ShippingProviderInterface`, `ShippingAggregatorService`, XHR hitung ongkir (`useHttp`), aksi **Panggil Kurir** (`createBooking`), kolom `shipping_booking_id`/`tracking_url`, dan webhook `POST /api/webhooks/shipping/{provider}`.
-   - **Referensi:** `PRD.md` Bab 3.5 • `TDD.md` Bab 1.3 A.3, 2.3 C.2, & 4.3.
-3. **Prioritas #3 — Modul Pengembalian Barang (Retur) & Resolusi (`return_requests`)**
+2. **Prioritas #2 — Modul Pengembalian Barang (Retur) & Resolusi (`return_requests`)**
    - **Alasan:** Menutup celah terbesar Fase 4: pengajuan retur pelanggan dengan unggah bukti foto/video (`Refund` / `Exchange`), state machine persetujuan/penolakan Head Office di `/admin/returns`, hingga pencatatan resolusi.
    - **Referensi:** `PRD.md` Bab 3.7 & 4.2 • `TDD.md` Bab 1.3 A.1, 2.3 D.1, & 4.4.
-4. **Prioritas #4 — Buku Besar Keuangan (`financial_ledgers`) & Penutup Gap Kecil Fase 4–5**
+3. **Prioritas #3 — Buku Besar Keuangan (`financial_ledgers`) & Penutup Gap Kecil Fase 4–5**
    - **Alasan:** Menuntaskan Fase 4, 5, dan 6 menuju 100%: tabel `financial_ledgers` + mutasi otomatis saat `paid`/`refund` + halaman `/admin/finance`, unggah foto ulasan pelanggan (`product_reviews`), dan lampiran referensi produk di chat (`messages.attached_product_id`).
    - **Referensi:** `PRD.md` Bab 3.6, 3.8, 3.9 • `TDD.md` Bab 1.3 A.1, 2.3 D.3, & D.4.

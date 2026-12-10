@@ -10,12 +10,12 @@ use App\Contracts\Payment\CheckoutServiceInterface;
 use App\Contracts\Payment\PaymentGatewayInterface;
 use App\Contracts\Promotion\PricingEngineServiceInterface;
 use App\Contracts\Promotion\VoucherServiceInterface;
+use App\Contracts\Shipping\ShippingServiceInterface;
 use App\Enums\Order\OrderStatus;
 use App\Enums\Payment\NormalizedPaymentStatus;
 use App\Enums\Payment\PaymentAttemptStatus;
 use App\Exceptions\Payment\PaymentGatewayException;
 use App\Models\Cart\Cart;
-use App\Models\Cart\CartItem;
 use App\Models\Order\Order;
 use App\Models\Order\OrderItem;
 use App\Models\Payment\PaymentAttempt;
@@ -28,6 +28,7 @@ use App\Notifications\Payment\LateSettlementAlertNotification;
 use App\Services\Payment\Drivers\MockPaymentGateway;
 use App\Services\Payment\DTO\NormalizedPaymentEvent;
 use App\Services\Payment\DTO\PaymentCheckoutPayload;
+use App\Services\Shipping\ShippingService;
 use Carbon\CarbonInterface;
 use DateTimeInterface;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -43,36 +44,6 @@ class CheckoutService implements CheckoutServiceInterface
 {
     public const int SERVICE_FEE = 1000;
 
-    /**
-     * @var array<string, array{id: string, name: string, estimate: string, price: int, description: string, courier: string}>
-     */
-    private const array SHIPPING_OPTIONS = [
-        'sameday' => [
-            'id' => 'sameday',
-            'name' => 'Kirim Hari yang Sama',
-            'estimate' => 'Tiba hari ini (3–6 jam)',
-            'price' => 12000,
-            'description' => 'Kurir koperasi menjaga suhu makanan tetap segar',
-            'courier' => 'Kurir Koperasi Kossuma (Kirim Hari yang Sama)',
-        ],
-        'instant' => [
-            'id' => 'instant',
-            'name' => 'Kirim Instan',
-            'estimate' => 'Tiba dalam 1–2 jam',
-            'price' => 20000,
-            'description' => 'Pengantaran langsung ke alamat tujuan',
-            'courier' => 'Kurir Koperasi Kossuma (Instan)',
-        ],
-        'pickup' => [
-            'id' => 'pickup',
-            'name' => 'Ambil Sendiri di Koperasi',
-            'estimate' => 'Siap diambil hari ini',
-            'price' => 0,
-            'description' => 'Ambil langsung di gerai Head Office Kossuma',
-            'courier' => 'Ambil Sendiri di Koperasi',
-        ],
-    ];
-
     public function __construct(
         public readonly CartServiceInterface $cartService,
         public readonly CustomerAddressServiceInterface $addressService,
@@ -81,6 +52,7 @@ class CheckoutService implements CheckoutServiceInterface
         public readonly OfficeSettingServiceInterface $officeSettingService,
         public readonly PricingEngineServiceInterface $pricingEngine,
         public readonly VoucherServiceInterface $voucherService,
+        public readonly ShippingServiceInterface $shippingService,
     ) {}
 
     public function getCheckoutPageData(?User $user, ?string $guestToken = null): array
@@ -97,7 +69,34 @@ class CheckoutService implements CheckoutServiceInterface
         ));
 
         $gateway = $this->gatewayManager->driver();
-        $office = $this->officeSettingService->get();
+        $defaultAddress = null;
+        $selectedCartItemModels = [];
+
+        if ($user instanceof User) {
+            $defaultAddress = UserAddress::query()
+                ->where('user_id', $user->id)
+                ->orderByDesc('is_default')
+                ->latest('id')
+                ->first();
+
+            $cart = Cart::query()
+                ->where('user_id', $user->id)
+                ->first();
+
+            if ($cart instanceof Cart) {
+                $selectedCartItemModels = $cart->items()
+                    ->where('is_selected', true)
+                    ->with(['product'])
+                    ->get()
+                    ->all();
+            }
+        }
+
+        $shippingOptions = $this->shippingService->getCheckoutShippingOptions(
+            user: $user,
+            address: $defaultAddress,
+            cartItems: $selectedCartItemModels,
+        );
 
         return [
             'addresses' => $user instanceof User
@@ -129,18 +128,7 @@ class CheckoutService implements CheckoutServiceInterface
                 'hasBlockingSelectionIssue' => (bool) $cartData['calculation']['hasBlockingSelectionIssue'],
                 'priceChangedCount' => $priceChangedCount,
             ],
-            'shippingOptions' => array_values(array_map(
-                static fn (array $option): array => [
-                    'id' => $option['id'],
-                    'name' => $option['name'],
-                    'estimate' => $option['estimate'],
-                    'price' => $option['price'],
-                    'description' => $option['id'] === 'pickup'
-                        ? "{$office->full_address}, {$office->district_name}"
-                        : $option['description'],
-                ],
-                self::SHIPPING_OPTIONS,
-            )),
+            'shippingOptions' => $shippingOptions,
             'vouchers' => $this->voucherService->listAvailableForCheckout($user),
             'serviceFee' => self::SERVICE_FEE,
             'idempotencyKey' => (string) Str::uuid(),
@@ -164,10 +152,9 @@ class CheckoutService implements CheckoutServiceInterface
             return $this->ensureOrderPaymentPreparedIfNeeded($existingOrder);
         }
 
-        $shippingMethodKey = (string) ($data['shipping_method'] ?? '');
-        $shippingOption = self::SHIPPING_OPTIONS[$shippingMethodKey] ?? null;
+        $shippingMethodKey = strtolower(trim((string) ($data['shipping_method'] ?? '')));
 
-        if ($shippingOption === null) {
+        if (preg_match('/^[a-z0-9_]+:[a-z0-9_-]+$/', $shippingMethodKey) !== 1) {
             throw ValidationException::withMessages([
                 'shipping_method' => 'Metode pengiriman yang dipilih tidak tersedia.',
             ]);
@@ -197,7 +184,7 @@ class CheckoutService implements CheckoutServiceInterface
             ? strtoupper(trim($data['voucher_code']))
             : null;
 
-        $addressSnapshot = $this->resolveAddressSnapshot(
+        ['address' => $resolvedAddress, 'snapshot' => $addressSnapshot] = $this->resolveAddressAndSnapshot(
             $user,
             $shippingMethodKey,
             isset($data['user_address_id']) && is_numeric($data['user_address_id'])
@@ -235,11 +222,39 @@ class CheckoutService implements CheckoutServiceInterface
                 return $this->ensureOrderPaymentPreparedIfNeeded($existingOrder);
             }
 
+            $cartForQuote = Cart::query()
+                ->where('user_id', $user->id)
+                ->first();
+
+            if (! $cartForQuote instanceof Cart) {
+                throw ValidationException::withMessages([
+                    'items' => 'Keranjang belanja Anda kosong. Silakan pilih produk terlebih dahulu.',
+                ]);
+            }
+
+            $selectedItemsForQuote = $cartForQuote->items()
+                ->where('is_selected', true)
+                ->with(['product'])
+                ->get();
+
+            if ($selectedItemsForQuote->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'items' => 'Tidak ada produk terpilih di keranjang untuk di-checkout.',
+                ]);
+            }
+
+            $shippingRate = $this->shippingService->resolveRateForCheckout(
+                user: $user,
+                address: $resolvedAddress,
+                cartItems: $selectedItemsForQuote,
+                shippingMethodId: $shippingMethodKey,
+            );
+
             try {
                 $order = DB::transaction(function () use (
                     $user,
                     $idempotencyKey,
-                    $shippingOption,
+                    $shippingRate,
                     $paymentMethod,
                     $activeGateway,
                     $voucherCode,
@@ -300,10 +315,6 @@ class CheckoutService implements CheckoutServiceInterface
                     $scheduledDiscountConsumptions = [];
 
                     foreach ($selectedCartItems as $cartItem) {
-                        if (! $cartItem instanceof CartItem) {
-                            continue;
-                        }
-
                         $product = $lockedProducts->get($cartItem->product_id);
 
                         if (! $product instanceof Product || ! $product->is_active) {
@@ -360,7 +371,7 @@ class CheckoutService implements CheckoutServiceInterface
 
                     $this->pricingEngine->consumeQuotaForOrderItems($scheduledDiscountConsumptions);
 
-                    $shippingFee = $shippingOption['price'];
+                    $shippingFee = $shippingRate->price;
                     $serviceFee = self::SERVICE_FEE;
 
                     foreach ($orderItemsPayload as $row) {
@@ -390,8 +401,11 @@ class CheckoutService implements CheckoutServiceInterface
                             : 'Pembayaran Online',
                         'payment_status' => $isCod ? 'unpaid' : PaymentAttemptStatus::CreatingPayment->value,
                         'payment_due_at' => $isCod ? null : $now->copy()->addMinutes($expiryMinutes),
-                        'shipping_method' => $shippingOption['id'],
-                        'shipping_courier' => $shippingOption['courier'],
+                        'shipping_method' => $shippingRate->id,
+                        'shipping_provider' => $shippingRate->provider,
+                        'shipping_courier_code' => $shippingRate->courierCode,
+                        'shipping_service_code' => $shippingRate->serviceCode,
+                        'shipping_courier' => $shippingRate->courier,
                         'shipping_address_snapshot' => $addressSnapshot,
                         'subtotal' => $subtotal,
                         'shipping_fee' => $shippingFee,
@@ -1517,9 +1531,9 @@ class CheckoutService implements CheckoutServiceInterface
     }
 
     /**
-     * @return array<string, float|string>
+     * @return array{address: UserAddress|null, snapshot: array<string, float|string>}
      */
-    private function resolveAddressSnapshot(User $user, string $shippingMethod, ?int $addressId): array
+    private function resolveAddressAndSnapshot(User $user, string $shippingMethod, ?int $addressId): array
     {
         if ($addressId !== null) {
             $address = $user->addresses()->whereKey($addressId)->first();
@@ -1531,35 +1545,41 @@ class CheckoutService implements CheckoutServiceInterface
             }
 
             return [
-                'label' => $address->label,
-                'recipientName' => $address->recipient_name,
-                'phone' => $address->phone,
-                'fullAddress' => $address->full_address,
-                'district' => $address->district_name,
-                'city' => $address->city_name,
-                'provinceName' => $address->province_name,
-                'postalCode' => $address->postal_code,
-                'courierNote' => $address->courier_notes ?? '',
-                'latitude' => (float) $address->latitude,
-                'longitude' => (float) $address->longitude,
+                'address' => $address,
+                'snapshot' => [
+                    'label' => $address->label,
+                    'recipientName' => $address->recipient_name,
+                    'phone' => $address->phone,
+                    'fullAddress' => $address->full_address,
+                    'district' => $address->district_name,
+                    'city' => $address->city_name,
+                    'provinceName' => $address->province_name,
+                    'postalCode' => $address->postal_code,
+                    'courierNote' => $address->courier_notes ?? '',
+                    'latitude' => (float) $address->latitude,
+                    'longitude' => (float) $address->longitude,
+                ],
             ];
         }
 
-        if ($shippingMethod === 'pickup') {
+        if ($shippingMethod === ShippingService::PICKUP_METHOD_ID) {
             $office = $this->officeSettingService->get();
 
             return [
-                'label' => $office->name,
-                'recipientName' => $user->name,
-                'phone' => $user->phone ?? $office->phone,
-                'fullAddress' => $office->full_address,
-                'district' => $office->district_name,
-                'city' => $office->city_name,
-                'provinceName' => $office->province_name,
-                'postalCode' => $office->postal_code,
-                'courierNote' => "Pengambilan langsung di {$office->name}",
-                'latitude' => (float) $office->latitude,
-                'longitude' => (float) $office->longitude,
+                'address' => null,
+                'snapshot' => [
+                    'label' => $office->name,
+                    'recipientName' => $user->name,
+                    'phone' => $user->phone ?? $office->phone,
+                    'fullAddress' => $office->full_address,
+                    'district' => $office->district_name,
+                    'city' => $office->city_name,
+                    'provinceName' => $office->province_name,
+                    'postalCode' => $office->postal_code,
+                    'courierNote' => "Pengambilan langsung di {$office->name}",
+                    'latitude' => (float) $office->latitude,
+                    'longitude' => (float) $office->longitude,
+                ],
             ];
         }
 

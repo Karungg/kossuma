@@ -1,15 +1,41 @@
 <?php
 
+$isKiriminAjaProduction = filter_var(env('KIRIMINAJA_IS_PRODUCTION', false), FILTER_VALIDATE_BOOL);
+
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Direktori Kontak & Pelacakan Jasa Ekspedisi
-    |--------------------------------------------------------------------------
-    |
-    | Digunakan oleh panel Follow-up Operasional Admin Transaksi untuk
-    | menghubungi layanan pelanggan ekspedisi dan membuka halaman lacak resi.
-    |
-    */
+
+    'default' => env('SHIPPING_GATEWAY', 'mock'),
+
+    'cache_ttl_seconds' => max(30, (int) env('SHIPPING_RATE_CACHE_TTL', 120)),
+
+    'drivers' => [
+        'kiriminaja' => [
+            'label' => 'KiriminAja',
+            'api_key' => env('KIRIMINAJA_API_KEY'),
+            'webhook_secret' => env('KIRIMINAJA_WEBHOOK_SECRET'),
+            'is_production' => $isKiriminAjaProduction,
+            'base_url' => env('KIRIMINAJA_BASE_URL') ?: (
+                $isKiriminAjaProduction
+                    ? 'https://client.kiriminaja.com'
+                    : 'https://tdev.kiriminaja.com'
+            ),
+            'connect_timeout' => max(3, (int) env('KIRIMINAJA_CONNECT_TIMEOUT', 8)),
+            'timeout' => max(5, (int) env('KIRIMINAJA_TIMEOUT', 20)),
+            'enabled_couriers' => array_values(array_filter(
+                array_map(
+                    static fn (string $courier): string => strtolower(trim($courier)),
+                    explode(',', (string) env('KIRIMINAJA_ENABLED_COURIERS', 'gosend,paxel,jne,jnt,sicepat')),
+                ),
+                static fn (string $courier): bool => $courier !== '',
+            )),
+        ],
+
+        'mock' => [
+            'label' => 'Simulasi Kurir Lokal',
+            'webhook_secret' => env('MOCK_SHIPPING_WEBHOOK_SECRET', 'mock-shipping-secret'),
+        ],
+    ],
+
     'couriers' => [
         'kurir koperasi kossuma' => [
             'name' => 'Kurir Koperasi Kossuma',
@@ -60,8 +86,8 @@ return [
             'tracking_url' => 'https://www.sicepat.com/checkAwb',
             'notes' => 'Layanan pelanggan dan pelacakan resi SiCepat.',
         ],
-        'ambil di gerai' => [
-            'name' => 'Ambil di Gerai Kossuma',
+        'ambil sendiri di koperasi' => [
+            'name' => 'Ambil Sendiri di Koperasi',
             'phone' => '0812-8900-5544',
             'whatsapp' => '6281289005544',
             'tracking_url' => null,
@@ -75,4 +101,5 @@ return [
         'tracking_url' => null,
         'notes' => 'Hubungi tim logistik Koperasi Kossuma untuk bantuan tindak lanjut kurir.',
     ],
+
 ];

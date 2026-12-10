@@ -116,14 +116,14 @@ test('admin can update office settings and changes reflect immediately on checko
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('customer/checkout/index')
-            ->where('shippingOptions.2.id', 'pickup')
-            ->where('shippingOptions.2.description', 'Jl. Raya Pajajaran No. 88, Baranangsiang, Bogor Timur'));
+            ->where('shippingOptions.0.id', 'pickup:store')
+            ->where('shippingOptions.0.description', 'Jl. Raya Pajajaran No. 88, Baranangsiang, Bogor Timur, Kota Bogor'));
 
     $this->actingAs($customer)
         ->post(route('checkout.store'), [
             'idempotency_key' => (string) Str::uuid(),
             'user_address_id' => null,
-            'shipping_method' => 'pickup',
+            'shipping_method' => 'pickup:store',
             'payment_method' => 'cod',
             'customer_note' => 'Saya ambil jam 2 siang',
         ])
