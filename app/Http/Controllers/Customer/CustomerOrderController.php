@@ -97,6 +97,8 @@ class CustomerOrderController extends Controller
         Gate::forUser($user)->authorize('review', $order);
 
         $validated = $request->validated();
+        $rawPhotos = $request->file('photos', []);
+        $photos = is_array($rawPhotos) ? array_values($rawPhotos) : [];
 
         $this->orderService->submitItemReview(
             user: $user,
@@ -104,6 +106,7 @@ class CustomerOrderController extends Controller
             orderItemId: (int) $validated['order_item_id'],
             rating: (int) $validated['rating'],
             comment: (string) $validated['comment'],
+            photos: $photos,
         );
 
         Inertia::flash('toast', [

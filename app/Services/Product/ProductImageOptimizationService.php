@@ -29,14 +29,19 @@ class ProductImageOptimizationService
         return is_string($configured) && trim($configured) !== '' ? trim($configured) : 'public';
     }
 
-    public function storeUploadedImage(UploadedFile $file, ?string $disk = null): string
-    {
+    public function storeUploadedImage(
+        UploadedFile $file,
+        ?string $disk = null,
+        string $directory = 'products',
+    ): string {
+        $cleanDir = trim($directory, '/');
+        $targetDir = $cleanDir !== '' ? $cleanDir : 'products';
         $realPath = $file->getRealPath();
         $extension = strtolower($file->getClientOriginalExtension() ?: ($file->extension() ?: 'jpg'));
 
         if (! is_string($realPath) || $realPath === '' || ! is_file($realPath)) {
             $resolvedDisk = $this->resolveDisk($disk);
-            $storedRelativePath = Storage::disk($resolvedDisk)->putFile('products', $file);
+            $storedRelativePath = Storage::disk($resolvedDisk)->putFile($targetDir, $file);
 
             if (! is_string($storedRelativePath) || $storedRelativePath === '') {
                 return '';
@@ -45,11 +50,17 @@ class ProductImageOptimizationService
             return $this->formatStoredPath($storedRelativePath, $resolvedDisk);
         }
 
-        return $this->storeFromLocalPath($realPath, $extension, $disk);
+        return $this->storeFromLocalPath($realPath, $extension, $disk, $targetDir);
     }
 
-    public function storeFromLocalPath(string $absolutePath, string $fallbackExtension = 'jpg', ?string $disk = null): string
-    {
+    public function storeFromLocalPath(
+        string $absolutePath,
+        string $fallbackExtension = 'jpg',
+        ?string $disk = null,
+        string $directory = 'products',
+    ): string {
+        $cleanDir = trim($directory, '/');
+        $targetDir = $cleanDir !== '' ? $cleanDir : 'products';
         $resolvedDisk = $this->resolveDisk($disk);
         $binary = @file_get_contents($absolutePath);
 
@@ -67,16 +78,18 @@ class ProductImageOptimizationService
                 self::MAIN_WEBP_QUALITY,
             );
 
-            $thumbBytes = $this->encodeResizedWebp(
-                $sourceImage,
-                self::THUMB_MAX_DIMENSION,
-                self::THUMB_WEBP_QUALITY,
-            );
+            $thumbBytes = $targetDir === 'products'
+                ? $this->encodeResizedWebp(
+                    $sourceImage,
+                    self::THUMB_MAX_DIMENSION,
+                    self::THUMB_WEBP_QUALITY,
+                )
+                : null;
 
             imagedestroy($sourceImage);
 
             if (is_string($mainBytes) && $mainBytes !== '') {
-                $mainRelativePath = "products/{$uuid}.webp";
+                $mainRelativePath = "{$targetDir}/{$uuid}.webp";
                 Storage::disk($resolvedDisk)->put($mainRelativePath, $mainBytes);
 
                 if (is_string($thumbBytes) && $thumbBytes !== '') {
@@ -92,7 +105,7 @@ class ProductImageOptimizationService
 
         $safeExtension = preg_replace('/[^a-z0-9]/', '', strtolower($fallbackExtension));
         $ext = is_string($safeExtension) && $safeExtension !== '' ? $safeExtension : 'jpg';
-        $fallbackRelativePath = "products/{$uuid}.{$ext}";
+        $fallbackRelativePath = "{$targetDir}/{$uuid}.{$ext}";
 
         Storage::disk($resolvedDisk)->put($fallbackRelativePath, $binary);
 

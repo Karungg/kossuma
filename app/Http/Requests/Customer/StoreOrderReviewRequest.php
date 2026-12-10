@@ -20,6 +20,8 @@ class StoreOrderReviewRequest extends FormRequest
             'order_item_id' => ['required', 'integer'],
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
             'comment' => ['required', 'string', 'min:5', 'max:1000'],
+            'photos' => ['nullable', 'array', 'max:3'],
+            'photos.*' => ['file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
         ];
     }
 
@@ -36,6 +38,10 @@ class StoreOrderReviewRequest extends FormRequest
             'comment.required' => 'Mohon tulis ulasan Anda mengenai produk ini.',
             'comment.min' => 'Ulasan minimal 5 karakter agar membantu pembeli lain.',
             'comment.max' => 'Ulasan maksimal 1000 karakter.',
+            'photos.max' => 'Maksimal 3 foto yang dapat dilampirkan pada ulasan.',
+            'photos.*.image' => 'Lampiran ulasan harus berupa file gambar.',
+            'photos.*.mimes' => 'Format foto ulasan harus JPG, PNG, atau WebP.',
+            'photos.*.max' => 'Ukuran setiap foto ulasan maksimal 3 MB.',
         ];
     }
 }

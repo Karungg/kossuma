@@ -250,6 +250,7 @@ class AdminReviewService implements AdminReviewServiceInterface
             'rating' => $review->rating,
             'variant' => $review->variant,
             'comment' => $review->comment,
+            'photos' => $review->resolvePhotoUrls(),
             'is_hidden' => $review->is_hidden,
             'hidden_reason' => $review->hidden_reason,
             'moderator_name' => $review->moderator instanceof User ? $review->moderator->name : null,

@@ -32,6 +32,7 @@ class AdminReportService implements AdminReportServiceInterface
      * @var array<string, string>
      */
     private const array PAYMENT_METHOD_LABELS = [
+        'online' => 'Pembayaran Online',
         'qris' => 'QRIS',
         'bank_transfer' => 'Transfer Bank',
         'cod' => 'Bayar di Tempat (COD)',

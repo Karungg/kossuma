@@ -559,7 +559,7 @@ class AdminOrderService implements AdminOrderServiceInterface
         }
 
         $paymentMethod = is_string($filters['payment_method'] ?? null) ? trim($filters['payment_method']) : '';
-        if ($paymentMethod !== '' && in_array($paymentMethod, ['qris', 'bank_transfer', 'cod'], true)) {
+        if ($paymentMethod !== '' && in_array($paymentMethod, ['online', 'qris', 'bank_transfer', 'cod'], true)) {
             $query->where('payment_method', $paymentMethod);
         }
 
