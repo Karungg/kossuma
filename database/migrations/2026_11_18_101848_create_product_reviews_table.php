@@ -17,6 +17,7 @@ return new class extends Migration
             $table->unsignedTinyInteger('rating');
             $table->string('variant', 120)->nullable();
             $table->text('comment');
+            $table->json('photos')->nullable();
             $table->timestamps();
         });
     }

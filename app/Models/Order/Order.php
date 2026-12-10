@@ -6,6 +6,7 @@ use App\Enums\Order\OrderStatus;
 use App\Models\Payment\PaymentAttempt;
 use App\Models\Promotion\Voucher;
 use App\Models\Promotion\VoucherUsage;
+use App\Models\ReturnOrder\ReturnRequest;
 use App\Models\User;
 use App\Policies\Order\OrderPolicy;
 use Carbon\CarbonInterface;
@@ -198,6 +199,22 @@ class Order extends Model
         return $this->hasMany(OrderStatusHistory::class)
             ->orderByDesc('occurred_at')
             ->orderByDesc('id');
+    }
+
+    /**
+     * @return HasMany<ReturnRequest, $this>
+     */
+    public function returnRequests(): HasMany
+    {
+        return $this->hasMany(ReturnRequest::class)->orderByDesc('id');
+    }
+
+    /**
+     * @return HasOne<ReturnRequest, $this>
+     */
+    public function latestReturnRequest(): HasOne
+    {
+        return $this->hasOne(ReturnRequest::class)->latestOfMany('id');
     }
 
     /**
