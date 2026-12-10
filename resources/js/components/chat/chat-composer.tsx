@@ -9,13 +9,19 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ChatOrderContextCard } from './chat-order-context-card';
-import type { ChatOrderContext, ChatQuickReplyItem } from './types';
+import { ChatProductContextCard } from './chat-product-context-card';
+import type {
+    ChatOrderContext,
+    ChatProductContext,
+    ChatQuickReplyItem,
+} from './types';
 
 interface ChatComposerProps {
     role: 'customer' | 'admin';
     quickReplies: ChatQuickReplyItem[];
     pendingShipmentOrders?: ChatOrderContext[];
     initialSelectedOrder?: ChatOrderContext | null;
+    initialSelectedProduct?: ChatProductContext | null;
     isSending: boolean;
     errorMessage?: string | null;
     compact?: boolean;
@@ -24,6 +30,7 @@ interface ChatComposerProps {
         body: string;
         attachment: File | null;
         attachedOrderId: number | null;
+        attachedProductId: number | null;
         hideSenderName: boolean;
     }) => Promise<boolean> | boolean;
 }
@@ -35,6 +42,7 @@ export function ChatComposer({
     quickReplies,
     pendingShipmentOrders = [],
     initialSelectedOrder = null,
+    initialSelectedProduct = null,
     isSending,
     errorMessage = null,
     compact = false,
@@ -49,6 +57,8 @@ export function ChatComposer({
     const [selectedOrder, setSelectedOrder] = useState<ChatOrderContext | null>(
         initialSelectedOrder,
     );
+    const [selectedProduct, setSelectedProduct] =
+        useState<ChatProductContext | null>(initialSelectedProduct);
     const [showOrderPicker, setShowOrderPicker] = useState(false);
     const [hideSenderName, setHideSenderName] = useState<boolean>(() => {
         if (role !== 'admin' || typeof window === 'undefined') {
@@ -66,6 +76,12 @@ export function ChatComposer({
             setSelectedOrder(initialSelectedOrder);
         }
     }, [initialSelectedOrder]);
+
+    useEffect(() => {
+        if (initialSelectedProduct) {
+            setSelectedProduct(initialSelectedProduct);
+        }
+    }, [initialSelectedProduct]);
 
     useEffect(() => {
         if (!attachment) {
@@ -113,7 +129,10 @@ export function ChatComposer({
 
     const canSubmit =
         !isSending &&
-        (body.trim() !== '' || attachment !== null || selectedOrder !== null);
+        (body.trim() !== '' ||
+            attachment !== null ||
+            selectedOrder !== null ||
+            selectedProduct !== null);
 
     const handleSubmit = async (e?: React.FormEvent) => {
         e?.preventDefault();
@@ -126,6 +145,7 @@ export function ChatComposer({
             body: body.trim(),
             attachment,
             attachedOrderId: selectedOrder ? selectedOrder.id : null,
+            attachedProductId: selectedProduct ? selectedProduct.id : null,
             hideSenderName: role === 'admin' ? hideSenderName : false,
         });
 
@@ -133,6 +153,7 @@ export function ChatComposer({
             setBody('');
             setAttachment(null);
             setSelectedOrder(null);
+            setSelectedProduct(null);
             setShowOrderPicker(false);
         }
     };
@@ -232,12 +253,19 @@ export function ChatComposer({
                     </div>
                 )}
 
-            {/* Preview Konteks Pesanan Terpilih */}
             {selectedOrder && (
                 <ChatOrderContextCard
                     order={selectedOrder}
                     variant="composer"
                     onRemove={() => setSelectedOrder(null)}
+                />
+            )}
+
+            {selectedProduct && (
+                <ChatProductContextCard
+                    product={selectedProduct}
+                    variant="composer"
+                    onRemove={() => setSelectedProduct(null)}
                 />
             )}
 

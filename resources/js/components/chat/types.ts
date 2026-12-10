@@ -12,6 +12,21 @@ export interface ChatOrderContext {
     createdAtLabel: string;
 }
 
+export interface ChatProductContext {
+    id: number;
+    name: string;
+    slug: string;
+    categoryName: string;
+    unitLabel: string;
+    price: number;
+    originalPrice: number | null;
+    discountPercent: number;
+    stock: number;
+    isPreorder: boolean;
+    preorderDays: number | null;
+    imageUrl: string | null;
+}
+
 export interface ChatMessage {
     id: number;
     senderRole: 'customer' | 'admin';
@@ -20,6 +35,7 @@ export interface ChatMessage {
     body: string | null;
     attachmentUrl: string | null;
     attachedOrder: ChatOrderContext | null;
+    attachedProduct: ChatProductContext | null;
     createdAtLabel: string;
     isRead: boolean;
 }
@@ -42,6 +58,7 @@ export interface CustomerChatPayload {
     messages: ChatMessage[];
     pendingShipmentOrders: ChatOrderContext[];
     selectedOrderContext: ChatOrderContext | null;
+    selectedProductContext: ChatProductContext | null;
     quickReplies: ChatQuickReplyItem[];
 }
 

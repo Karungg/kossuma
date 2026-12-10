@@ -13,6 +13,7 @@ export default function CustomerChatPage({
     messages,
     pendingShipmentOrders,
     selectedOrderContext,
+    selectedProductContext,
     quickReplies,
 }: CustomerChatPayload) {
     const [isSending, setIsSending] = useState(false);
@@ -26,6 +27,7 @@ export default function CustomerChatPage({
         body: string;
         attachment: File | null;
         attachedOrderId: number | null;
+        attachedProductId: number | null;
         hideSenderName: boolean;
     }): Promise<boolean> => {
         setIsSending(true);
@@ -38,6 +40,7 @@ export default function CustomerChatPage({
                     body: payload.body,
                     attachment: payload.attachment,
                     attached_order_id: payload.attachedOrderId,
+                    attached_product_id: payload.attachedProductId,
                 },
                 {
                     forceFormData: true,
@@ -124,6 +127,7 @@ export default function CustomerChatPage({
                         quickReplies={quickReplies}
                         pendingShipmentOrders={pendingShipmentOrders}
                         initialSelectedOrder={selectedOrderContext}
+                        initialSelectedProduct={selectedProductContext}
                         isSending={isSending}
                         errorMessage={errorMessage}
                         onSend={handleSend}
