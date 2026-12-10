@@ -103,6 +103,7 @@ export default function AdminChatPage({
         body: string;
         attachment: File | null;
         attachedOrderId: number | null;
+        attachedProductId: number | null;
         hideSenderName: boolean;
     }): Promise<boolean> => {
         if (!activeConversation) {
