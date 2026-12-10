@@ -215,7 +215,7 @@ test('admin users receive complete operational kpis, action queue, sales chart, 
             ->where('salesChart.summary.total_revenue', 200000)
             ->where('salesChart.summary.total_orders', 2)
             ->has('orderPipeline', 5)
-            ->has('paymentMethods', 3)
+            ->has('paymentMethods', 4)
             ->has('recentActivities', 5)
             ->where('recentActivities.0.order_number', 'KSM-20261122-0001')
             ->where('highlights.topProducts.0.id', $topProduct->id)

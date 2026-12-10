@@ -9,11 +9,11 @@
 
 | Metadata | Detail |
 | :--- | :--- |
-| **Tanggal Audit** | 8 Desember 2026 |
+| **Tanggal Audit** | 10 Desember 2026 |
 | **Branch** | `main` |
-| **Commit Terakhir Diaudit** | `5bad9e8` *(+ perubahan working tree: Fase 3 selesai 100% — Abstraksi Shipping Gateway & KiriminAja)* |
+| **Commit Terakhir Diaudit** | `b0b72a5` *(+ perubahan working tree: Fase 4 selesai 100% — Retur, Foto Ulasan, & Filter Pembayaran Online)* |
 | **Dokumen Acuan** | [PRD.md](PRD.md) (Bab 3 & Bab 7: Fase 1–6) • [TDD.md](TDD.md) • [DESIGN.md](DESIGN.md) |
-| **Status Test Terakhir** | `php artisan test --compact`: **172 passed / 172 tests (2.173 assertions)** • PHPStan Fase 3 Shipping, Checkout, & Order: **0 errors** • `npm run types:check` & `npm run build`: **Lulus** |
+| **Status Test Terakhir** | `php artisan test --compact`: **177 passed / 177 tests (2.278 assertions)** • PHPStan Fase 4 ReturnOrder, Order, Review, Report, & Dashboard: **0 errors** • `npm run types:check` & `npm run build`: **Lulus** |
 
 ---
 
@@ -24,10 +24,10 @@
 | **Fase 1** | Fondasi, Akun, Alamat, & Identitas Visual | 4 | 0 | 0 | **100%** | Selesai |
 | **Fase 2** | Katalog Produk, Kategori, & Promosi | 5 | 0 | 0 | **100%** | Selesai |
 | **Fase 3** | Keranjang, Pengiriman Kurir, & Pembayaran Digital | 4 | 0 | 0 | **100%** | Selesai |
-| **Fase 4** | Pemrosesan Pesanan, Retur, & Ulasan | 1 | 2 | 1 | **68%** | Berjalan |
+| **Fase 4** | Pemrosesan Pesanan, Retur, & Ulasan | 4 | 0 | 0 | **100%** | Selesai |
 | **Fase 5** | Layanan Chat Langsung (Pelanggan ↔ Head Office) | 0 | 1 | 0 | **90%** | Hampir Selesai |
 | **Fase 6** | Dashboard, Laporan Operasional, & Buku Besar | 2 | 0 | 1 | **70%** | Berjalan |
-| **Total** | **Keseluruhan Platform (21 Item Fitur)** | **16** | **3** | **2** | **~89%** | **Aktif Berkembang** |
+| **Total** | **Keseluruhan Platform (21 Item Fitur)** | **19** | **1** | **1** | **~95%** | **Hampir Rampung** |
 
 ---
 
@@ -71,16 +71,14 @@ Simbol: `✓` Lengkap • `~` Parsial/Hardcoded • `✗` Belum Ada • `N/A` Ti
   - **Catatan Operasional:** Siap produksi dengan `SHIPPING_GATEWAY=kiriminaja` (+ `KIRIMINAJA_API_KEY` & `KIRIMINAJA_WEBHOOK_SECRET`) dan dapat diuji lokal secara penuh melalui `SHIPPING_GATEWAY=mock` (jarak Haversine + berat volumetrik, otomatis diblokir di `production`). Opsi `pickup:store` (Ambil Sendiri di Koperasi, Rp0) bersifat vendor-independen dan tetap tersedia jika gateway eksternal sedang gangguan.
 
 ### Fase 4 — Pemrosesan Pesanan, Retur, & Ulasan
-- [-] **Manajemen Pesanan Admin (Daftar, Detail, Konfirmasi, Panggil Kurir, Resi, Catatan Internal, Invoice PDF, Ekspor)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
-  - **Bukti:** `2026_11_22_100001_add_admin_operational_tables_and_columns.php`, `OrderInternalNote.php`, `AdminOrderService.php` (termasuk `bookCourier()` & pembatalan booking otomatis saat order dibatalkan), `AdminOrderController.php` (`POST /admin/orders/{order}/book-courier`), `routes/order/order.php`, `pages/admin/orders/index.tsx`, `show.tsx`, `order-actions-card.tsx`, `AdminOrderTest.php`, `ShippingGatewayTest.php`.
-  - **Celah (`PRD 3.9`):** Aksi **Panggil Kurir** otomatis & tautan **Lacak Pengiriman Live** sudah lengkap. Celah tersisa: filter `payment_method` pada `ExportOrderRequest` & toolbar Admin Orders masih menggunakan `['qris', 'bank_transfer', 'cod']` dan belum mencakup `'online'`.
+- [x] **Manajemen Pesanan Admin (Daftar, Detail, Konfirmasi, Panggil Kurir, Resi, Catatan Internal, Invoice PDF, Ekspor)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
+  - **Bukti:** `2026_11_22_100001_add_admin_operational_tables_and_columns.php`, `OrderInternalNote.php`, `AdminOrderService.php` (termasuk `bookCourier()`, pembatalan booking otomatis, & filter `payment_method = 'online'`), `ExportOrderRequest.php`, `AdminOrderController.php` (`POST /admin/orders/{order}/book-courier`), `routes/order/order.php`, `pages/admin/orders/index.tsx`, `show.tsx`, `order-actions-card.tsx`, `order-index-toolbar.tsx`, `AdminOrderTest.php`, `ShippingGatewayTest.php`.
 - [x] **Riwayat Pesanan, Pelacakan Live Webhook, Batal, Konfirmasi Diterima, & Beli Lagi (Pelanggan)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
-  - **Bukti:** `CustomerOrderService.php` (`shippingProvider`, `shippingBookingId`, `trackingUrl`), `CustomerOrderController.php`, `ShippingService::handleGatewayWebhook()`, `routes/customer/account.php`, `routes/api.php`, `pages/customer/orders/index.tsx`, `pages/customer/orders/components/order-tracking-dialog.tsx`, `CustomerOrderTest.php`, `ShippingGatewayTest.php`.
-- [ ] **Pengembalian Barang (Retur) & Resolusi (Customer + Head Office)** — `DB ✗ | BE ✗ | FE ✗ | Test ✗`
-  - **Celah (`PRD 3.7 & 4.2`, `TDD 2.3 D.1 & 4.4`):** Belum ada tabel `return_requests` & `return_request_items`, enum/model/service/controller/rute (`/customer/orders/{order}/returns`, `/admin/returns`), unggah bukti foto/video, maupun UI keputusan Head Office (Refund/Tukar Barang).
-- [-] **Ulasan & Penilaian Pelanggan + Moderasi Admin** — `DB ~ | BE ✓ | FE ✓ | Test ✓`
-  - **Bukti:** `2026_11_18_101848_create_product_reviews_table.php`, `2026_11_22_100002_add_moderation_columns_to_product_reviews_table.php`, `ProductReview.php`, `CustomerOrderService::submitItemReview()`, `AdminReviewService.php`, `AdminReviewController.php`, `routes/review/review.php`, `pages/admin/reviews/index.tsx`, `pages/products/components/product-reviews.tsx`, `CustomerOrderTest.php`, `AdminReviewTest.php`.
-  - **Celah (`PRD 3.8`):** Submit rating 1–5, komentar, recalculation `products.rating_avg`, balasan resmi, dan moderasi sembunyikan sudah jalan penuh, tetapi **belum mendukung unggah foto produk** pada ulasan pelanggan.
+  - **Bukti:** `CustomerOrderService.php` (`shippingProvider`, `shippingBookingId`, `trackingUrl`, `latestReturn`, `canRequestReturn`), `CustomerOrderController.php`, `ShippingService::handleGatewayWebhook()`, `routes/customer/account.php`, `routes/api.php`, `pages/customer/orders/index.tsx`, `pages/customer/orders/components/order-card.tsx`, `order-tracking-dialog.tsx`, `CustomerOrderTest.php`, `ShippingGatewayTest.php`.
+- [x] **Pengembalian Barang (Retur) & Resolusi (Customer + Head Office)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
+  - **Bukti:** `config/order.php`, `2026_12_10_000001_create_return_requests_tables.php`, `ReturnReasonCategory.php`, `ReturnResolutionType.php`, `ReturnStatus.php`, `ReturnRequest.php`, `ReturnRequestItem.php`, `ReturnRequestFactory.php`, `ReturnRequestItemFactory.php`, `ReturnRequestPolicy.php`, `OrderPolicy::requestReturn()`, `ReturnOrderServiceInterface.php`, `ReturnOrderService.php`, `ReturnRequestSubmittedNotification.php`, `ReturnRequestUpdatedNotification.php`, `StoreReturnRequest.php`, `SubmitReturnShipmentRequest.php`, `ApproveReturnRequest.php`, `RejectReturnRequest.php`, `ResolveReturnRequest.php`, `CustomerReturnController.php`, `AdminReturnController.php`, `routes/return/return.php`, `routes/customer/account.php`, `pages/customer/orders/components/order-return-dialog.tsx`, `pages/customer/returns/index.tsx`, `pages/admin/returns/index.tsx`, `pages/admin/returns/show.tsx`, `components/app-sidebar.tsx`, `ReturnOrderTest.php`.
+- [x] **Ulasan & Penilaian Pelanggan (Rating, Komentar, & Unggah Foto WebP) + Moderasi Admin** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
+  - **Bukti:** `2026_11_18_101848_create_product_reviews_table.php` (`photos`), `2026_11_22_100002_add_moderation_columns_to_product_reviews_table.php`, `ProductReview.php` (`resolvePhotoUrls()`), `ProductImageOptimizationService.php`, `StoreOrderReviewRequest.php`, `CustomerOrderService::submitItemReview()`, `ProductService.php`, `AdminReviewService.php`, `AdminReviewController.php`, `routes/review/review.php`, `pages/customer/orders/components/order-review-dialog.tsx`, `pages/products/components/product-reviews.tsx`, `pages/admin/reviews/components/review-table.tsx`, `CustomerOrderTest.php`, `AdminReviewTest.php`.
 
 ### Fase 5 — Layanan Chat Langsung (Pelanggan ↔ Head Office)
 - [-] **Ruang Chat Dua Arah (`usePoll`), Lampiran Foto, Referensi Pesanan, Quick Replies, & Floating Widget** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
@@ -91,8 +89,7 @@ Simbol: `✓` Lengkap • `~` Parsial/Hardcoded • `✗` Belum Ada • `N/A` Ti
 - [x] **Dashboard Operasional Harian (`/admin/dashboard`)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
   - **Bukti:** `AdminDashboardService.php`, `AdminDashboardController.php`, `routes/dashboard/dashboard.php`, `pages/admin/dashboard/index.tsx`, `DashboardTest.php`.
 - [x] **Laporan Operasional & Keuangan Terpusat (`/admin/reports`) & Ekspor Latar Belakang (PDF, XLSX Multi-Sheet, CSV)** — `DB ✓ | BE ✓ | FE ✓ | Test ✓`
-  - **Bukti:** `AdminReportService.php`, `ReportPeriodResolver.php`, `AdminReportExportService.php`, `AdminReportController.php`, `routes/report/report.php`, `NotificationService.php`, `NotificationController.php`, `routes/notification/notification.php`, `pages/admin/reports/index.tsx`, `AdminReportTest.php`, `NotificationTest.php`.
-  - **Catatan Penyelarasan:** Filter `payment_method` pada `ExportAdminReportRequest` & `AdminReportService` masih memakai daftar lama `['qris', 'bank_transfer', 'cod']` dan perlu ditambah `'online'`.
+  - **Bukti:** `AdminReportService.php` (sudah mendukung `payment_method = 'online'`), `ReportPeriodResolver.php`, `AdminReportExportService.php`, `ExportAdminReportRequest.php`, `AdminReportController.php`, `routes/report/report.php`, `NotificationService.php`, `NotificationController.php`, `routes/notification/notification.php`, `pages/admin/reports/index.tsx`, `AdminReportTest.php`, `NotificationTest.php`.
 - [ ] **Buku Besar Keuangan (`financial_ledgers` & `/admin/finance`)** — `DB ✗ | BE ✗ | FE ✗ | Test ✗`
   - **Celah (`TDD 1.3 A.1, 2.3 D.4, & 4.2`):** Belum ada tabel `financial_ledgers`, pencatatan mutasi `Credit`/`Debit` otomatis saat pembayaran `paid` atau `refund`, rute `/admin/finance`, maupun halaman buku besar Admin.
 
@@ -108,9 +105,7 @@ Simbol: `✓` Lengkap • `~` Parsial/Hardcoded • `✗` Belum Ada • `N/A` Ti
 3. **Fitur Tambahan pada Modul Chat:**
    - Penambahan `FloatingChatWidget` di storefront, manajemen *Quick Replies* berbasis database (`chat_quick_replies`), serta opsi sembunyikan nama admin saat membalas pelanggan.
 4. **Pengayaan Storefront & Infrastruktur:**
-   - Seksi FAQ vertikal di beranda (`home-faq-section.tsx`), pipeline optimasi gambar WebP (`ProductImageOptimizationService`), cron penjadwalan pembatalan otomatis `orders:expire-unpaid` tiap 5 menit, dan konfigurasi Docker production.
-5. **Ketidakselarasan Filter `payment_method` di Admin:**
-   - Checkout baru menyimpan `payment_method = 'online' | 'cod'`, sedangkan validasi/filter di `ExportOrderRequest`, `ExportAdminReportRequest`, `AdminOrderService`, dan `AdminReportService` masih menggunakan `['qris', 'bank_transfer', 'cod']`.
+   - Seksi FAQ vertikal di beranda (`home-faq-section.tsx`), pipeline optimasi gambar WebP (`ProductImageOptimizationService`, digunakan bersama oleh Produk, Foto Ulasan, & Bukti Retur), cron penjadwalan pembatalan otomatis `orders:expire-unpaid` tiap 5 menit, dan konfigurasi Docker production.
 
 ---
 
@@ -118,12 +113,9 @@ Simbol: `✓` Lengkap • `~` Parsial/Hardcoded • `✗` Belum Ada • `N/A` Ti
 
 > Di sesi berikutnya, cukup instruksikan: ***"Kerjakan Prioritas #1 dari @PROGRESS.md"*** (atau nomor prioritas yang diinginkan).
 
-1. **Prioritas #1 — Penyelarasan Filter `payment_method = 'online'` di Admin Orders, Reports, & Dashboard**
-   - **Alasan:** *Quick win* lintas-modul agar seluruh pesanan pembayaran online baru (`Midtrans` / `Mock`) muncul akurat pada filter, grafik, dan ekspor Admin.
-   - **Referensi:** `PRD.md` Bab 3.9 • `TDD.md` Bab 4.5 (`AdminOrderService`, `AdminReportService`, `ExportOrderRequest`, `ExportAdminReportRequest`).
-2. **Prioritas #2 — Modul Pengembalian Barang (Retur) & Resolusi (`return_requests`)**
-   - **Alasan:** Menutup celah terbesar Fase 4: pengajuan retur pelanggan dengan unggah bukti foto/video (`Refund` / `Exchange`), state machine persetujuan/penolakan Head Office di `/admin/returns`, hingga pencatatan resolusi.
-   - **Referensi:** `PRD.md` Bab 3.7 & 4.2 • `TDD.md` Bab 1.3 A.1, 2.3 D.1, & 4.4.
-3. **Prioritas #3 — Buku Besar Keuangan (`financial_ledgers`) & Penutup Gap Kecil Fase 4–5**
-   - **Alasan:** Menuntaskan Fase 4, 5, dan 6 menuju 100%: tabel `financial_ledgers` + mutasi otomatis saat `paid`/`refund` + halaman `/admin/finance`, unggah foto ulasan pelanggan (`product_reviews`), dan lampiran referensi produk di chat (`messages.attached_product_id`).
-   - **Referensi:** `PRD.md` Bab 3.6, 3.8, 3.9 • `TDD.md` Bab 1.3 A.1, 2.3 D.3, & D.4.
+1. **Prioritas #1 — Penuntasan Fase 5: Lampiran Referensi Produk pada Ruang Chat (`messages.attached_product_id`)**
+   - **Alasan:** Menuntaskan **Fase 5 → 100%** agar pelanggan dapat langsung mengirim kartu referensi produk dari halaman detail produk ke ruang chat Head Office.
+   - **Referensi:** `PRD.md` Bab 3.6 • `TDD.md` Bab 2.3 D.3 (`messages.attached_product_id`, `ChatService`, `products/show.tsx`, `chat-message-list.tsx`).
+2. **Prioritas #2 — Penuntasan Fase 6: Buku Besar Keuangan (`financial_ledgers` & `/admin/finance`)**
+   - **Alasan:** Menuntaskan **Fase 6 → 100%** (dan keseluruhan platform 100%): tabel `financial_ledgers`, pencatatan mutasi `Credit`/`Debit` otomatis saat pembayaran `paid` atau penyelesaian retur `Refunded`, serta halaman buku besar Admin `/admin/finance`.
+   - **Referensi:** `PRD.md` Bab 3.9 • `TDD.md` Bab 1.3 A.1, 2.3 D.4, & 4.4.

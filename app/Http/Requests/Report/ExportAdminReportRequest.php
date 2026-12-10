@@ -29,7 +29,7 @@ class ExportAdminReportRequest extends FormRequest
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
-            'payment_method' => ['nullable', 'string', Rule::in(['qris', 'bank_transfer', 'cod'])],
+            'payment_method' => ['nullable', 'string', Rule::in(['online', 'qris', 'bank_transfer', 'cod'])],
             'status_scope' => ['nullable', 'string', Rule::in(['valid', 'completed', 'all'])],
         ];
     }

@@ -503,6 +503,7 @@ class AdminDashboardService implements AdminDashboardServiceInterface
         }
 
         $methods = [
+            'online' => 'Pembayaran Online',
             'qris' => 'QRIS',
             'bank_transfer' => 'Transfer Bank',
             'cod' => 'Bayar di Tempat (COD)',

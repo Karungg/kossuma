@@ -5,8 +5,11 @@ namespace App\Services\Order;
 use App\Contracts\Cart\CartServiceInterface;
 use App\Contracts\Order\CustomerOrderServiceInterface;
 use App\Contracts\Payment\CheckoutServiceInterface;
+use App\Contracts\ReturnOrder\ReturnOrderServiceInterface;
 use App\Enums\Order\OrderStatus;
 use App\Enums\Payment\PaymentAttemptStatus;
+use App\Enums\ReturnOrder\ReturnReasonCategory;
+use App\Enums\ReturnOrder\ReturnResolutionType;
 use App\Models\Cart\Cart;
 use App\Models\Cart\CartItem;
 use App\Models\Order\Order;
@@ -14,7 +17,9 @@ use App\Models\Order\OrderItem;
 use App\Models\Order\OrderStatusHistory;
 use App\Models\Product\Product;
 use App\Models\Product\ProductReview;
+use App\Models\ReturnOrder\ReturnRequest;
 use App\Models\User;
+use App\Services\Product\ProductImageOptimizationService;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -28,6 +33,8 @@ class CustomerOrderService implements CustomerOrderServiceInterface
     public function __construct(
         public readonly CartServiceInterface $cartService,
         public readonly CheckoutServiceInterface $checkoutService,
+        public readonly ProductImageOptimizationService $imageOptimizationService,
+        public readonly ReturnOrderServiceInterface $returnOrderService,
     ) {}
 
     public function getOrdersPageData(User $user, array $filters): array
@@ -47,9 +54,10 @@ class CustomerOrderService implements CustomerOrderServiceInterface
                     'product' => fn ($productQuery) => $productQuery
                         ->select(['id', 'slug', 'stock', 'is_active'])
                         ->with('primaryImage'),
-                    'review:id,order_item_id,rating,comment,created_at',
+                    'review:id,order_item_id,rating,comment,photos,created_at',
                 ]),
                 'statusHistories',
+                'returnRequests',
             ])
             ->orderByDesc('created_at')
             ->orderByDesc('id');
@@ -99,6 +107,10 @@ class CustomerOrderService implements CustomerOrderServiceInterface
                 'to' => $paginator->lastItem(),
             ],
             'statusCounts' => $statusCounts,
+            'returnOptions' => [
+                'reasons' => ReturnReasonCategory::options(),
+                'resolutions' => ReturnResolutionType::options(),
+            ],
             'filters' => [
                 'status' => $status,
                 'search' => $search,
@@ -278,6 +290,7 @@ class CustomerOrderService implements CustomerOrderServiceInterface
         int $orderItemId,
         int $rating,
         string $comment,
+        array $photos = [],
     ): ProductReview {
         if ($order->status !== OrderStatus::Completed) {
             throw ValidationException::withMessages([
@@ -310,7 +323,16 @@ class CustomerOrderService implements CustomerOrderServiceInterface
             ]);
         }
 
-        return DB::transaction(function () use ($user, $order, $orderItem, $product, $rating, $comment): ProductReview {
+        $storedPhotoPaths = [];
+        foreach (array_slice($photos, 0, 3) as $photo) {
+            $storedPath = $this->imageOptimizationService->storeUploadedImage($photo, 'public', 'reviews');
+
+            if ($storedPath !== '') {
+                $storedPhotoPaths[] = $storedPath;
+            }
+        }
+
+        return DB::transaction(function () use ($user, $order, $orderItem, $product, $rating, $comment, $storedPhotoPaths): ProductReview {
             $district = is_string($order->shipping_address_snapshot['district'] ?? null)
                 ? $order->shipping_address_snapshot['district']
                 : null;
@@ -324,6 +346,7 @@ class CustomerOrderService implements CustomerOrderServiceInterface
                 'rating' => $rating,
                 'variant' => $orderItem->unit_label,
                 'comment' => trim($comment),
+                'photos' => $storedPhotoPaths !== [] ? $storedPhotoPaths : null,
             ]);
 
             ProductReview::recalculateProductRating($product);
@@ -396,6 +419,7 @@ class CustomerOrderService implements CustomerOrderServiceInterface
                         'id' => $review->id,
                         'rating' => $review->rating,
                         'comment' => $review->comment,
+                        'photos' => $review->resolvePhotoUrls(),
                         'createdAt' => $review->created_at?->toIso8601String(),
                     ] : null,
                 ];
@@ -424,6 +448,8 @@ class CustomerOrderService implements CustomerOrderServiceInterface
             ])
             ->values()
             ->all();
+
+        $latestReturn = $order->returnRequests->first();
 
         return [
             'id' => $order->id,
@@ -465,6 +491,13 @@ class CustomerOrderService implements CustomerOrderServiceInterface
             'whatsappUrl' => "https://wa.me/6281289005544?text={$waText}",
             'items' => $items,
             'histories' => $histories,
+            'latestReturn' => $latestReturn instanceof ReturnRequest ? [
+                'id' => $latestReturn->id,
+                'returnNumber' => $latestReturn->return_number,
+                'status' => $latestReturn->status->value,
+                'statusLabel' => $latestReturn->status->label(),
+                'resolutionLabel' => $latestReturn->resolution_type->label(),
+            ] : null,
             'actions' => [
                 'canPay' => $order->status === OrderStatus::PendingPayment,
                 'canCancel' => $order->status === OrderStatus::PendingPayment,
@@ -474,6 +507,7 @@ class CustomerOrderService implements CustomerOrderServiceInterface
                     OrderStatus::Completed,
                 ], true),
                 'canConfirmReceived' => $order->status === OrderStatus::Shipped,
+                'canRequestReturn' => $this->returnOrderService->canOrderRequestReturn($order),
                 'canReview' => $order->status === OrderStatus::Completed && $unreviewedCount > 0,
                 'allReviewed' => $order->status === OrderStatus::Completed && $unreviewedCount === 0 && count($items) > 0,
                 'canBuyAgain' => collect($items)->contains(fn (array $item): bool => $item['canBuyAgain']),

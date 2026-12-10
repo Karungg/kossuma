@@ -3,6 +3,7 @@
 use App\Http\Controllers\Customer\CustomerAddressController;
 use App\Http\Controllers\Customer\CustomerOrderController;
 use App\Http\Controllers\Customer\CustomerSettingsController;
+use App\Http\Controllers\ReturnOrder\CustomerReturnController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth'])->prefix('customer')->name('customer.')->group(function () {
@@ -19,6 +20,14 @@ Route::middleware(['auth'])->prefix('customer')->name('customer.')->group(functi
     Route::post('orders/{order}/reviews', [CustomerOrderController::class, 'storeReview'])
         ->whereNumber('order')
         ->name('orders.reviews.store');
+
+    Route::get('returns', [CustomerReturnController::class, 'index'])->name('returns.index');
+    Route::post('orders/{order}/returns', [CustomerReturnController::class, 'store'])
+        ->whereNumber('order')
+        ->name('orders.returns.store');
+    Route::post('returns/{returnRequest}/ship-back', [CustomerReturnController::class, 'shipBack'])
+        ->whereNumber('returnRequest')
+        ->name('returns.ship-back');
 
     Route::get('settings', [CustomerSettingsController::class, 'index'])->name('settings.index');
     Route::patch('settings/profile', [CustomerSettingsController::class, 'updateProfile'])->name('settings.profile.update');

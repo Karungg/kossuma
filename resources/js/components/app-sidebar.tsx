@@ -10,6 +10,7 @@ import {
     Package,
     Percent,
     ReceiptText,
+    RotateCcw,
     Tag,
     Ticket,
 } from 'lucide-react';
@@ -33,6 +34,7 @@ import { edit as editOfficeSettings } from '@/routes/admin/office-settings';
 import { index as ordersIndex } from '@/routes/admin/orders';
 import { index as productsIndex } from '@/routes/admin/products';
 import { index as reportsIndex } from '@/routes/admin/reports';
+import { index as returnsIndex } from '@/routes/admin/returns';
 import { index as reviewsIndex } from '@/routes/admin/reviews';
 import { index as scheduledDiscountsIndex } from '@/routes/admin/scheduled-discounts';
 import { index as vouchersIndex } from '@/routes/admin/vouchers';
@@ -68,6 +70,11 @@ const mainNavItems: NavItem[] = [
         title: 'Transaksi',
         href: ordersIndex(),
         icon: ReceiptText,
+    },
+    {
+        title: 'Retur',
+        href: returnsIndex(),
+        icon: RotateCcw,
     },
     {
         title: 'Ulasan',

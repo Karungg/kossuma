@@ -6,9 +6,12 @@ use App\Models\Order\OrderItem;
 use App\Models\Order\OrderStatusHistory;
 use App\Models\Product\Product;
 use App\Models\Product\ProductReview;
+use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\OrderSeeder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('guest is redirected to login when accessing customer orders', function () {
@@ -253,4 +256,72 @@ test('order seeder populates sample addresses and orders idempotently for demo c
             ->where('statusCounts.all', 5)
             ->where('orderSummary.active_count', 3)
             ->has('orders.data', 5));
+});
+
+test('customer can upload up to 3 review photos and photos display on product detail and admin review list', function () {
+    Storage::fake('public');
+
+    $customerRole = Role::query()->firstOrCreate(['name' => 'Customer']);
+    $customer = User::factory()->create();
+    $customer->assignRole($customerRole);
+    $adminRole = Role::query()->firstOrCreate(['name' => 'Admin']);
+    $admin = User::factory()->create();
+    $admin->assignRole($adminRole);
+
+    $product = Product::factory()->create([
+        'name' => 'Pempek Adaan Kossuma',
+        'slug' => 'pempek-adaan-kossuma',
+        'price' => 30000,
+        'is_active' => true,
+    ]);
+
+    $order = Order::factory()->for($customer)->completed()->create();
+    $orderItem = OrderItem::factory()->for($order)->for($product)->create([
+        'product_name' => $product->name,
+        'product_slug' => $product->slug,
+        'price' => 30000,
+        'quantity' => 1,
+        'subtotal' => 30000,
+    ]);
+
+    $this->actingAs($customer)
+        ->from(route('customer.orders.index'))
+        ->post(route('customer.orders.reviews.store', $order), [
+            'order_item_id' => $orderItem->id,
+            'rating' => 5,
+            'comment' => 'Terlalu banyak foto seharusnya ditolak.',
+            'photos' => [
+                UploadedFile::fake()->image('p1.jpg'),
+                UploadedFile::fake()->image('p2.jpg'),
+                UploadedFile::fake()->image('p3.jpg'),
+                UploadedFile::fake()->image('p4.jpg'),
+            ],
+        ])
+        ->assertSessionHasErrors('photos');
+
+    $this->actingAs($customer)
+        ->post(route('customer.orders.reviews.store', $order), [
+            'order_item_id' => $orderItem->id,
+            'rating' => 5,
+            'comment' => 'Pempeknya lembut, cukonya pas dan hangat sampai rumah!',
+            'photos' => [
+                UploadedFile::fake()->image('foto-1.jpg', 500, 500),
+                UploadedFile::fake()->image('foto-2.png', 500, 500),
+            ],
+        ])
+        ->assertRedirect();
+
+    $review = ProductReview::query()->where('order_item_id', $orderItem->id)->firstOrFail();
+    expect($review->photos)->toHaveCount(2);
+
+    $this->get(route('products.show', ['slug' => $product->slug]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('product.reviews.0.photos', 2));
+
+    $this->actingAs($admin)
+        ->get(route('admin.reviews.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('reviews.data.0.photos', 2));
 });

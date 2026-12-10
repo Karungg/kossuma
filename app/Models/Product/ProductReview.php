@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property int $rating
  * @property string|null $variant
  * @property string $comment
+ * @property list<string>|null $photos
  * @property bool $is_hidden
  * @property string|null $hidden_reason
  * @property string|null $moderated_by
@@ -41,6 +42,7 @@ use Illuminate\Support\Carbon;
     'rating',
     'variant',
     'comment',
+    'photos',
     'is_hidden',
     'hidden_reason',
     'moderated_by',
@@ -59,6 +61,7 @@ class ProductReview extends Model
     {
         return [
             'rating' => 'integer',
+            'photos' => 'array',
             'is_hidden' => 'boolean',
             'moderated_at' => 'datetime',
             'admin_replied_at' => 'datetime',
@@ -112,6 +115,32 @@ class ProductReview extends Model
     public function replier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'admin_replied_by');
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function resolvePhotoUrls(): array
+    {
+        if (! is_array($this->photos) || $this->photos === []) {
+            return [];
+        }
+
+        $urls = [];
+
+        foreach ($this->photos as $path) {
+            if (trim($path) === '') {
+                continue;
+            }
+
+            $resolved = Product::resolveImageUrl($path, false);
+
+            if (is_string($resolved) && $resolved !== '') {
+                $urls[] = $resolved;
+            }
+        }
+
+        return $urls;
     }
 
     public static function recalculateProductRating(Product $product): void

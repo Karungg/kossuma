@@ -13,6 +13,7 @@ export interface OrderItemReview {
     id: number;
     rating: number;
     comment: string;
+    photos?: string[];
     createdAt: string | null;
 }
 
@@ -53,6 +54,19 @@ export interface OrderShippingAddress {
     courierNote: string;
 }
 
+export interface OrderLatestReturnSummary {
+    id: number;
+    returnNumber: string;
+    status: string;
+    statusLabel: string;
+    resolutionLabel: string;
+}
+
+export interface ReturnSelectOption {
+    value: string;
+    label: string;
+}
+
 export interface CustomerOrder {
     id: number;
     orderNumber: string;
@@ -82,11 +96,13 @@ export interface CustomerOrder {
     whatsappUrl: string;
     items: CustomerOrderItem[];
     histories: OrderTrackingEvent[];
+    latestReturn?: OrderLatestReturnSummary | null;
     actions: {
         canPay: boolean;
         canCancel: boolean;
         canTrack: boolean;
         canConfirmReceived: boolean;
+        canRequestReturn: boolean;
         canReview: boolean;
         allReviewed: boolean;
         canBuyAgain: boolean;

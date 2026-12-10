@@ -280,3 +280,36 @@ test('admin can queue transaction export job', function () {
             && $job->format === 'xlsx';
     });
 });
+
+test('admin can filter and export orders using online payment method', function () {
+    Queue::fake();
+    $admin = createOrderAdmin();
+    $customer = createOrderCustomer();
+
+    Order::factory()->for($customer)->create([
+        'order_number' => 'KSM-ONLINE-001',
+        'payment_method' => 'online',
+        'status' => OrderStatus::Processing,
+    ]);
+    Order::factory()->for($customer)->create([
+        'order_number' => 'KSM-COD-001',
+        'payment_method' => 'cod',
+        'status' => OrderStatus::Processing,
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.orders.index', ['payment_method' => 'online']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('orders.data', 1)
+            ->where('orders.data.0.order_number', 'KSM-ONLINE-001'));
+
+    $this->actingAs($admin)
+        ->post(route('admin.orders.export'), [
+            'format' => 'csv',
+            'payment_method' => 'online',
+        ])
+        ->assertRedirect();
+
+    Queue::assertPushed(GenerateTabularExportJob::class);
+});

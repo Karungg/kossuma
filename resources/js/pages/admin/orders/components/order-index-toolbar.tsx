@@ -50,6 +50,7 @@ const PAYMENT_STATUS_LABELS: Record<PaymentStatusFilter, string> = {
 };
 
 const PAYMENT_METHOD_LABELS: Record<PaymentMethodFilter, string> = {
+    online: 'Pembayaran Online',
     qris: 'QRIS',
     bank_transfer: 'Transfer Bank',
     cod: 'Bayar di Tempat (COD)',
@@ -94,6 +95,7 @@ export function OrderIndexToolbar({
             value: filters.payment_method ?? '',
             options: [
                 { value: '', label: 'Semua' },
+                { value: 'online', label: 'Pembayaran Online' },
                 { value: 'qris', label: 'QRIS' },
                 { value: 'bank_transfer', label: 'Transfer Bank' },
                 { value: 'cod', label: 'COD' },

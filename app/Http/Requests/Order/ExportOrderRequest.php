@@ -28,7 +28,7 @@ class ExportOrderRequest extends FormRequest
             'search' => ['nullable', 'string', 'max:200'],
             'status' => ['nullable', 'string', Rule::in(['all', ...OrderStatus::values()])],
             'payment_status' => ['nullable', 'string', Rule::in(['unpaid', 'paid', 'cancelled', 'refunded'])],
-            'payment_method' => ['nullable', 'string', Rule::in(['qris', 'bank_transfer', 'cod'])],
+            'payment_method' => ['nullable', 'string', Rule::in(['online', 'qris', 'bank_transfer', 'cod'])],
             'product_id' => ['nullable', 'integer'],
             'shipping_courier' => ['nullable', 'string', 'max:100'],
             'review_status' => ['nullable', 'string', Rule::in(['reviewed', 'unreviewed'])],

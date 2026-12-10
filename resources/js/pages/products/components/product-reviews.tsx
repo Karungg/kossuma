@@ -1,4 +1,11 @@
 import { Star, User } from 'lucide-react';
+import { useState } from 'react';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import type { ProductReview } from '../types';
 
 interface ProductReviewsProps {
@@ -12,6 +19,8 @@ export function ProductReviews({
     reviewCount,
     reviews,
 }: ProductReviewsProps) {
+    const [activePhotoUrl, setActivePhotoUrl] = useState<string | null>(null);
+
     return (
         <section
             id="ulasan-produk"
@@ -132,6 +141,29 @@ export function ProductReviews({
                                 {rev.comment}
                             </p>
 
+                            {rev.photos && rev.photos.length > 0 && (
+                                <div className="flex flex-wrap gap-2">
+                                    {rev.photos.map((photoUrl, idx) => (
+                                        <button
+                                            key={photoUrl}
+                                            type="button"
+                                            onClick={() =>
+                                                setActivePhotoUrl(photoUrl)
+                                            }
+                                            aria-label={`Lihat foto ulasan ${idx + 1}`}
+                                            className="h-16 w-16 cursor-pointer overflow-hidden rounded-lg border border-gray-200 bg-gray-100"
+                                        >
+                                            <img
+                                                src={photoUrl}
+                                                alt={`Foto ulasan ${rev.authorName}`}
+                                                loading="lazy"
+                                                className="h-full w-full object-cover"
+                                            />
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+
                             {rev.adminReply && (
                                 <div className="mt-1 flex flex-col gap-1 border-l-2 border-[#E2C9EB] pl-3">
                                     <div className="flex items-center gap-2 text-xs">
@@ -153,6 +185,27 @@ export function ProductReviews({
                     ))}
                 </div>
             </div>
+            <Dialog
+                open={activePhotoUrl !== null}
+                onOpenChange={(open) => !open && setActivePhotoUrl(null)}
+            >
+                <DialogContent className="rounded-2xl bg-white sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle className="text-base font-bold text-gray-900">
+                            Foto Ulasan Pembeli
+                        </DialogTitle>
+                    </DialogHeader>
+                    {activePhotoUrl && (
+                        <div className="overflow-hidden rounded-xl bg-gray-100">
+                            <img
+                                src={activePhotoUrl}
+                                alt="Pratinjau foto ulasan pembeli"
+                                className="max-h-[70vh] w-full object-contain"
+                            />
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
         </section>
     );
 }

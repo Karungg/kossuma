@@ -21,6 +21,7 @@ const STATUS_BAR_COLORS: Record<OrderPipelineItem['status'], string> = {
 };
 
 const PAYMENT_BAR_COLORS: Record<PaymentMethodBreakdown['method'], string> = {
+    online: 'bg-emerald-500',
     qris: 'bg-[#7D3394]',
     bank_transfer: 'bg-blue-500',
     cod: 'bg-amber-500',

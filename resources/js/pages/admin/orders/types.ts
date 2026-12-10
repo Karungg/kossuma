@@ -16,7 +16,7 @@ export type AdminOrderStatus =
 
 export type AdminOrderStatusFilter = 'all' | AdminOrderStatus;
 export type PaymentStatusFilter = 'unpaid' | 'paid' | 'cancelled' | 'refunded';
-export type PaymentMethodFilter = 'qris' | 'bank_transfer' | 'cod';
+export type PaymentMethodFilter = 'online' | 'qris' | 'bank_transfer' | 'cod';
 export type OrderReviewFilter = 'reviewed' | 'unreviewed';
 
 export type AdminOrderSortField =
