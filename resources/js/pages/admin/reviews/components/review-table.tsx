@@ -314,6 +314,39 @@ export function ReviewTable({
                                                         <p className="text-xs leading-relaxed text-gray-700">
                                                             {review.comment}
                                                         </p>
+                                                        {review.photos &&
+                                                            review.photos
+                                                                .length > 0 && (
+                                                                <div className="flex flex-wrap gap-1.5">
+                                                                    {review.photos.map(
+                                                                        (
+                                                                            photoUrl,
+                                                                            idx,
+                                                                        ) => (
+                                                                            <a
+                                                                                key={
+                                                                                    photoUrl
+                                                                                }
+                                                                                href={
+                                                                                    photoUrl
+                                                                                }
+                                                                                target="_blank"
+                                                                                rel="noopener noreferrer"
+                                                                                className="h-11 w-11 cursor-pointer overflow-hidden rounded-lg border border-gray-200 bg-gray-100"
+                                                                            >
+                                                                                <img
+                                                                                    src={
+                                                                                        photoUrl
+                                                                                    }
+                                                                                    alt={`Foto ulasan ${idx + 1}`}
+                                                                                    loading="lazy"
+                                                                                    className="h-full w-full object-cover"
+                                                                                />
+                                                                            </a>
+                                                                        ),
+                                                                    )}
+                                                                </div>
+                                                            )}
                                                         {review.admin_reply && (
                                                             <p className="border-l-2 border-[#E2C9EB] pl-2.5 text-[11px] leading-relaxed text-[#7D3394]">
                                                                 Balasan Kossuma:{' '}

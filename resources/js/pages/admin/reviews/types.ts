@@ -48,6 +48,7 @@ export type AdminReviewRow = {
     rating: number;
     variant: string | null;
     comment: string;
+    photos?: string[];
     is_hidden: boolean;
     hidden_reason: string | null;
     moderator_name: string | null;

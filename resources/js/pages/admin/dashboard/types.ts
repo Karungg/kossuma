@@ -72,7 +72,7 @@ export type OrderPipelineItem = {
 };
 
 export type PaymentMethodBreakdown = {
-    method: 'qris' | 'bank_transfer' | 'cod';
+    method: 'online' | 'qris' | 'bank_transfer' | 'cod';
     label: string;
     count: number;
     amount: number;
