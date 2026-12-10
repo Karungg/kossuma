@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
-import { Star } from 'lucide-react';
-import { useEffect } from 'react';
+import { Camera, Star, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import InputError from '@/components/input-error';
 import {
     Dialog,
@@ -31,11 +31,19 @@ export function OrderReviewDialog({ order, onClose }: OrderReviewDialogProps) {
             (item) => !item.isReviewed && item.productId !== null,
         ) ?? [];
 
+    const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+
     const { data, setData, post, processing, errors, reset, clearErrors } =
-        useForm({
+        useForm<{
+            order_item_id: number;
+            rating: number;
+            comment: string;
+            photos: File[];
+        }>({
             order_item_id: reviewableItems[0]?.id ?? 0,
             rating: 5,
             comment: '',
+            photos: [],
         });
 
     useEffect(() => {
@@ -47,10 +55,56 @@ export function OrderReviewDialog({ order, onClose }: OrderReviewDialogProps) {
                 order_item_id: firstUnreviewed?.id ?? 0,
                 rating: 5,
                 comment: '',
+                photos: [],
+            });
+            setPhotoPreviews((prev) => {
+                prev.forEach((url) => URL.revokeObjectURL(url));
+                return [];
             });
             clearErrors();
         }
     }, [order]);
+
+    useEffect(() => {
+        return () => {
+            photoPreviews.forEach((url) => URL.revokeObjectURL(url));
+        };
+    }, [photoPreviews]);
+
+    const handleAddPhotos = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const selected = Array.from(event.target.files ?? []);
+
+        if (selected.length === 0) {
+            return;
+        }
+
+        const remainingSlots = Math.max(0, 3 - data.photos.length);
+        const accepted = selected.slice(0, remainingSlots);
+
+        if (accepted.length === 0) {
+            event.target.value = '';
+            return;
+        }
+
+        const nextPreviews = accepted.map((file) => URL.createObjectURL(file));
+        setData('photos', [...data.photos, ...accepted]);
+        setPhotoPreviews((prev) => [...prev, ...nextPreviews]);
+        event.target.value = '';
+    };
+
+    const handleRemovePhoto = (index: number) => {
+        setPhotoPreviews((prev) => {
+            const targetUrl = prev[index];
+            if (targetUrl) {
+                URL.revokeObjectURL(targetUrl);
+            }
+            return prev.filter((_, idx) => idx !== index);
+        });
+        setData(
+            'photos',
+            data.photos.filter((_, idx) => idx !== index),
+        );
+    };
 
     const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -60,9 +114,14 @@ export function OrderReviewDialog({ order, onClose }: OrderReviewDialogProps) {
         }
 
         post(storeOrderReview.url(order.id), {
+            forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
                 reset();
+                setPhotoPreviews((prev) => {
+                    prev.forEach((url) => URL.revokeObjectURL(url));
+                    return [];
+                });
                 onClose();
             },
         });
@@ -208,6 +267,67 @@ export function OrderReviewDialog({ order, onClose }: OrderReviewDialogProps) {
                                 className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#7D3394] focus:ring-2 focus:ring-[#7D3394]/20 focus:outline-none"
                             />
                             <InputError message={errors.comment} />
+                        </div>
+
+                        <div className="flex flex-col gap-2">
+                            <div className="flex items-center justify-between">
+                                <span className="text-sm font-medium text-gray-800">
+                                    Foto Produk (Opsional)
+                                </span>
+                                <span className="text-xs text-gray-400">
+                                    Maks. 3 foto (JPG/PNG/WebP, 3 MB)
+                                </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2.5">
+                                {photoPreviews.map((previewUrl, index) => (
+                                    <div
+                                        key={previewUrl}
+                                        className="relative h-18 w-18 overflow-hidden rounded-xl border border-gray-200 bg-gray-100"
+                                    >
+                                        <img
+                                            src={previewUrl}
+                                            alt={`Foto ulasan ${index + 1}`}
+                                            className="h-full w-full object-cover"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                handleRemovePhoto(index)
+                                            }
+                                            aria-label={`Hapus foto ulasan ${index + 1}`}
+                                            className="absolute top-1 right-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-gray-900/75 text-white"
+                                        >
+                                            <X className="h-3 w-3" />
+                                        </button>
+                                    </div>
+                                ))}
+
+                                {data.photos.length < 3 && (
+                                    <label className="flex h-18 w-18 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-gray-300 bg-gray-50 text-gray-500">
+                                        <Camera className="h-5 w-5 text-[#7D3394]" />
+                                        <span className="text-[11px] font-medium">
+                                            Tambah
+                                        </span>
+                                        <input
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp"
+                                            multiple
+                                            data-test="review-photos-input"
+                                            onChange={handleAddPhotos}
+                                            className="hidden"
+                                        />
+                                    </label>
+                                )}
+                            </div>
+                            <InputError
+                                message={
+                                    errors.photos ??
+                                    (errors as Record<string, string | undefined>)[
+                                        'photos.0'
+                                    ]
+                                }
+                            />
                         </div>
 
                         <div className="flex items-center justify-end gap-2.5 border-t border-gray-100 pt-4">

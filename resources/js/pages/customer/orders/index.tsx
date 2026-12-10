@@ -3,6 +3,7 @@ import {
     ArrowLeft,
     ChevronLeft,
     ChevronRight,
+    RotateCcw,
     ShoppingBag,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -13,10 +14,12 @@ import {
     confirmReceived as confirmReceivedOrder,
     index as ordersIndex,
 } from '@/routes/customer/orders';
+import { index as customerReturnsIndex } from '@/routes/customer/returns';
 import { OrderCancelDialog } from './components/order-cancel-dialog';
 import { OrderCard } from './components/order-card';
 import { OrderDetailDialog } from './components/order-detail-dialog';
 import { OrderFiltersBar } from './components/order-filters-bar';
+import { OrderReturnDialog } from './components/order-return-dialog';
 import { OrderReviewDialog } from './components/order-review-dialog';
 import { OrderTrackingDialog } from './components/order-tracking-dialog';
 import type {
@@ -26,17 +29,23 @@ import type {
     OrderStatusCounts,
     OrderStatusFilter,
     PaginatedOrders,
+    ReturnSelectOption,
 } from './types';
 
 interface CustomerOrdersPageProps {
     orders: PaginatedOrders;
     statusCounts: OrderStatusCounts;
+    returnOptions?: {
+        reasons: ReturnSelectOption[];
+        resolutions: ReturnSelectOption[];
+    };
     filters: OrderFiltersState;
 }
 
 export default function CustomerOrdersPage({
     orders,
     statusCounts,
+    returnOptions = { reasons: [], resolutions: [] },
     filters,
 }: CustomerOrdersPageProps) {
     const [searchInput, setSearchInput] = useState(filters.search);
@@ -44,6 +53,7 @@ export default function CustomerOrdersPage({
     const [trackingOrder, setTrackingOrder] = useState<CustomerOrder | null>(
         null,
     );
+    const [returnOrder, setReturnOrder] = useState<CustomerOrder | null>(null);
     const [reviewOrder, setReviewOrder] = useState<CustomerOrder | null>(null);
     const [cancelOrder, setCancelOrder] = useState<CustomerOrder | null>(null);
     const [buyingAgainId, setBuyingAgainId] = useState<number | null>(null);
@@ -223,9 +233,19 @@ export default function CustomerOrdersPage({
                         </h1>
                     </div>
 
-                    <span className="text-xs font-medium text-gray-500 tabular-nums sm:text-sm">
-                        {statusCounts.all} total transaksi
-                    </span>
+                    <div className="flex items-center gap-3">
+                        <Link
+                            href={customerReturnsIndex()}
+                            data-test="customer-returns-nav-link"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E2C9EB] bg-[#F0E6F5] px-3 py-1.5 text-xs font-bold text-[#7D3394]"
+                        >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            <span>Pengembalian Barang</span>
+                        </Link>
+                        <span className="text-xs font-medium text-gray-500 tabular-nums sm:text-sm">
+                            {statusCounts.all} total transaksi
+                        </span>
+                    </div>
                 </div>
 
                 <OrderFiltersBar
@@ -282,6 +302,7 @@ export default function CustomerOrdersPage({
                                 isConfirming={confirmingId === order.id}
                                 onOpenDetail={setDetailOrder}
                                 onOpenTracking={setTrackingOrder}
+                                onOpenReturn={setReturnOrder}
                                 onOpenReview={setReviewOrder}
                                 onOpenCancel={setCancelOrder}
                                 onBuyAgain={handleBuyAgain}
@@ -344,6 +365,12 @@ export default function CustomerOrdersPage({
             <OrderTrackingDialog
                 order={trackingOrder}
                 onClose={() => setTrackingOrder(null)}
+            />
+            <OrderReturnDialog
+                order={returnOrder}
+                reasons={returnOptions.reasons}
+                resolutions={returnOptions.resolutions}
+                onClose={() => setReturnOrder(null)}
             />
             <OrderReviewDialog
                 order={reviewOrder}

@@ -5,12 +5,14 @@ import {
     MessageCircle,
     PackageCheck,
     RefreshCw,
+    RotateCcw,
     ShoppingBag,
     Star,
     Truck,
 } from 'lucide-react';
 import { show as showCheckoutPayment } from '@/routes/checkout/payment';
 import { index as customerChatIndex } from '@/routes/customer/chat';
+import { index as customerReturnsIndex } from '@/routes/customer/returns';
 import { show as showProduct } from '@/routes/products';
 import type { CustomerOrder, OrderStatusValue } from '../types';
 
@@ -20,6 +22,7 @@ interface OrderCardProps {
     isConfirming: boolean;
     onOpenDetail: (order: CustomerOrder) => void;
     onOpenTracking: (order: CustomerOrder) => void;
+    onOpenReturn: (order: CustomerOrder) => void;
     onOpenReview: (order: CustomerOrder) => void;
     onOpenCancel: (order: CustomerOrder) => void;
     onBuyAgain: (order: CustomerOrder) => void;
@@ -44,6 +47,7 @@ export function OrderCard({
     isConfirming,
     onOpenDetail,
     onOpenTracking,
+    onOpenReturn,
     onOpenReview,
     onOpenCancel,
     onBuyAgain,
@@ -236,6 +240,31 @@ export function OrderCard({
                                     ? 'Memproses...'
                                     : 'Pesanan Diterima'}
                             </span>
+                        </button>
+                    )}
+
+                    {order.latestReturn && (
+                        <Link
+                            href={customerReturnsIndex()}
+                            data-test={`order-return-status-${order.id}`}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800"
+                        >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            <span>
+                                Retur: {order.latestReturn.statusLabel}
+                            </span>
+                        </Link>
+                    )}
+
+                    {order.actions.canRequestReturn && (
+                        <button
+                            type="button"
+                            onClick={() => onOpenReturn(order)}
+                            data-test={`order-return-btn-${order.id}`}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700"
+                        >
+                            <RotateCcw className="h-3.5 w-3.5 text-[#7D3394]" />
+                            <span>Ajukan Retur</span>
                         </button>
                     )}
 

@@ -20,6 +20,7 @@ export interface ProductReview {
     date: string;
     variant: string;
     comment: string;
+    photos?: string[];
     adminReply?: string | null;
     adminRepliedAt?: string | null;
 }
