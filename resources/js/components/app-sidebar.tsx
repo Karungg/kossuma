@@ -38,63 +38,83 @@ import { index as returnsIndex } from '@/routes/admin/returns';
 import { index as reviewsIndex } from '@/routes/admin/reviews';
 import { index as scheduledDiscountsIndex } from '@/routes/admin/scheduled-discounts';
 import { index as vouchersIndex } from '@/routes/admin/vouchers';
-import type { NavItem } from '@/types';
+import type { NavGroup, NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
+const navGroups: NavGroup[] = [
     {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
+        label: 'Operasional',
+        items: [
+            {
+                title: 'Dashboard',
+                href: dashboard(),
+                icon: LayoutGrid,
+            },
+            {
+                title: 'Transaksi',
+                href: ordersIndex(),
+                icon: ReceiptText,
+            },
+            {
+                title: 'Chat Pelanggan',
+                href: adminChatIndex(),
+                icon: MessageCircle,
+            },
+            {
+                title: 'Retur',
+                href: returnsIndex(),
+                icon: RotateCcw,
+            },
+        ],
     },
     {
-        title: 'Kategori',
-        href: categoriesIndex(),
-        icon: Tag,
+        label: 'Katalog & Promosi',
+        items: [
+            {
+                title: 'Produk',
+                href: productsIndex(),
+                icon: Package,
+            },
+            {
+                title: 'Kategori',
+                href: categoriesIndex(),
+                icon: Tag,
+            },
+            {
+                title: 'Diskon Terjadwal',
+                href: scheduledDiscountsIndex(),
+                icon: Percent,
+            },
+            {
+                title: 'Voucher',
+                href: vouchersIndex(),
+                icon: Ticket,
+            },
+        ],
     },
     {
-        title: 'Produk',
-        href: productsIndex(),
-        icon: Package,
+        label: 'Laporan',
+        items: [
+            {
+                title: 'Ulasan',
+                href: reviewsIndex(),
+                icon: MessageSquareText,
+            },
+            {
+                title: 'Laporan',
+                href: reportsIndex(),
+                icon: FileBarChart2,
+            },
+        ],
     },
     {
-        title: 'Diskon Terjadwal',
-        href: scheduledDiscountsIndex(),
-        icon: Percent,
-    },
-    {
-        title: 'Voucher',
-        href: vouchersIndex(),
-        icon: Ticket,
-    },
-    {
-        title: 'Transaksi',
-        href: ordersIndex(),
-        icon: ReceiptText,
-    },
-    {
-        title: 'Retur',
-        href: returnsIndex(),
-        icon: RotateCcw,
-    },
-    {
-        title: 'Ulasan',
-        href: reviewsIndex(),
-        icon: MessageSquareText,
-    },
-    {
-        title: 'Chat Pelanggan',
-        href: adminChatIndex(),
-        icon: MessageCircle,
-    },
-    {
-        title: 'Laporan',
-        href: reportsIndex(),
-        icon: FileBarChart2,
-    },
-    {
-        title: 'Pengaturan Gerai',
-        href: editOfficeSettings(),
-        icon: Building2,
+        label: 'Pengaturan',
+        items: [
+            {
+                title: 'Pengaturan Gerai',
+                href: editOfficeSettings(),
+                icon: Building2,
+            },
+        ],
     },
 ];
 
@@ -126,8 +146,14 @@ export function AppSidebar() {
                 </SidebarMenu>
             </SidebarHeader>
 
-            <SidebarContent>
-                <NavMain items={mainNavItems} />
+            <SidebarContent className="gap-2">
+                {navGroups.map((group) => (
+                    <NavMain
+                        key={group.label}
+                        label={group.label}
+                        items={group.items}
+                    />
+                ))}
             </SidebarContent>
 
             <SidebarFooter>
