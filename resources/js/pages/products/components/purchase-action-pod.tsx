@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import {
     AlertCircle,
     Heart,
@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { QuantityStepper } from '@/components/commerce';
 import { StorefrontImage } from '@/components/media';
 import { store as storeCartItem } from '@/routes/cart/items';
+import { index as customerChatIndex } from '@/routes/customer/chat';
 import type { ProductDetail } from '../types';
 
 interface PurchaseActionPodProps {
@@ -199,13 +200,16 @@ export function PurchaseActionPod({ product }: PurchaseActionPodProps) {
                 </div>
 
                 <div className="grid grid-cols-3 border-t border-gray-100 pt-2 text-xs font-bold text-gray-700">
-                    <a
-                        href="#ulasan-produk"
+                    <Link
+                        href={customerChatIndex.url({
+                            query: { product: Number(product.id) },
+                        })}
+                        data-test="product-chat-button"
                         className="flex cursor-pointer items-center justify-center gap-1.5 border-r border-gray-200 py-1"
                     >
                         <MessageSquare className="h-3.5 w-3.5" />
                         <span>Chat</span>
-                    </a>
+                    </Link>
                     <button
                         type="button"
                         onClick={() => setIsWishlisted((prev) => !prev)}

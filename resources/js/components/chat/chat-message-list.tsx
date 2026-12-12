@@ -2,6 +2,7 @@ import { EyeOff, MessageCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ImageLightbox, type LightboxImageItem } from '@/components/media';
 import { ChatOrderContextCard } from './chat-order-context-card';
+import { ChatProductContextCard } from './chat-product-context-card';
 import type { ChatMessage } from './types';
 
 interface ChatMessageListProps {
@@ -95,6 +96,18 @@ export function ChatMessageList({
                                 {message.attachedOrder && (
                                     <ChatOrderContextCard
                                         order={message.attachedOrder}
+                                        variant={
+                                            isMine
+                                                ? 'bubble-dark'
+                                                : 'bubble-light'
+                                        }
+                                        showAdminLink={viewerRole === 'admin'}
+                                    />
+                                )}
+
+                                {message.attachedProduct && (
+                                    <ChatProductContextCard
+                                        product={message.attachedProduct}
                                         variant={
                                             isMine
                                                 ? 'bubble-dark'

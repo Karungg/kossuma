@@ -3,6 +3,7 @@
 namespace App\Models\Chat;
 
 use App\Models\Order\Order;
+use App\Models\Product\Product;
 use App\Models\User;
 use Database\Factories\Chat\MessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $body
  * @property string|null $attachment_path
  * @property int|null $attached_order_id
+ * @property int|null $attached_product_id
  * @property Carbon|null $read_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -33,6 +35,7 @@ use Illuminate\Support\Facades\Storage;
     'body',
     'attachment_path',
     'attached_order_id',
+    'attached_product_id',
     'read_at',
 ])]
 class Message extends Model
@@ -78,6 +81,14 @@ class Message extends Model
     public function attachedOrder(): BelongsTo
     {
         return $this->belongsTo(Order::class, 'attached_order_id');
+    }
+
+    /**
+     * @return BelongsTo<Product, $this>
+     */
+    public function attachedProduct(): BelongsTo
+    {
+        return $this->belongsTo(Product::class, 'attached_product_id');
     }
 
     public function getAttachmentUrl(): ?string

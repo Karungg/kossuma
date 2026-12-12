@@ -21,6 +21,7 @@ class SendCustomerMessageRequest extends FormRequest
             'body' => ['nullable', 'string', 'max:2000'],
             'attachment' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'attached_order_id' => ['nullable', 'integer', 'exists:orders,id'],
+            'attached_product_id' => ['nullable', 'integer', 'min:1'],
         ];
     }
 
@@ -35,6 +36,8 @@ class SendCustomerMessageRequest extends FormRequest
             'attachment.mimes' => 'Format foto yang didukung adalah JPG, PNG, atau WEBP.',
             'attachment.max' => 'Ukuran foto maksimal 5 MB.',
             'attached_order_id.exists' => 'Pesanan yang dipilih tidak ditemukan.',
+            'attached_product_id.integer' => 'Produk yang dipilih tidak valid.',
+            'attached_product_id.min' => 'Produk yang dipilih tidak valid.',
         ];
     }
 
@@ -48,9 +51,10 @@ class SendCustomerMessageRequest extends FormRequest
                 $body = trim((string) $this->input('body', ''));
                 $hasFile = $this->hasFile('attachment');
                 $hasOrder = $this->filled('attached_order_id');
+                $hasProduct = $this->filled('attached_product_id');
 
-                if ($body === '' && ! $hasFile && ! $hasOrder) {
-                    $validator->errors()->add('body', 'Tulis pesan, pilih foto, atau lampirkan pesanan terlebih dahulu.');
+                if ($body === '' && ! $hasFile && ! $hasOrder && ! $hasProduct) {
+                    $validator->errors()->add('body', 'Tulis pesan, pilih foto, atau lampirkan pesanan/produk terlebih dahulu.');
                 }
             },
         ];

@@ -7,6 +7,7 @@ use App\Models\Chat\Message;
 use App\Models\Order\Order;
 use App\Models\Order\OrderItem;
 use App\Models\Product\Product;
+use App\Models\Promotion\ScheduledDiscount;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\ChatQuickReplySeeder;
@@ -253,4 +254,136 @@ test('admin can create, update, and delete quick chat templates for customer and
         ->assertRedirect(route('admin.chat.index'));
 
     $this->assertDatabaseMissing('chat_quick_replies', ['id' => $reply->id]);
+});
+
+test('customer can pre-select active product context with live promo price via chat page and floating widget', function () {
+    $customer = createChatCustomer('Pelanggan Produk');
+    $activeProduct = Product::factory()->create([
+        'name' => 'Pempek Kapal Selam Frozen',
+        'slug' => 'pempek-kapal-selam-frozen',
+        'sku' => 'KSM-PMP-001',
+        'price' => 45000,
+        'original_price' => null,
+        'stock' => 12,
+        'is_active' => true,
+        'is_preorder' => true,
+        'preorder_days' => 2,
+    ]);
+    $inactiveProduct = Product::factory()->create([
+        'name' => 'Produk Nonaktif',
+        'is_active' => false,
+    ]);
+
+    $scheduledDiscount = ScheduledDiscount::factory()->fixedAmount(5000)->create([
+        'is_active' => true,
+    ]);
+    $scheduledDiscount->products()->attach($activeProduct->id, [
+        'quota_limit' => 20,
+        'sold_count' => 0,
+    ]);
+
+    $this->actingAs($customer);
+
+    $this->get(route('customer.chat.index', ['product' => $activeProduct->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('customer/chat/index')
+            ->where('selectedProductContext.id', $activeProduct->id)
+            ->where('selectedProductContext.name', 'Pempek Kapal Selam Frozen')
+            ->where('selectedProductContext.slug', 'pempek-kapal-selam-frozen')
+            ->where('selectedProductContext.price', 40000)
+            ->where('selectedProductContext.originalPrice', 45000)
+            ->where('selectedProductContext.isPreorder', true)
+            ->where('selectedProductContext.preorderDays', 2));
+
+    $this->getJson(route('customer.chat.widget', ['product' => $activeProduct->id]))
+        ->assertOk()
+        ->assertJsonPath('selectedProductContext.id', $activeProduct->id)
+        ->assertJsonPath('selectedProductContext.price', 40000)
+        ->assertJsonPath('selectedProductContext.originalPrice', 45000);
+
+    $this->get(route('customer.chat.index', ['product' => $inactiveProduct->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('selectedProductContext', null));
+
+    $this->getJson(route('customer.chat.widget', ['product' => 999999]))
+        ->assertOk()
+        ->assertJsonPath('selectedProductContext', null);
+});
+
+test('customer can send message with attached product reference and admin can view and search it in inbox', function () {
+    $customer = createChatCustomer('Ibu Nisa');
+    $otherCustomer = createChatCustomer('Ibu Rina');
+    $admin = createChatAdmin('Admin Rara');
+
+    $activeProduct = Product::factory()->create([
+        'name' => 'Dimsum Ayam Jamur Isi 10',
+        'slug' => 'dimsum-ayam-jamur-isi-10',
+        'sku' => 'KSM-DMS-010',
+        'price' => 38000,
+        'original_price' => 42000,
+        'stock' => 25,
+        'is_active' => true,
+    ]);
+    $inactiveProduct = Product::factory()->create([
+        'name' => 'Dimsum Arsip Lama',
+        'is_active' => false,
+    ]);
+
+    $this->actingAs($customer);
+
+    $this->postJson(route('customer.chat.messages.store'), [
+        'attached_product_id' => $inactiveProduct->id,
+    ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('attached_product_id');
+
+    $this->postJson(route('customer.chat.messages.store'), [
+        'attached_product_id' => 999999,
+    ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('attached_product_id');
+
+    $this->postJson(route('customer.chat.messages.store'), [
+        'attached_product_id' => $activeProduct->id,
+    ])
+        ->assertCreated()
+        ->assertJsonPath('messages.0.body', null)
+        ->assertJsonPath('messages.0.attachedProduct.id', $activeProduct->id)
+        ->assertJsonPath('messages.0.attachedProduct.name', 'Dimsum Ayam Jamur Isi 10')
+        ->assertJsonPath('messages.0.attachedProduct.slug', 'dimsum-ayam-jamur-isi-10')
+        ->assertJsonPath('messages.0.attachedProduct.price', 38000)
+        ->assertJsonPath('messages.0.attachedProduct.originalPrice', 42000);
+
+    $message = Message::query()->firstOrFail();
+    $conversation = Conversation::query()->where('customer_id', $customer->id)->firstOrFail();
+
+    expect($message->attached_product_id)->toBe($activeProduct->id)
+        ->and($conversation->last_message_preview)->toBe('Menanyakan produk Dimsum Ayam Jamur Isi 10')
+        ->and($conversation->admin_unread_count)->toBe(1);
+
+    $this->actingAs($otherCustomer)
+        ->post(route('customer.chat.messages.store'), [
+            'body' => 'Halo admin, kapan toko buka?',
+        ])
+        ->assertRedirect(route('customer.chat.index'));
+
+    $this->actingAs($admin)
+        ->get(route('admin.chat.index', ['search' => 'Dimsum Ayam']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/chat/index')
+            ->has('conversations', 1)
+            ->where('conversations.0.id', $conversation->id)
+            ->where('activeConversation.id', $conversation->id)
+            ->where('messages.0.attachedProduct.id', $activeProduct->id)
+            ->where('messages.0.attachedProduct.name', 'Dimsum Ayam Jamur Isi 10'));
+
+    $this->actingAs($admin)
+        ->get(route('admin.chat.index', ['search' => 'KSM-DMS-010']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('conversations', 1)
+            ->where('conversations.0.id', $conversation->id));
 });

@@ -27,6 +27,7 @@ return new class extends Migration
             $table->text('body')->nullable();
             $table->string('attachment_path', 255)->nullable();
             $table->foreignId('attached_order_id')->nullable()->constrained('orders')->nullOnDelete();
+            $table->foreignId('attached_product_id')->nullable()->constrained('products')->nullOnDelete();
             $table->timestamp('read_at')->nullable();
             $table->timestamps();
 

@@ -6,7 +6,7 @@ import {
     MessageCircle,
     X,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { login } from '@/routes';
 import {
     index as customerChatIndex,
@@ -29,7 +29,7 @@ function readXsrfToken(): string {
 
 export function FloatingChatWidget() {
     const page = usePage();
-    const { auth, chat } = page.props as unknown as {
+    const { auth, chat, product } = page.props as unknown as {
         auth?: {
             user?: { id: string; name: string } | null;
             roles?: string[];
@@ -37,12 +37,25 @@ export function FloatingChatWidget() {
         chat?: {
             unread_count?: number;
         };
+        product?: {
+            id?: string | number;
+        };
     };
 
     const isLoggedIn = Boolean(auth?.user);
     const isAdmin = auth?.roles?.includes('Admin') ?? false;
     const isOnChatPage =
         page.url.startsWith('/chat') || page.url.startsWith('/admin');
+    const parsedProductId =
+        page.url.startsWith('/products/') && product?.id !== undefined
+            ? Number(product.id)
+            : NaN;
+    const currentProductId =
+        Number.isInteger(parsedProductId) && parsedProductId > 0
+            ? parsedProductId
+            : null;
+    const attachedContextForProductIdRef = useRef<number | null>(null);
+    const hasLoadedRef = useRef(false);
 
     const [isOpen, setIsOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
@@ -58,7 +71,7 @@ export function FloatingChatWidget() {
     }, [chat?.unread_count]);
 
     const loadWidgetData = useCallback(
-        async (showSpinner = false) => {
+        async (showSpinner = false, includeProductContext = false) => {
             if (!isLoggedIn || isAdmin) {
                 return;
             }
@@ -68,7 +81,14 @@ export function FloatingChatWidget() {
             }
 
             try {
-                const response = await fetch(customerChatWidget.url(), {
+                const requestUrl =
+                    includeProductContext && currentProductId !== null
+                        ? customerChatWidget.url({
+                              query: { product: currentProductId },
+                          })
+                        : customerChatWidget.url();
+
+                const response = await fetch(requestUrl, {
                     headers: {
                         Accept: 'application/json',
                         'X-Requested-With': 'XMLHttpRequest',
@@ -81,18 +101,24 @@ export function FloatingChatWidget() {
                 }
 
                 const data = (await response.json()) as CustomerChatPayload;
+
+                if (includeProductContext && currentProductId !== null) {
+                    attachedContextForProductIdRef.current = currentProductId;
+                }
+
+                hasLoadedRef.current = true;
                 setPayload(data);
                 setUnreadCount(data.conversation.unreadCount);
                 setErrorMessage(null);
             } catch {
-                // Silent polling failure
+                setErrorMessage(null);
             } finally {
                 if (showSpinner) {
                     setIsLoading(false);
                 }
             }
         },
-        [isLoggedIn, isAdmin],
+        [isLoggedIn, isAdmin, currentProductId],
     );
 
     useEffect(() => {
@@ -100,21 +126,26 @@ export function FloatingChatWidget() {
             return;
         }
 
-        void loadWidgetData(payload === null);
+        const shouldAttachProduct =
+            currentProductId !== null &&
+            attachedContextForProductIdRef.current !== currentProductId;
+
+        void loadWidgetData(!hasLoadedRef.current, shouldAttachProduct);
 
         const interval = setInterval(() => {
             if (document.visibilityState === 'visible') {
-                void loadWidgetData(false);
+                void loadWidgetData(false, false);
             }
         }, 4000);
 
         return () => clearInterval(interval);
-    }, [isOpen, isLoggedIn, isAdmin, loadWidgetData, payload]);
+    }, [isOpen, isLoggedIn, isAdmin, currentProductId, loadWidgetData]);
 
     const handleSend = async (input: {
         body: string;
         attachment: File | null;
         attachedOrderId: number | null;
+        attachedProductId: number | null;
         hideSenderName: boolean;
     }): Promise<boolean> => {
         setIsSending(true);
@@ -135,6 +166,13 @@ export function FloatingChatWidget() {
                 formData.append(
                     'attached_order_id',
                     String(input.attachedOrderId),
+                );
+            }
+
+            if (input.attachedProductId !== null) {
+                formData.append(
+                    'attached_product_id',
+                    String(input.attachedProductId),
                 );
             }
 
@@ -227,7 +265,15 @@ export function FloatingChatWidget() {
                         <div className="flex items-center gap-1">
                             {isLoggedIn && (
                                 <Link
-                                    href={customerChatIndex()}
+                                    href={
+                                        currentProductId !== null
+                                            ? customerChatIndex.url({
+                                                  query: {
+                                                      product: currentProductId,
+                                                  },
+                                              })
+                                            : customerChatIndex()
+                                    }
                                     aria-label="Buka chat layar penuh"
                                     title="Buka layar penuh"
                                     className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/90"
@@ -286,6 +332,9 @@ export function FloatingChatWidget() {
                                 quickReplies={payload?.quickReplies ?? []}
                                 pendingShipmentOrders={
                                     payload?.pendingShipmentOrders ?? []
+                                }
+                                initialSelectedProduct={
+                                    payload?.selectedProductContext ?? null
                                 }
                                 isSending={isSending}
                                 errorMessage={errorMessage}

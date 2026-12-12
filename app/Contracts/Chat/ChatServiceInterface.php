@@ -15,7 +15,12 @@ interface ChatServiceInterface
     /**
      * @return array<string, mixed>
      */
-    public function getCustomerChatPayload(User $customer, ?int $contextOrderId = null, bool $markAsRead = true): array;
+    public function getCustomerChatPayload(
+        User $customer,
+        ?int $contextOrderId = null,
+        ?int $contextProductId = null,
+        bool $markAsRead = true,
+    ): array;
 
     /**
      * @return array<string, mixed>

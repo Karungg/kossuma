@@ -29,10 +29,18 @@ class CustomerChatController extends Controller
         $contextOrderId = $request->filled('order') && is_numeric($request->query('order'))
             ? (int) $request->query('order')
             : null;
+        $contextProductId = $request->filled('product') && is_numeric($request->query('product'))
+            ? (int) $request->query('product')
+            : null;
 
         return Inertia::render(
             'customer/chat/index',
-            $this->chatService->getCustomerChatPayload($user, $contextOrderId, markAsRead: true),
+            $this->chatService->getCustomerChatPayload(
+                customer: $user,
+                contextOrderId: $contextOrderId,
+                contextProductId: $contextProductId,
+                markAsRead: true,
+            ),
         );
     }
 
@@ -46,10 +54,18 @@ class CustomerChatController extends Controller
         $contextOrderId = $request->filled('order') && is_numeric($request->query('order'))
             ? (int) $request->query('order')
             : null;
+        $contextProductId = $request->filled('product') && is_numeric($request->query('product'))
+            ? (int) $request->query('product')
+            : null;
         $markAsRead = $request->boolean('mark_read', true);
 
         return response()->json(
-            $this->chatService->getCustomerChatPayload($user, $contextOrderId, markAsRead: $markAsRead),
+            $this->chatService->getCustomerChatPayload(
+                customer: $user,
+                contextOrderId: $contextOrderId,
+                contextProductId: $contextProductId,
+                markAsRead: $markAsRead,
+            ),
         );
     }
 
@@ -69,7 +85,7 @@ class CustomerChatController extends Controller
 
         if ($request->expectsJson() && ! $request->header('X-Inertia')) {
             return response()->json(
-                $this->chatService->getCustomerChatPayload($user, null, markAsRead: true),
+                $this->chatService->getCustomerChatPayload($user, null, null, markAsRead: true),
                 201,
             );
         }
