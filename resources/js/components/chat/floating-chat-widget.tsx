@@ -44,8 +44,7 @@ export function FloatingChatWidget() {
 
     const isLoggedIn = Boolean(auth?.user);
     const isAdmin = auth?.roles?.includes('Admin') ?? false;
-    const isOnChatPage =
-        page.url.startsWith('/chat') || page.url.startsWith('/admin');
+    const isOnChatPage = page.url.startsWith('/chat');
     const parsedProductId =
         page.url.startsWith('/products/') && product?.id !== undefined
             ? Number(product.id)
