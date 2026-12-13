@@ -40,15 +40,15 @@ test('guests are redirected and customers are forbidden from admin review routes
         'comment' => 'Produk sangat enak dan higienis.',
     ]);
 
-    $this->get(route('admin.reviews.index'))->assertRedirect(route('login'));
-    $this->post(route('admin.reviews.hide', $review), ['reason' => 'Spam'])->assertRedirect(route('login'));
-    $this->post(route('admin.reviews.restore', $review))->assertRedirect(route('login'));
-    $this->post(route('admin.reviews.reply', $review), ['reply' => 'Terima kasih'])->assertRedirect(route('login'));
-    $this->post(route('admin.reviews.export'), ['format' => 'csv'])->assertRedirect(route('login'));
+    $this->get(route('admin.reviews.index'))->assertNotFound();
+    $this->post(route('admin.reviews.hide', $review), ['reason' => 'Spam'])->assertNotFound();
+    $this->post(route('admin.reviews.restore', $review))->assertNotFound();
+    $this->post(route('admin.reviews.reply', $review), ['reply' => 'Terima kasih'])->assertNotFound();
+    $this->post(route('admin.reviews.export'), ['format' => 'csv'])->assertNotFound();
 
-    $this->actingAs($customer)->get(route('admin.reviews.index'))->assertForbidden();
-    $this->actingAs($customer)->post(route('admin.reviews.hide', $review), ['reason' => 'Mengandung spam'])->assertForbidden();
-    $this->actingAs($customer)->post(route('admin.reviews.reply', $review), ['reply' => 'Halo'])->assertForbidden();
+    $this->actingAs($customer)->get(route('admin.reviews.index'))->assertNotFound();
+    $this->actingAs($customer)->post(route('admin.reviews.hide', $review), ['reason' => 'Mengandung spam'])->assertNotFound();
+    $this->actingAs($customer)->post(route('admin.reviews.reply', $review), ['reply' => 'Halo'])->assertNotFound();
 });
 
 test('admin can list and filter product reviews by product, rating, visibility, and reply status', function () {

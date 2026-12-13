@@ -28,17 +28,17 @@ function createCategoryCustomer(): User
     return $user;
 }
 
-test('guests are redirected to login for category management routes', function () {
+test('guests receive 404 for category management routes when stealth mode is enabled', function () {
     $category = Category::factory()->create();
 
-    $this->get(route('admin.categories.index'))->assertRedirect(route('login'));
-    $this->post(route('admin.categories.export'), ['format' => 'csv'])->assertRedirect(route('login'));
-    $this->delete(route('admin.categories.bulk-destroy'), ['ids' => [$category->id]])->assertRedirect(route('login'));
-    $this->get(route('admin.categories.create'))->assertRedirect(route('login'));
-    $this->post(route('admin.categories.store'), [])->assertRedirect(route('login'));
-    $this->get(route('admin.categories.edit', $category))->assertRedirect(route('login'));
-    $this->put(route('admin.categories.update', $category), [])->assertRedirect(route('login'));
-    $this->delete(route('admin.categories.destroy', $category))->assertRedirect(route('login'));
+    $this->get(route('admin.categories.index'))->assertNotFound();
+    $this->post(route('admin.categories.export'), ['format' => 'csv'])->assertNotFound();
+    $this->delete(route('admin.categories.bulk-destroy'), ['ids' => [$category->id]])->assertNotFound();
+    $this->get(route('admin.categories.create'))->assertNotFound();
+    $this->post(route('admin.categories.store'), [])->assertNotFound();
+    $this->get(route('admin.categories.edit', $category))->assertNotFound();
+    $this->put(route('admin.categories.update', $category), [])->assertNotFound();
+    $this->delete(route('admin.categories.destroy', $category))->assertNotFound();
 });
 
 test('customer users cannot access category management routes', function () {
@@ -47,14 +47,14 @@ test('customer users cannot access category management routes', function () {
 
     $this->actingAs($customer);
 
-    $this->get(route('admin.categories.index'))->assertForbidden();
-    $this->post(route('admin.categories.export'), ['format' => 'csv'])->assertForbidden();
-    $this->delete(route('admin.categories.bulk-destroy'), ['ids' => [$category->id]])->assertForbidden();
-    $this->get(route('admin.categories.create'))->assertForbidden();
-    $this->post(route('admin.categories.store'), ['name' => 'Baru'])->assertForbidden();
-    $this->get(route('admin.categories.edit', $category))->assertForbidden();
-    $this->put(route('admin.categories.update', $category), ['name' => 'Ubah'])->assertForbidden();
-    $this->delete(route('admin.categories.destroy', $category))->assertForbidden();
+    $this->get(route('admin.categories.index'))->assertNotFound();
+    $this->post(route('admin.categories.export'), ['format' => 'csv'])->assertNotFound();
+    $this->delete(route('admin.categories.bulk-destroy'), ['ids' => [$category->id]])->assertNotFound();
+    $this->get(route('admin.categories.create'))->assertNotFound();
+    $this->post(route('admin.categories.store'), ['name' => 'Baru'])->assertNotFound();
+    $this->get(route('admin.categories.edit', $category))->assertNotFound();
+    $this->put(route('admin.categories.update', $category), ['name' => 'Ubah'])->assertNotFound();
+    $this->delete(route('admin.categories.destroy', $category))->assertNotFound();
 });
 
 test('admin can view paginated categories with total stat and search filter', function () {

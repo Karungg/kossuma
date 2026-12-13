@@ -47,6 +47,8 @@ test('production mode renders friendly inertia error page for 404, 401, 403, and
     $customer = User::factory()->create();
     $customer->assignRole($customerRole);
 
+    config()->set('admin.stealth_404', false);
+
     $this->actingAs($customer)
         ->get(route('admin.dashboard'))
         ->assertForbidden()

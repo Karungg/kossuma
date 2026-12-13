@@ -29,14 +29,14 @@ function createOfficeSettingCustomer(): User
     return $user;
 }
 
-test('guests are redirected and customers are forbidden from admin office settings', function () {
+test('guests and customers receive 404 from admin office settings', function () {
     $customer = createOfficeSettingCustomer();
 
-    $this->get(route('admin.office-settings.edit'))->assertRedirect(route('login'));
-    $this->put(route('admin.office-settings.update'), [])->assertRedirect(route('login'));
+    $this->get(route('admin.office-settings.edit'))->assertNotFound();
+    $this->put(route('admin.office-settings.update'), [])->assertNotFound();
 
     $this->actingAs($customer);
-    $this->get(route('admin.office-settings.edit'))->assertForbidden();
+    $this->get(route('admin.office-settings.edit'))->assertNotFound();
     $this->put(route('admin.office-settings.update'), [
         'name' => 'Gerai Tidak Sah',
         'phone' => '081200001111',
@@ -47,7 +47,7 @@ test('guests are redirected and customers are forbidden from admin office settin
         'full_address' => 'Jl. Tidak Sah No. 99',
         'latitude' => -6.5971469,
         'longitude' => 106.7918890,
-    ])->assertForbidden();
+    ])->assertNotFound();
 });
 
 test('admin can view office settings with automatic default initialization', function () {

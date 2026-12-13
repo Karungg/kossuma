@@ -30,25 +30,25 @@ function createOrderCustomer(): User
     return $user;
 }
 
-test('guests are redirected and customers are forbidden from admin order routes', function () {
+test('guests and customers receive 404 from admin order routes', function () {
     $customer = createOrderCustomer();
     $order = Order::factory()->for($customer)->create();
 
-    $this->get(route('admin.orders.index'))->assertRedirect(route('login'));
-    $this->get(route('admin.orders.show', $order))->assertRedirect(route('login'));
-    $this->get(route('admin.orders.invoice', $order))->assertRedirect(route('login'));
-    $this->post(route('admin.orders.confirm-payment', $order))->assertRedirect(route('login'));
-    $this->post(route('admin.orders.ship', $order))->assertRedirect(route('login'));
-    $this->post(route('admin.orders.tracking', $order))->assertRedirect(route('login'));
-    $this->post(route('admin.orders.complete', $order))->assertRedirect(route('login'));
-    $this->post(route('admin.orders.cancel', $order))->assertRedirect(route('login'));
-    $this->post(route('admin.orders.internal-notes.store', $order))->assertRedirect(route('login'));
-    $this->post(route('admin.orders.export'), ['format' => 'csv'])->assertRedirect(route('login'));
+    $this->get(route('admin.orders.index'))->assertNotFound();
+    $this->get(route('admin.orders.show', $order))->assertNotFound();
+    $this->get(route('admin.orders.invoice', $order))->assertNotFound();
+    $this->post(route('admin.orders.confirm-payment', $order))->assertNotFound();
+    $this->post(route('admin.orders.ship', $order))->assertNotFound();
+    $this->post(route('admin.orders.tracking', $order))->assertNotFound();
+    $this->post(route('admin.orders.complete', $order))->assertNotFound();
+    $this->post(route('admin.orders.cancel', $order))->assertNotFound();
+    $this->post(route('admin.orders.internal-notes.store', $order))->assertNotFound();
+    $this->post(route('admin.orders.export'), ['format' => 'csv'])->assertNotFound();
 
-    $this->actingAs($customer)->get(route('admin.orders.index'))->assertForbidden();
-    $this->actingAs($customer)->get(route('admin.orders.show', $order))->assertForbidden();
-    $this->actingAs($customer)->post(route('admin.orders.confirm-payment', $order))->assertForbidden();
-    $this->actingAs($customer)->post(route('admin.orders.cancel', $order), ['reason' => 'Test alasan'])->assertForbidden();
+    $this->actingAs($customer)->get(route('admin.orders.index'))->assertNotFound();
+    $this->actingAs($customer)->get(route('admin.orders.show', $order))->assertNotFound();
+    $this->actingAs($customer)->post(route('admin.orders.confirm-payment', $order))->assertNotFound();
+    $this->actingAs($customer)->post(route('admin.orders.cancel', $order), ['reason' => 'Test alasan'])->assertNotFound();
 });
 
 test('admin can list and filter transactions by status, product, payment, courier, and review status', function () {
