@@ -21,16 +21,19 @@ Route::get('products/{slug}', [ProductController::class, 'show'])->name('product
 Route::inertia('about', 'home/about')->name('about');
 Route::inertia('blog', 'home/blog')->name('blog');
 
-Route::middleware(['auth', 'verified'])->group(function () {
-    require __DIR__.'/dashboard/dashboard.php';
-    require __DIR__.'/report/report.php';
-    require __DIR__.'/category/category.php';
-    require __DIR__.'/product/product.php';
-    require __DIR__.'/order/order.php';
-    require __DIR__.'/return/return.php';
-    require __DIR__.'/review/review.php';
-    require __DIR__.'/office/office.php';
-});
+Route::middleware(['admin.access', 'verified'])
+    ->prefix((string) config('admin.path_prefix', 'admin'))
+    ->name('admin.')
+    ->group(function () {
+        require __DIR__.'/dashboard/dashboard.php';
+        require __DIR__.'/report/report.php';
+        require __DIR__.'/category/category.php';
+        require __DIR__.'/product/product.php';
+        require __DIR__.'/order/order.php';
+        require __DIR__.'/return/return.php';
+        require __DIR__.'/review/review.php';
+        require __DIR__.'/office/office.php';
+    });
 
 require __DIR__.'/notification/notification.php';
 require __DIR__.'/chat/chat.php';

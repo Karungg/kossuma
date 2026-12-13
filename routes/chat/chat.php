@@ -14,8 +14,8 @@ Route::middleware(['auth'])
         Route::post('/messages', 'storeMessage')->name('messages.store');
     });
 
-Route::middleware(['auth', 'verified', 'role:Admin'])
-    ->prefix('admin/chat')
+Route::middleware(['admin.access', 'verified'])
+    ->prefix(((string) config('admin.path_prefix', 'admin')).'/chat')
     ->name('admin.chat.')
     ->controller(AdminChatController::class)
     ->group(function () {

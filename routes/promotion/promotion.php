@@ -5,8 +5,8 @@ use App\Http\Controllers\Promotion\AdminVoucherController;
 use App\Http\Controllers\Promotion\CheckoutVoucherController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'verified', 'role:Admin'])
-    ->prefix('admin')
+Route::middleware(['admin.access', 'verified'])
+    ->prefix((string) config('admin.path_prefix', 'admin'))
     ->name('admin.')
     ->group(function () {
         Route::prefix('scheduled-discounts')
