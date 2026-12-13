@@ -279,8 +279,8 @@ test('return request enforces warranty window, duplicate active guard, quantity 
         ])
         ->assertSessionHasErrors('order');
 
-    $this->get(route('admin.returns.index'))->assertForbidden();
-    $this->actingAs($intruder)->get(route('admin.returns.show', $createdReturn))->assertForbidden();
+    $this->get(route('admin.returns.index'))->assertNotFound();
+    $this->actingAs($intruder)->get(route('admin.returns.show', $createdReturn))->assertNotFound();
 
     $this->actingAs($admin)
         ->from(route('admin.returns.show', $createdReturn))

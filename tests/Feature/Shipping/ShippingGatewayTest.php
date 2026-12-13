@@ -306,11 +306,11 @@ test('admin book courier enforces role authorization, prevents double booking or
     ]);
 
     $this->post(route('admin.orders.book-courier', ['order' => $deliveryOrder->id]))
-        ->assertRedirect(route('login'));
+        ->assertNotFound();
 
     $this->actingAs($customer)
         ->post(route('admin.orders.book-courier', ['order' => $deliveryOrder->id]))
-        ->assertForbidden();
+        ->assertNotFound();
 
     $this->actingAs($admin)
         ->post(route('admin.orders.book-courier', ['order' => $pickupOrder->id]))

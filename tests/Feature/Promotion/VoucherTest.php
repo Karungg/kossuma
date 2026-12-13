@@ -32,21 +32,21 @@ function createVoucherCustomer(): User
     return $user;
 }
 
-test('guests are redirected and customers are forbidden from admin voucher routes', function () {
+test('guests and customers receive 404 from admin voucher routes', function () {
     $customer = createVoucherCustomer();
     $voucher = Voucher::factory()->create();
 
-    $this->get(route('admin.vouchers.index'))->assertRedirect(route('login'));
-    $this->post(route('admin.vouchers.store'), [])->assertRedirect(route('login'));
+    $this->get(route('admin.vouchers.index'))->assertNotFound();
+    $this->post(route('admin.vouchers.store'), [])->assertNotFound();
 
     $this->actingAs($customer);
-    $this->get(route('admin.vouchers.index'))->assertForbidden();
-    $this->get(route('admin.vouchers.create'))->assertForbidden();
-    $this->post(route('admin.vouchers.store'), [])->assertForbidden();
-    $this->get(route('admin.vouchers.edit', $voucher))->assertForbidden();
-    $this->put(route('admin.vouchers.update', $voucher), [])->assertForbidden();
-    $this->patch(route('admin.vouchers.toggle', $voucher))->assertForbidden();
-    $this->delete(route('admin.vouchers.destroy', $voucher))->assertForbidden();
+    $this->get(route('admin.vouchers.index'))->assertNotFound();
+    $this->get(route('admin.vouchers.create'))->assertNotFound();
+    $this->post(route('admin.vouchers.store'), [])->assertNotFound();
+    $this->get(route('admin.vouchers.edit', $voucher))->assertNotFound();
+    $this->put(route('admin.vouchers.update', $voucher), [])->assertNotFound();
+    $this->patch(route('admin.vouchers.toggle', $voucher))->assertNotFound();
+    $this->delete(route('admin.vouchers.destroy', $voucher))->assertNotFound();
 });
 
 test('admin can create, update, toggle, and delete vouchers', function () {

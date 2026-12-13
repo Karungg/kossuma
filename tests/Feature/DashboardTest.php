@@ -24,9 +24,9 @@ test('admin dashboard route uses the /admin/dashboard prefix', function () {
     expect(route('admin.dashboard', absolute: false))->toBe('/admin/dashboard');
 });
 
-test('guests are redirected to the login page', function () {
+test('guests receive 404 on admin dashboard when stealth mode is enabled', function () {
     $response = $this->get(route('admin.dashboard'));
-    $response->assertRedirect(route('login'));
+    $response->assertNotFound();
 });
 
 test('customer users cannot visit the admin dashboard', function () {
@@ -37,7 +37,7 @@ test('customer users cannot visit the admin dashboard', function () {
     $this->actingAs($user);
 
     $response = $this->get(route('admin.dashboard'));
-    $response->assertForbidden();
+    $response->assertNotFound();
 });
 
 test('admin users receive complete operational kpis, action queue, sales chart, recent activities, and highlights', function () {

@@ -32,21 +32,21 @@ function createScheduledDiscountCustomer(): User
     return $user;
 }
 
-test('guests are redirected and customers are forbidden from admin scheduled discount routes', function () {
+test('guests and customers receive 404 from admin scheduled discount routes', function () {
     $customer = createScheduledDiscountCustomer();
     $discount = ScheduledDiscount::factory()->create();
 
-    $this->get(route('admin.scheduled-discounts.index'))->assertRedirect(route('login'));
-    $this->post(route('admin.scheduled-discounts.store'), [])->assertRedirect(route('login'));
+    $this->get(route('admin.scheduled-discounts.index'))->assertNotFound();
+    $this->post(route('admin.scheduled-discounts.store'), [])->assertNotFound();
 
     $this->actingAs($customer);
-    $this->get(route('admin.scheduled-discounts.index'))->assertForbidden();
-    $this->get(route('admin.scheduled-discounts.create'))->assertForbidden();
-    $this->post(route('admin.scheduled-discounts.store'), [])->assertForbidden();
-    $this->get(route('admin.scheduled-discounts.edit', $discount))->assertForbidden();
-    $this->put(route('admin.scheduled-discounts.update', $discount), [])->assertForbidden();
-    $this->patch(route('admin.scheduled-discounts.toggle', $discount))->assertForbidden();
-    $this->delete(route('admin.scheduled-discounts.destroy', $discount))->assertForbidden();
+    $this->get(route('admin.scheduled-discounts.index'))->assertNotFound();
+    $this->get(route('admin.scheduled-discounts.create'))->assertNotFound();
+    $this->post(route('admin.scheduled-discounts.store'), [])->assertNotFound();
+    $this->get(route('admin.scheduled-discounts.edit', $discount))->assertNotFound();
+    $this->put(route('admin.scheduled-discounts.update', $discount), [])->assertNotFound();
+    $this->patch(route('admin.scheduled-discounts.toggle', $discount))->assertNotFound();
+    $this->delete(route('admin.scheduled-discounts.destroy', $discount))->assertNotFound();
 });
 
 test('admin can create, update, toggle, and delete scheduled discounts', function () {

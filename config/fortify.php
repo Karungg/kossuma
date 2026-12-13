@@ -73,7 +73,7 @@ return [
     |
     */
 
-    'home' => '/admin/dashboard',
+    'home' => '/'.trim((string) env('ADMIN_PATH_PREFIX', 'admin'), '/').'/dashboard',
 
     /*
     |--------------------------------------------------------------------------

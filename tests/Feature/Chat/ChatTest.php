@@ -37,7 +37,7 @@ test('guests must login before accessing customer chat or sending messages', fun
     $this->get(route('customer.chat.index'))->assertRedirect(route('login'));
     $this->get(route('customer.chat.widget'))->assertRedirect(route('login'));
     $this->post(route('customer.chat.messages.store'), ['body' => 'Halo'])->assertRedirect(route('login'));
-    $this->get(route('admin.chat.index'))->assertRedirect(route('login'));
+    $this->get(route('admin.chat.index'))->assertNotFound();
 });
 
 test('customers cannot access admin chat routes or quick reply management', function () {
@@ -47,19 +47,19 @@ test('customers cannot access admin chat routes or quick reply management', func
 
     $this->actingAs($customer);
 
-    $this->get(route('admin.chat.index'))->assertForbidden();
-    $this->post(route('admin.chat.messages.store', $conversation), ['body' => 'Coba'])->assertForbidden();
+    $this->get(route('admin.chat.index'))->assertNotFound();
+    $this->post(route('admin.chat.messages.store', $conversation), ['body' => 'Coba'])->assertNotFound();
     $this->post(route('admin.chat.quick-replies.store'), [
         'audience' => 'customer',
         'label' => 'Test',
         'body' => 'Isi test',
-    ])->assertForbidden();
+    ])->assertNotFound();
     $this->put(route('admin.chat.quick-replies.update', $quickReply), [
         'audience' => 'customer',
         'label' => 'Ubah',
         'body' => 'Isi ubah',
-    ])->assertForbidden();
-    $this->delete(route('admin.chat.quick-replies.destroy', $quickReply))->assertForbidden();
+    ])->assertNotFound();
+    $this->delete(route('admin.chat.quick-replies.destroy', $quickReply))->assertNotFound();
 });
 
 test('customer can send message with paid processing order context, photo attachment, and view widget payload', function () {

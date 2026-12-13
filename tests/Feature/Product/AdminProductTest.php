@@ -73,19 +73,19 @@ function createImageZipOnDisk(string $disk, string $path, array $imageNames): vo
     @unlink($tempZip);
 }
 
-test('guests are redirected to login for admin product routes', function () {
+test('guests receive 404 for admin product routes', function () {
     $product = Product::factory()->create();
 
-    $this->get(route('admin.products.index'))->assertRedirect(route('login'));
-    $this->get(route('admin.products.create'))->assertRedirect(route('login'));
-    $this->post(route('admin.products.store'), [])->assertRedirect(route('login'));
-    $this->get(route('admin.products.edit', $product))->assertRedirect(route('login'));
-    $this->put(route('admin.products.update', $product), [])->assertRedirect(route('login'));
-    $this->delete(route('admin.products.destroy', $product))->assertRedirect(route('login'));
-    $this->delete(route('admin.products.bulk-destroy'), ['ids' => [$product->id]])->assertRedirect(route('login'));
-    $this->post(route('admin.products.export'), ['format' => 'csv'])->assertRedirect(route('login'));
-    $this->get(route('admin.products.import-template'))->assertRedirect(route('login'));
-    $this->post(route('admin.products.import'), [])->assertRedirect(route('login'));
+    $this->get(route('admin.products.index'))->assertNotFound();
+    $this->get(route('admin.products.create'))->assertNotFound();
+    $this->post(route('admin.products.store'), [])->assertNotFound();
+    $this->get(route('admin.products.edit', $product))->assertNotFound();
+    $this->put(route('admin.products.update', $product), [])->assertNotFound();
+    $this->delete(route('admin.products.destroy', $product))->assertNotFound();
+    $this->delete(route('admin.products.bulk-destroy'), ['ids' => [$product->id]])->assertNotFound();
+    $this->post(route('admin.products.export'), ['format' => 'csv'])->assertNotFound();
+    $this->get(route('admin.products.import-template'))->assertNotFound();
+    $this->post(route('admin.products.import'), [])->assertNotFound();
 });
 
 test('customer users cannot access admin product routes', function () {
@@ -94,16 +94,16 @@ test('customer users cannot access admin product routes', function () {
 
     $this->actingAs($customer);
 
-    $this->get(route('admin.products.index'))->assertForbidden();
-    $this->get(route('admin.products.create'))->assertForbidden();
-    $this->post(route('admin.products.store'), [])->assertForbidden();
-    $this->get(route('admin.products.edit', $product))->assertForbidden();
-    $this->put(route('admin.products.update', $product), [])->assertForbidden();
-    $this->delete(route('admin.products.destroy', $product))->assertForbidden();
-    $this->delete(route('admin.products.bulk-destroy'), ['ids' => [$product->id]])->assertForbidden();
-    $this->post(route('admin.products.export'), ['format' => 'csv'])->assertForbidden();
-    $this->get(route('admin.products.import-template'))->assertForbidden();
-    $this->post(route('admin.products.import'), [])->assertForbidden();
+    $this->get(route('admin.products.index'))->assertNotFound();
+    $this->get(route('admin.products.create'))->assertNotFound();
+    $this->post(route('admin.products.store'), [])->assertNotFound();
+    $this->get(route('admin.products.edit', $product))->assertNotFound();
+    $this->put(route('admin.products.update', $product), [])->assertNotFound();
+    $this->delete(route('admin.products.destroy', $product))->assertNotFound();
+    $this->delete(route('admin.products.bulk-destroy'), ['ids' => [$product->id]])->assertNotFound();
+    $this->post(route('admin.products.export'), ['format' => 'csv'])->assertNotFound();
+    $this->get(route('admin.products.import-template'))->assertNotFound();
+    $this->post(route('admin.products.import'), [])->assertNotFound();
 });
 
 test('admin can view paginated products with stats, search, filters, and sorting', function () {

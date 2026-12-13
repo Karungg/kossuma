@@ -34,15 +34,15 @@ function createReportCustomer(): User
     return $user;
 }
 
-test('guests are redirected and customers are forbidden from admin report routes', function () {
-    $this->get(route('admin.reports.index'))->assertRedirect(route('login'));
-    $this->post(route('admin.reports.export'), ['format' => 'pdf'])->assertRedirect(route('login'));
+test('guests and customers receive 404 from admin report routes', function () {
+    $this->get(route('admin.reports.index'))->assertNotFound();
+    $this->post(route('admin.reports.export'), ['format' => 'pdf'])->assertNotFound();
 
     $customer = createReportCustomer();
     $this->actingAs($customer);
 
-    $this->get(route('admin.reports.index'))->assertForbidden();
-    $this->post(route('admin.reports.export'), ['format' => 'pdf'])->assertForbidden();
+    $this->get(route('admin.reports.index'))->assertNotFound();
+    $this->post(route('admin.reports.export'), ['format' => 'pdf'])->assertNotFound();
 });
 
 test('admin can view operational report filtered by Indonesian fiscal quarter Q1-Q4, month, day, year, and date range', function () {
