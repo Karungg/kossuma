@@ -11,7 +11,10 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { HomeLayout } from '@/layouts/home-layout';
 import { home } from '@/routes';
-import { CategoryTabs } from './components/category-tabs';
+import {
+    CategoryTabs,
+    type CatalogSecondaryFilters,
+} from './components/category-tabs';
 import { HeroBanner } from './components/hero-banner';
 import { HomeFaqSection } from './components/home-faq-section';
 import { ProductCard, ProductCardSkeleton } from './components/product-card';
@@ -252,11 +255,28 @@ export default function HomePage({
         }, SEARCH_DEBOUNCE_MS);
     };
 
-    const handlePriceRangeSubmit = (
-        event: React.FormEvent<HTMLFormElement>,
+    const handleApplySecondaryFilters = (
+        nextSecondary: CatalogSecondaryFilters,
     ) => {
-        event.preventDefault();
-        fetchCatalog(filterState, 1, 'filter');
+        applyImmediateFilter((prev) => ({
+            ...prev,
+            availability: nextSecondary.availability,
+            bestSeller: nextSecondary.bestSeller,
+            onDiscount: nextSecondary.onDiscount,
+            minPrice: nextSecondary.minPrice,
+            maxPrice: nextSecondary.maxPrice,
+        }));
+    };
+
+    const handleResetSecondaryFilters = () => {
+        applyImmediateFilter((prev) => ({
+            ...prev,
+            availability: 'all',
+            bestSeller: false,
+            onDiscount: false,
+            minPrice: '',
+            maxPrice: '',
+        }));
     };
 
     const handleResetFilters = () => {
@@ -340,152 +360,27 @@ export default function HomePage({
                     </div>
                 </div>
 
-                <div className="flex flex-col gap-3">
-                    <CategoryTabs
-                        categories={categories}
-                        activeCategory={filterState.category}
-                        onSelectCategory={handleSelectCategory}
-                    />
-
-                    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-gray-100 bg-white px-3.5 py-2.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <select
-                                aria-label="Urutkan produk"
-                                value={filterState.sort}
-                                onChange={(event) =>
-                                    applyImmediateFilter((prev) => ({
-                                        ...prev,
-                                        sort: event.target
-                                            .value as CatalogSortOption,
-                                    }))
-                                }
-                                data-test="catalog-sort-select"
-                                className="h-9 cursor-pointer rounded-lg border border-gray-200 bg-white px-2.5 text-xs font-medium text-gray-700 focus:border-[#7D3394] focus:outline-none"
-                            >
-                                <option value="popular">Paling Populer</option>
-                                <option value="newest">Terbaru</option>
-                                <option value="price_asc">
-                                    Harga Terendah
-                                </option>
-                                <option value="price_desc">
-                                    Harga Tertinggi
-                                </option>
-                                <option value="rating">Rating Tertinggi</option>
-                            </select>
-
-                            <select
-                                aria-label="Ketersediaan produk"
-                                value={filterState.availability}
-                                onChange={(event) =>
-                                    applyImmediateFilter((prev) => ({
-                                        ...prev,
-                                        availability: event.target
-                                            .value as CatalogAvailabilityFilter,
-                                    }))
-                                }
-                                data-test="catalog-availability-select"
-                                className="h-9 cursor-pointer rounded-lg border border-gray-200 bg-white px-2.5 text-xs font-medium text-gray-700 focus:border-[#7D3394] focus:outline-none"
-                            >
-                                <option value="all">Semua Ketersediaan</option>
-                                <option value="ready">Stok Tersedia</option>
-                                <option value="preorder">Pre-order</option>
-                            </select>
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    applyImmediateFilter((prev) => ({
-                                        ...prev,
-                                        bestSeller: !prev.bestSeller,
-                                    }))
-                                }
-                                data-test="catalog-best-seller-toggle"
-                                className={`h-9 cursor-pointer rounded-lg border px-3 text-xs font-semibold ${
-                                    filterState.bestSeller
-                                        ? 'border-[#E2C9EB] bg-[#F0E6F5] text-[#7D3394]'
-                                        : 'border-gray-200 bg-white text-gray-700'
-                                }`}
-                            >
-                                Pilihan Kami
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    applyImmediateFilter((prev) => ({
-                                        ...prev,
-                                        onDiscount: !prev.onDiscount,
-                                    }))
-                                }
-                                data-test="catalog-discount-toggle"
-                                className={`h-9 cursor-pointer rounded-lg border px-3 text-xs font-semibold ${
-                                    filterState.onDiscount
-                                        ? 'border-[#E2C9EB] bg-[#F0E6F5] text-[#7D3394]'
-                                        : 'border-gray-200 bg-white text-gray-700'
-                                }`}
-                            >
-                                Sedang Promo
-                            </button>
-                        </div>
-
-                        <form
-                            onSubmit={handlePriceRangeSubmit}
-                            className="flex flex-wrap items-center gap-2"
-                        >
-                            <input
-                                type="number"
-                                min={0}
-                                inputMode="numeric"
-                                value={filterState.minPrice}
-                                onChange={(event) =>
-                                    setFilterState((prev) => ({
-                                        ...prev,
-                                        minPrice: event.target.value,
-                                    }))
-                                }
-                                placeholder="Harga min"
-                                aria-label="Harga minimum"
-                                data-test="catalog-min-price-input"
-                                className="h-9 w-24 rounded-lg border border-gray-200 px-2.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-[#7D3394] focus:outline-none sm:w-28"
-                            />
-                            <span className="text-xs text-gray-400">–</span>
-                            <input
-                                type="number"
-                                min={0}
-                                inputMode="numeric"
-                                value={filterState.maxPrice}
-                                onChange={(event) =>
-                                    setFilterState((prev) => ({
-                                        ...prev,
-                                        maxPrice: event.target.value,
-                                    }))
-                                }
-                                placeholder="Harga maks"
-                                aria-label="Harga maksimum"
-                                data-test="catalog-max-price-input"
-                                className="h-9 w-24 rounded-lg border border-gray-200 px-2.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-[#7D3394] focus:outline-none sm:w-28"
-                            />
-                            <button
-                                type="submit"
-                                data-test="catalog-price-apply-button"
-                                className="h-9 cursor-pointer rounded-lg bg-gray-100 px-3 text-xs font-semibold text-gray-700"
-                            >
-                                Terapkan
-                            </button>
-
-                            {hasActiveFilter && (
-                                <button
-                                    type="button"
-                                    onClick={handleResetFilters}
-                                    data-test="catalog-reset-filters-button"
-                                    className="h-9 cursor-pointer rounded-lg px-2.5 text-xs font-semibold text-[#7D3394]"
-                                >
-                                    Reset
-                                </button>
-                            )}
-                        </form>
-                    </div>
-                </div>
+                <CategoryTabs
+                    categories={categories}
+                    activeCategory={filterState.category}
+                    sort={filterState.sort}
+                    filters={{
+                        availability: filterState.availability,
+                        bestSeller: filterState.bestSeller,
+                        onDiscount: filterState.onDiscount,
+                        minPrice: filterState.minPrice,
+                        maxPrice: filterState.maxPrice,
+                    }}
+                    onSelectCategory={handleSelectCategory}
+                    onChangeSort={(nextSort) =>
+                        applyImmediateFilter((prev) => ({
+                            ...prev,
+                            sort: nextSort,
+                        }))
+                    }
+                    onApplyFilters={handleApplySecondaryFilters}
+                    onResetSecondaryFilters={handleResetSecondaryFilters}
+                />
 
                 <section className="flex flex-col gap-6">
                     {loadError && products.length === 0 ? (

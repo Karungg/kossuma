@@ -1,55 +1,205 @@
-import { ArrowRight, CheckCircle2, Store } from 'lucide-react';
+import { Link } from "@inertiajs/react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-export function HeroBanner() {
+export interface HeroBannerSlide {
+    id: string;
+    imageUrl: string | null;
+    alt: string;
+    href?: string;
+}
+
+interface HeroBannerProps {
+    banners?: HeroBannerSlide[];
+    autoSlideIntervalMs?: number;
+}
+
+const DEFAULT_BANNERS: HeroBannerSlide[] = [
+    {
+        id: "banner-1",
+        imageUrl: null,
+        alt: "Banner promo Kossuma Bogor 1",
+    },
+    {
+        id: "banner-2",
+        imageUrl: null,
+        alt: "Banner promo Kossuma Bogor 2",
+    },
+    {
+        id: "banner-3",
+        imageUrl: null,
+        alt: "Banner promo Kossuma Bogor 3",
+    },
+];
+
+export function HeroBanner({
+    banners = DEFAULT_BANNERS,
+    autoSlideIntervalMs = 5000,
+}: HeroBannerProps) {
+    const slides = banners.length > 0 ? banners : DEFAULT_BANNERS;
+    const totalSlides = slides.length;
+    const [activeIndex, setActiveIndex] = useState(0);
+    const [isPaused, setIsPaused] = useState(false);
+    const touchStartXRef = useRef<number | null>(null);
+
+    const goToSlide = useCallback(
+        (index: number) => {
+            setActiveIndex((index + totalSlides) % totalSlides);
+        },
+        [totalSlides],
+    );
+
+    const goToPrevious = useCallback(() => {
+        goToSlide(activeIndex - 1);
+    }, [activeIndex, goToSlide]);
+
+    const goToNext = useCallback(() => {
+        goToSlide(activeIndex + 1);
+    }, [activeIndex, goToSlide]);
+
+    useEffect(() => {
+        if (activeIndex >= totalSlides) {
+            setActiveIndex(0);
+        }
+    }, [activeIndex, totalSlides]);
+
+    useEffect(() => {
+        if (totalSlides <= 1 || isPaused) {
+            return;
+        }
+
+        const timer = window.setInterval(() => {
+            if (document.visibilityState === "visible") {
+                setActiveIndex((prev) => (prev + 1) % totalSlides);
+            }
+        }, autoSlideIntervalMs);
+
+        return () => window.clearInterval(timer);
+    }, [totalSlides, isPaused, autoSlideIntervalMs]);
+
+    const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+        touchStartXRef.current = e.touches[0]?.clientX ?? null;
+        setIsPaused(true);
+    };
+
+    const handleTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+        const startX = touchStartXRef.current;
+        const endX = e.changedTouches[0]?.clientX ?? null;
+        touchStartXRef.current = null;
+        setIsPaused(false);
+
+        if (startX === null || endX === null) {
+            return;
+        }
+
+        const deltaX = startX - endX;
+
+        if (Math.abs(deltaX) < 40) {
+            return;
+        }
+
+        if (deltaX > 0) {
+            goToNext();
+        } else {
+            goToPrevious();
+        }
+    };
+
     return (
-        <section className="relative overflow-hidden rounded-[20px] border border-[#E2C9EB]/50 bg-gradient-to-br from-[#F7F2F9] via-white to-gray-50 p-6 shadow-[0_4px_24px_-4px_rgba(99,23,123,0.06)] md:p-10">
-            <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-                {/* Left Content */}
-                <div className="z-10 flex flex-col gap-4 lg:col-span-7">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#7D3394] px-3 py-1 text-xs font-bold tracking-wide text-white shadow-xs">
-                            <CheckCircle2 className="h-4 w-4 text-white" />
-                            <span>100% Halal, Segar &amp; Higienis</span>
-                        </span>
-                    </div>
+        <section
+            aria-roledescription="carousel"
+            aria-label="Banner promo Kossuma Bogor"
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+            onFocus={() => setIsPaused(true)}
+            onBlur={() => setIsPaused(false)}
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            className="relative overflow-hidden rounded-xl bg-gray-100 sm:rounded-2xl"
+        >
+            <h1 className="sr-only">
+                Kossuma Kota Bogor — Belanja Kuliner Halal dan Produk Pilihan
+            </h1>
 
-                    <h1 className="text-2xl font-extrabold tracking-tight text-[#1F2937] sm:text-3xl md:text-4xl lg:text-[2.5rem] lg:leading-[3rem]">
-                        Sajian Pangan Halal &amp; Praktis dari Kossuma Bogor
-                    </h1>
+            <div
+                className="flex transition-transform duration-500 ease-out"
+                style={{ transform: `translateX(-${activeIndex * 100}%)` }}
+            >
+                {slides.map((slide, index) => {
+                    const content = slide.imageUrl ? (
+                        <img
+                            src={slide.imageUrl}
+                            alt={slide.alt}
+                            loading={index === 0 ? "eager" : "lazy"}
+                            className="aspect-[16/7] w-full object-cover sm:aspect-[3/1]"
+                        />
+                    ) : (
+                        <div
+                            role="img"
+                            aria-label={slide.alt}
+                            className="aspect-[16/7] w-full animate-pulse bg-gray-200/80 sm:aspect-[3/1]"
+                        />
+                    );
 
-                    <p className="max-w-xl text-sm leading-relaxed text-gray-600 sm:text-base">
-                        Nikmati aneka olahan frozen food, lauk siap saji, dan
-                        kue khas Bogor yang segar, higienis, dan dikelola
-                        langsung oleh Kossuma Bogor.
-                    </p>
-
-                    <div className="flex flex-col items-stretch gap-3 pt-2 sm:flex-row sm:items-center">
-                        <a
-                            href="#katalog-produk"
-                            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#7D3394] px-6 py-3.5 text-sm font-bold text-white shadow-md"
-                        >
-                            <span>Mulai Belanja</span>
-                            <ArrowRight className="h-4 w-4" />
-                        </a>
-                    </div>
-                </div>
-
-                {/* Right Visual Showcase */}
-                <div className="relative flex items-center justify-center lg:col-span-5">
-                    <div className="flex aspect-[4/3] w-full max-w-[460px] flex-col items-center justify-center gap-2.5 overflow-hidden rounded-2xl border border-gray-100 bg-gray-100 p-6 text-center text-gray-400 sm:aspect-square">
-                        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/80 text-[#7D3394] shadow-xs">
-                            <Store className="h-8 w-8" />
+                    return (
+                        <div key={slide.id} className="w-full shrink-0">
+                            {slide.href ? (
+                                <Link
+                                    href={slide.href}
+                                    className="block w-full cursor-pointer"
+                                >
+                                    {content}
+                                </Link>
+                            ) : (
+                                content
+                            )}
                         </div>
-                        <span className="text-sm font-bold text-gray-700">
-                            Pusat Belanja Halal Kossuma Bogor
-                        </span>
-                        <span className="max-w-xs text-xs text-gray-500">
-                            Pilihan makanan siap saji, beku, dan kue khas yang
-                            terjamin higienis dan halal.
-                        </span>
-                    </div>
-                </div>
+                    );
+                })}
             </div>
+
+            {totalSlides > 1 && (
+                <>
+                    <button
+                        type="button"
+                        onClick={goToPrevious}
+                        aria-label="Banner sebelumnya"
+                        className="absolute top-1/2 left-3 hidden h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/90 text-gray-700 shadow-xs sm:flex"
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={goToNext}
+                        aria-label="Banner berikutnya"
+                        className="absolute top-1/2 right-3 hidden h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/90 text-gray-700 shadow-xs sm:flex"
+                    >
+                        <ChevronRight className="h-4 w-4" />
+                    </button>
+
+                    <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5">
+                        {slides.map((slide, index) => {
+                            const isActive = index === activeIndex;
+
+                            return (
+                                <button
+                                    key={slide.id}
+                                    type="button"
+                                    onClick={() => goToSlide(index)}
+                                    aria-label={`Tampilkan banner ${index + 1}`}
+                                    aria-current={isActive ? "true" : undefined}
+                                    className={`h-1.5 cursor-pointer rounded-full transition-all duration-300 ${
+                                        isActive
+                                            ? "w-5 bg-[#7D3394]"
+                                            : "w-1.5 bg-white/80"
+                                    }`}
+                                />
+                            );
+                        })}
+                    </div>
+                </>
+            )}
         </section>
     );
 }
