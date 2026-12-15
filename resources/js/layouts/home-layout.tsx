@@ -47,7 +47,8 @@ export function HomeLayout({
         Record<string, boolean>
     >({});
 
-    const navRef = useRef<HTMLDivElement>(null);
+    const navRef = useRef<HTMLElement>(null);
+    const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const {
         auth,
@@ -117,10 +118,33 @@ export function HomeLayout({
         return () => {
             document.removeEventListener('mousedown', handleClickOutside);
             document.removeEventListener('keydown', handleKeyDown);
+            if (closeTimerRef.current) {
+                clearTimeout(closeTimerRef.current);
+            }
         };
     }, []);
 
+    const cancelCloseDropdown = () => {
+        if (closeTimerRef.current) {
+            clearTimeout(closeTimerRef.current);
+            closeTimerRef.current = null;
+        }
+    };
+
+    const scheduleCloseDropdown = () => {
+        cancelCloseDropdown();
+        closeTimerRef.current = setTimeout(() => {
+            setActiveDropdown(null);
+        }, 150);
+    };
+
+    const openDropdownOnHover = (id: string) => {
+        cancelCloseDropdown();
+        setActiveDropdown(id);
+    };
+
     const toggleDropdown = (id: string) => {
+        cancelCloseDropdown();
         setActiveDropdown((prev) => (prev === id ? null : id));
     };
 
@@ -133,13 +157,18 @@ export function HomeLayout({
 
     return (
         <div className="flex min-h-screen flex-col justify-between bg-[#F8F9FB] font-sans text-[#1F2937] antialiased">
-            <header className="fixed top-0 right-0 left-0 z-50 border-b border-gray-100 bg-white shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
+            <header
+                ref={navRef}
+                onMouseEnter={cancelCloseDropdown}
+                onMouseLeave={scheduleCloseDropdown}
+                className="fixed top-0 right-0 left-0 z-50 border-b border-gray-100 bg-white shadow-[0_1px_8px_rgba(0,0,0,0.04)]"
+            >
                 <div className="relative hidden border-b border-gray-100/90 bg-[#F8F9FB] sm:block">
-                    <div
-                        ref={navRef}
-                        className="mx-auto flex h-9 max-w-7xl items-center justify-end px-4 text-xs sm:px-6 lg:px-8"
-                    >
-                        <nav className="flex items-center gap-3.5 text-xs font-medium text-gray-600">
+                    <div className="mx-auto flex h-9 max-w-7xl items-center justify-end px-4 text-xs sm:px-6 lg:px-8">
+                        <nav
+                            aria-label="Navigasi Utama"
+                            className="flex items-center gap-3.5 text-xs font-medium text-gray-600"
+                        >
                             {INSTITUTIONAL_NAV_ITEMS.map((item, index) => {
                                 const isOpen = activeDropdown === item.id;
                                 const hasSubItems = Boolean(
@@ -149,15 +178,21 @@ export function HomeLayout({
                                 return (
                                     <div
                                         key={item.id}
-                                        className="relative flex items-center gap-3.5"
+                                        onMouseEnter={() => {
+                                            if (hasSubItems) {
+                                                openDropdownOnHover(item.id);
+                                            }
+                                        }}
+                                        className="flex items-center gap-3.5"
                                     >
                                         {hasSubItems ? (
                                             <button
                                                 type="button"
+                                                aria-expanded={isOpen}
                                                 onClick={() =>
                                                     toggleDropdown(item.id)
                                                 }
-                                                className={`flex cursor-pointer items-center gap-1 focus:outline-none ${
+                                                className={`flex cursor-pointer items-center gap-1 py-1.5 focus:outline-none ${
                                                     isOpen
                                                         ? 'font-bold text-[#7D3394]'
                                                         : 'text-gray-600'
@@ -175,71 +210,10 @@ export function HomeLayout({
                                         ) : (
                                             <Link
                                                 href={item.href}
-                                                className="cursor-pointer"
+                                                className="cursor-pointer py-1.5"
                                             >
                                                 {item.label}
                                             </Link>
-                                        )}
-
-                                        {isOpen && item.subItems && (
-                                            <div className="absolute top-full right-0 z-50 mt-2 flex w-80 animate-in flex-col gap-1 rounded-2xl border border-gray-100 bg-white/98 p-2.5 shadow-xl backdrop-blur-md duration-150 zoom-in-95 fade-in">
-                                                <div className="px-2.5 py-1 text-xs font-bold text-gray-500">
-                                                    {item.label}
-                                                </div>
-
-                                                {item.subItems.map((sub) => (
-                                                    <Link
-                                                        key={sub.id}
-                                                        href={sub.href}
-                                                        onClick={() =>
-                                                            setActiveDropdown(
-                                                                null,
-                                                            )
-                                                        }
-                                                        className="flex cursor-pointer items-start gap-3 rounded-xl p-2.5"
-                                                    >
-                                                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F0E6F5] text-[#7D3394]">
-                                                            <sub.icon className="h-4 w-4" />
-                                                        </div>
-                                                        <div className="flex min-w-0 flex-col">
-                                                            <div className="flex items-center gap-1.5">
-                                                                <span className="text-xs leading-tight font-bold text-gray-900">
-                                                                    {sub.label}
-                                                                </span>
-                                                                {sub.badge && (
-                                                                    <span className="py-0.2 rounded bg-[#F0E6F5] px-1.5 text-[10px] font-bold text-[#7D3394]">
-                                                                        {
-                                                                            sub.badge
-                                                                        }
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                            <span className="line-clamp-1 text-[11px] leading-normal text-gray-500">
-                                                                {
-                                                                    sub.description
-                                                                }
-                                                            </span>
-                                                        </div>
-                                                    </Link>
-                                                ))}
-
-                                                <div className="mt-1 border-t border-gray-100 pt-1.5">
-                                                    <Link
-                                                        href={item.href}
-                                                        onClick={() =>
-                                                            setActiveDropdown(
-                                                                null,
-                                                            )
-                                                        }
-                                                        className="flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#7D3394]"
-                                                    >
-                                                        <span>
-                                                            Lihat {item.label}
-                                                        </span>
-                                                        <ArrowRight className="h-3.5 w-3.5" />
-                                                    </Link>
-                                                </div>
-                                            </div>
                                         )}
 
                                         {index <
@@ -257,7 +231,7 @@ export function HomeLayout({
                 </div>
 
                 <div className="bg-white/95 backdrop-blur-md">
-                    <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+                    <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:h-20 sm:px-6 lg:h-[88px] lg:px-8">
                         <div className="flex items-center gap-2">
                             <button
                                 type="button"
@@ -280,7 +254,9 @@ export function HomeLayout({
                             >
                                 <img
                                     alt="Kossuma Logo"
-                                    className="h-14 w-auto cursor-pointer object-contain"
+                                    width={394}
+                                    height={349}
+                                    className="h-10 w-auto shrink-0 cursor-pointer object-contain sm:h-12 lg:h-[68px]"
                                     src="/assets/images/logo/logo.png"
                                 />
                             </Link>
@@ -378,6 +354,74 @@ export function HomeLayout({
                         </div>
                     </div>
                 </div>
+
+                {activeDropdown && (
+                    <div
+                        data-test="navbar-mega-sheet"
+                        className="hidden animate-in border-t border-gray-100 bg-white shadow-lg duration-150 fade-in slide-in-from-top-2 sm:block"
+                    >
+                        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-4 lg:px-8">
+                            {INSTITUTIONAL_NAV_ITEMS.map((section) => {
+                                const isFocused =
+                                    activeDropdown === section.id;
+
+                                return (
+                                    <div
+                                        key={section.id}
+                                        className="flex flex-col gap-3"
+                                    >
+                                        <Link
+                                            href={section.href}
+                                            onClick={() =>
+                                                setActiveDropdown(null)
+                                            }
+                                            className={`inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-bold ${
+                                                isFocused
+                                                    ? 'bg-[#F0E6F5] text-[#7D3394]'
+                                                    : 'text-gray-900'
+                                            }`}
+                                        >
+                                            <span>{section.label}</span>
+                                            <ArrowRight className="h-3 w-3" />
+                                        </Link>
+
+                                        <div className="flex flex-col gap-1">
+                                            {section.subItems?.map((sub) => (
+                                                <Link
+                                                    key={sub.id}
+                                                    href={sub.href}
+                                                    onClick={() =>
+                                                        setActiveDropdown(null)
+                                                    }
+                                                    className="flex cursor-pointer items-start gap-2.5 rounded-xl p-2"
+                                                >
+                                                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F0E6F5] text-[#7D3394]">
+                                                        <sub.icon className="h-3.5 w-3.5" />
+                                                    </div>
+                                                    <div className="flex min-w-0 flex-col gap-0.5">
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="text-xs font-medium text-gray-900">
+                                                                {sub.label}
+                                                            </span>
+                                                            {sub.badge && (
+                                                                <span className="rounded bg-[#F0E6F5] px-1.5 py-0.5 text-[10px] font-bold text-[#7D3394]">
+                                                                    {sub.badge}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <span className="line-clamp-1 text-[11px] font-normal text-gray-500">
+                                                            {sub.description}
+                                                        </span>
+                                                    </div>
+                                                </Link>
+                                            ))}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
 
                 {isMobileMenuOpen && (
                     <div className="flex max-h-[80vh] flex-col gap-3 overflow-y-auto border-t border-gray-100 bg-white px-4 py-4 shadow-lg sm:hidden">
@@ -572,7 +616,15 @@ export function HomeLayout({
                 )}
             </header>
 
-            <main className="w-full flex-1 pt-20 sm:pt-[116px]">
+            {activeDropdown && (
+                <div
+                    aria-hidden="true"
+                    onClick={() => setActiveDropdown(null)}
+                    className="fixed inset-0 z-40 hidden bg-black/15 sm:block"
+                />
+            )}
+
+            <main className="w-full flex-1 pt-16 sm:pt-[116px] lg:pt-[124px]">
                 {children}
             </main>
 
