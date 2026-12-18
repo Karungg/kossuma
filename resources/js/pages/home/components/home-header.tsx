@@ -20,7 +20,7 @@ export function HomeHeader({
 
     return (
         <header className="fixed top-0 right-0 left-0 z-50 border-b border-gray-100 bg-white/95 shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-md">
-            <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+            <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:h-20 sm:px-6 lg:h-[88px] lg:px-8">
                 {/* Brand Logo & Name */}
                 <Link
                     href={home()}
@@ -28,7 +28,9 @@ export function HomeHeader({
                 >
                     <img
                         alt="Kossuma Logo"
-                        className="h-14 w-auto cursor-pointer object-contain"
+                        width={394}
+                        height={349}
+                        className="h-10 w-auto shrink-0 cursor-pointer object-contain sm:h-12 lg:h-[68px]"
                         src="/assets/images/logo/logo.png"
                     />
                 </Link>

@@ -71,7 +71,7 @@ export default function ErrorShow({ status }: { status: number }) {
             <Head title={`${status} - ${details.title}`} />
 
             <header className="fixed top-0 left-0 right-0 z-50 bg-white shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-gray-100">
-                <div className="h-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+                <div className="h-16 sm:h-20 lg:h-[88px] max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
                     <Link
                         href={home()}
                         className="flex items-center gap-3 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7D3394] rounded-lg p-1 cursor-pointer"
@@ -79,7 +79,9 @@ export default function ErrorShow({ status }: { status: number }) {
                         <img
                             src="/assets/images/logo/logo.png"
                             alt="Kossuma Kota Bogor"
-                            className="h-14 w-auto object-contain cursor-pointer"
+                            width={394}
+                            height={349}
+                            className="h-10 sm:h-12 lg:h-[68px] w-auto shrink-0 object-contain cursor-pointer"
                         />
                         <span className="sr-only">Kossuma Kota Bogor</span>
                     </Link>
