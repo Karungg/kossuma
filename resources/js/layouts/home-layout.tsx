@@ -1,6 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
-    ArrowRight,
     ChevronDown,
     LayoutDashboard,
     LogOut,
@@ -164,12 +163,12 @@ export function HomeLayout({
                 className="fixed top-0 right-0 left-0 z-50 border-b border-gray-100 bg-white shadow-[0_1px_8px_rgba(0,0,0,0.04)]"
             >
                 <div className="relative hidden border-b border-gray-100/90 bg-[#F8F9FB] sm:block">
-                    <div className="mx-auto flex h-9 max-w-7xl items-center justify-end px-4 text-xs sm:px-6 lg:px-8">
+                    <div className="mx-auto flex h-10 max-w-7xl items-center justify-end px-4 sm:px-6 lg:px-8">
                         <nav
                             aria-label="Navigasi Utama"
-                            className="flex items-center gap-3.5 text-xs font-medium text-gray-600"
+                            className="flex items-center gap-6 text-sm font-medium text-gray-600"
                         >
-                            {INSTITUTIONAL_NAV_ITEMS.map((item, index) => {
+                            {INSTITUTIONAL_NAV_ITEMS.map((item) => {
                                 const isOpen = activeDropdown === item.id;
                                 const hasSubItems = Boolean(
                                     item.subItems && item.subItems.length > 0,
@@ -183,7 +182,7 @@ export function HomeLayout({
                                                 openDropdownOnHover(item.id);
                                             }
                                         }}
-                                        className="flex items-center gap-3.5"
+                                        className="flex items-center"
                                     >
                                         {hasSubItems ? (
                                             <button
@@ -192,36 +191,21 @@ export function HomeLayout({
                                                 onClick={() =>
                                                     toggleDropdown(item.id)
                                                 }
-                                                className={`flex cursor-pointer items-center gap-1 py-1.5 focus:outline-none ${
+                                                className={`cursor-pointer border-b-2 py-2 transition-colors focus:outline-none ${
                                                     isOpen
-                                                        ? 'font-bold text-[#7D3394]'
-                                                        : 'text-gray-600'
+                                                        ? 'border-[#7D3394] font-semibold text-[#7D3394]'
+                                                        : 'border-transparent text-gray-700'
                                                 }`}
                                             >
-                                                <span>{item.label}</span>
-                                                <ChevronDown
-                                                    className={`h-3 w-3 text-gray-400 transition-transform ${
-                                                        isOpen
-                                                            ? 'rotate-180 text-[#7D3394]'
-                                                            : ''
-                                                    }`}
-                                                />
+                                                {item.label}
                                             </button>
                                         ) : (
                                             <Link
                                                 href={item.href}
-                                                className="cursor-pointer py-1.5"
+                                                className="cursor-pointer py-2 text-gray-700"
                                             >
                                                 {item.label}
                                             </Link>
-                                        )}
-
-                                        {index <
-                                            INSTITUTIONAL_NAV_ITEMS.length -
-                                                1 && (
-                                            <span className="text-gray-300">
-                                                /
-                                            </span>
                                         )}
                                     </div>
                                 );
@@ -308,23 +292,6 @@ export function HomeLayout({
                                 )}
                             </Link>
 
-                            {auth?.user && !isAdmin && (
-                                <Link
-                                    href={customerChatIndex()}
-                                    aria-label="Chat Admin Kossuma Bogor"
-                                    className="relative flex cursor-pointer items-center justify-center rounded-full p-2.5 text-gray-700 focus:ring-2 focus:ring-[#7D3394] focus:outline-none"
-                                >
-                                    <MessageCircle className="h-6 w-6" />
-                                    {chatUnreadCount > 0 && (
-                                        <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#DC2626] px-1 text-xs leading-none font-bold text-white shadow-sm">
-                                            {chatUnreadCount > 99
-                                                ? '99+'
-                                                : chatUnreadCount}
-                                        </span>
-                                    )}
-                                </Link>
-                            )}
-
                             {auth?.user && <NotificationBellSheet />}
 
                             <div className="hidden h-6 w-px bg-gray-200 sm:block" />
@@ -360,7 +327,7 @@ export function HomeLayout({
                         data-test="navbar-mega-sheet"
                         className="hidden animate-in border-t border-gray-100 bg-white shadow-lg duration-150 fade-in slide-in-from-top-2 sm:block"
                     >
-                        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-4 lg:px-8">
+                        <div className="mx-auto grid max-w-7xl grid-cols-3 gap-10 px-4 py-8 sm:px-6 lg:px-8">
                             {INSTITUTIONAL_NAV_ITEMS.map((section) => {
                                 const isFocused =
                                     activeDropdown === section.id;
@@ -375,17 +342,16 @@ export function HomeLayout({
                                             onClick={() =>
                                                 setActiveDropdown(null)
                                             }
-                                            className={`inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-bold ${
+                                            className={`w-fit cursor-pointer text-xs font-semibold ${
                                                 isFocused
-                                                    ? 'bg-[#F0E6F5] text-[#7D3394]'
-                                                    : 'text-gray-900'
+                                                    ? 'text-[#7D3394]'
+                                                    : 'text-gray-500'
                                             }`}
                                         >
-                                            <span>{section.label}</span>
-                                            <ArrowRight className="h-3 w-3" />
+                                            {section.label}
                                         </Link>
 
-                                        <div className="flex flex-col gap-1">
+                                        <div className="flex flex-col gap-2.5">
                                             {section.subItems?.map((sub) => (
                                                 <Link
                                                     key={sub.id}
@@ -393,26 +359,21 @@ export function HomeLayout({
                                                     onClick={() =>
                                                         setActiveDropdown(null)
                                                     }
-                                                    className="flex cursor-pointer items-start gap-2.5 rounded-xl p-2"
+                                                    className="flex cursor-pointer flex-col gap-0.5 rounded-lg py-1"
                                                 >
-                                                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F0E6F5] text-[#7D3394]">
-                                                        <sub.icon className="h-3.5 w-3.5" />
-                                                    </div>
-                                                    <div className="flex min-w-0 flex-col gap-0.5">
-                                                        <div className="flex items-center gap-1.5">
-                                                            <span className="text-xs font-medium text-gray-900">
-                                                                {sub.label}
-                                                            </span>
-                                                            {sub.badge && (
-                                                                <span className="rounded bg-[#F0E6F5] px-1.5 py-0.5 text-[10px] font-bold text-[#7D3394]">
-                                                                    {sub.badge}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                        <span className="line-clamp-1 text-[11px] font-normal text-gray-500">
-                                                            {sub.description}
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-sm font-medium text-gray-900">
+                                                            {sub.label}
                                                         </span>
+                                                        {sub.badge && (
+                                                            <span className="rounded bg-[#F0E6F5] px-1.5 py-0.5 text-[11px] font-semibold text-[#7D3394]">
+                                                                {sub.badge}
+                                                            </span>
+                                                        )}
                                                     </div>
+                                                    <span className="text-xs font-normal text-gray-500">
+                                                        {sub.description}
+                                                    </span>
                                                 </Link>
                                             ))}
                                         </div>
@@ -567,45 +528,23 @@ export function HomeLayout({
                                                                 false,
                                                             )
                                                         }
-                                                        className="flex cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 text-xs"
+                                                        className="flex cursor-pointer flex-col gap-0.5 rounded-lg px-2.5 py-2"
                                                     >
-                                                        <sub.icon className="mt-0.5 h-4 w-4 shrink-0 text-[#7D3394]" />
-                                                        <div className="flex flex-col">
-                                                            <div className="flex items-center gap-1.5">
-                                                                <span className="font-bold text-gray-900">
-                                                                    {sub.label}
-                                                                </span>
-                                                                {sub.badge && (
-                                                                    <span className="py-0.2 rounded bg-[#F0E6F5] px-1.5 text-[9px] font-bold text-[#7D3394]">
-                                                                        {
-                                                                            sub.badge
-                                                                        }
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                            <span className="text-[10px] text-gray-500">
-                                                                {
-                                                                    sub.description
-                                                                }
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="text-sm font-medium text-gray-900">
+                                                                {sub.label}
                                                             </span>
+                                                            {sub.badge && (
+                                                                <span className="rounded bg-[#F0E6F5] px-1.5 py-0.5 text-[11px] font-semibold text-[#7D3394]">
+                                                                    {sub.badge}
+                                                                </span>
+                                                            )}
                                                         </div>
+                                                        <span className="text-xs font-normal text-gray-500">
+                                                            {sub.description}
+                                                        </span>
                                                     </Link>
                                                 ))}
-
-                                                <Link
-                                                    href={item.href}
-                                                    onClick={() =>
-                                                        setIsMobileMenuOpen(
-                                                            false,
-                                                        )
-                                                    }
-                                                    className="flex cursor-pointer items-center gap-1 px-2.5 py-1.5 pt-2 text-xs font-bold text-[#7D3394]"
-                                                >
-                                                    <span>
-                                                        Lihat {item.label}
-                                                    </span>
-                                                    <ArrowRight className="h-3 w-3" />
-                                                </Link>
                                             </div>
                                         )}
                                     </div>
@@ -624,7 +563,7 @@ export function HomeLayout({
                 />
             )}
 
-            <main className="w-full flex-1 pt-16 sm:pt-[116px] lg:pt-[124px]">
+            <main className="w-full flex-1 pt-16 sm:pt-[120px] lg:pt-32">
                 {children}
             </main>
 
