@@ -387,7 +387,7 @@ export default function CheckoutPage({
 
     return (
         <HomeLayout>
-            <Head title="Checkout Pesanan - Kossuma Bogor">
+            <Head title="Checkout Pesanan">
                 <meta
                     name="description"
                     content="Pilih alamat pengiriman, kurir, voucher, dan metode pembayaran untuk pesanan Kossuma Bogor."

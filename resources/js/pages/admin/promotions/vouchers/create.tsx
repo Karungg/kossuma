@@ -15,7 +15,7 @@ export default function AdminVouchersCreate() {
 
     return (
         <>
-            <Head title="Tambah Voucher - Kossuma Bogor" />
+            <Head title="Tambah Voucher" />
 
             <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-6">
                 <div className="flex items-start justify-between gap-4">

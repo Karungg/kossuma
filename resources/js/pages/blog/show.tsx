@@ -21,7 +21,7 @@ export default function BlogShowPage({
 
     return (
         <HomeLayout>
-            <Head title={`${article.title} - Kabar & Tips`}>
+            <Head title={article.title}>
                 <meta name="description" content={article.excerpt} />
             </Head>
 

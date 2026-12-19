@@ -76,7 +76,7 @@ export default function AdminOfficeSettingsPage({
 
     return (
         <>
-            <Head title="Pengaturan Gerai - Kossuma Bogor" />
+            <Head title="Pengaturan Gerai" />
 
             <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-6">
                 <div className="flex flex-col gap-1">

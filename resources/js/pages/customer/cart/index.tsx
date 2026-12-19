@@ -346,7 +346,7 @@ export default function CartPage({
 
     return (
         <HomeLayout cartCount={effectiveItems.length}>
-            <Head title="Keranjang Belanja - Kossuma Bogor">
+            <Head title="Keranjang Belanja">
                 <meta
                     name="description"
                     content="Keranjang Belanja Kossuma Bogor — Belanja Produk Pangan Halal & Praktis"

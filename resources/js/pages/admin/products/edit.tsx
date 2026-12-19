@@ -30,7 +30,7 @@ export default function ProductsEdit({ product, options }: Props) {
 
     return (
         <>
-            <Head title={`Ubah Produk - ${product.name}`} />
+            <Head title={`Ubah Produk: ${product.name}`} />
 
             <div className="flex flex-col gap-6 p-4 sm:p-6">
                 <div className="flex items-start justify-between gap-4">
