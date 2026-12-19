@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Payment;
 
 use App\Contracts\Payment\CheckoutServiceInterface;
 use App\Enums\Order\OrderStatus;
+use App\Enums\Payment\PaymentChannel;
 use App\Exceptions\Payment\PaymentGatewayException;
 use App\Http\Controllers\Controller;
 use App\Models\Order\Order;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,7 +39,10 @@ class PaymentController extends Controller
 
         return Inertia::render(
             'customer/payment/index',
-            $this->checkoutService->getPaymentPageData($order),
+            [
+                ...$this->checkoutService->getPaymentPageData($order),
+                'autoOpenPayment' => $request->boolean('pay') || (bool) $request->session()->get('payment_auto_open', false),
+            ],
         );
     }
 
@@ -45,12 +50,29 @@ class PaymentController extends Controller
     {
         Gate::authorize('view', $order);
 
+        $validated = $request->validate([
+            'payment_channel' => ['nullable', 'string', Rule::in(array_column(PaymentChannel::cases(), 'value'))],
+        ]);
+
+        $selectedChannel = is_string($validated['payment_channel'] ?? null)
+            ? PaymentChannel::tryFrom(strtolower(trim($validated['payment_channel'])))
+            : null;
+
         try {
-            $this->checkoutService->ensureActivePaymentAttempt($order, true);
+            $this->checkoutService->ensureActivePaymentAttempt($order, true, $selectedChannel);
         } catch (PaymentGatewayException $exception) {
             return redirect()
                 ->route('checkout.payment.show', ['order' => $order->id])
                 ->withErrors(['payment' => $exception->getMessage()]);
+        }
+
+        $request->session()->flash('payment_auto_open', true);
+
+        if ($selectedChannel instanceof PaymentChannel) {
+            Inertia::flash('toast', [
+                'type' => 'success',
+                'message' => "Metode pembayaran diganti ke {$selectedChannel->label()}.",
+            ]);
         }
 
         return redirect()->route('checkout.payment.show', ['order' => $order->id]);

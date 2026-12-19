@@ -462,9 +462,13 @@ class CustomerOrderService implements CustomerOrderServiceInterface
             'paymentMethod' => $order->payment_method,
             'paymentChannel' => $order->payment_channel ?? strtoupper($order->payment_method),
             'paymentStatus' => $order->payment_status,
+            'paymentDueAt' => $order->payment_due_at?->toIso8601String(),
             'paymentDueAtLabel' => $order->payment_due_at !== null
                 ? $this->formatIndonesianDate($order->payment_due_at, true)
                 : null,
+            'secondsRemaining' => $order->status === OrderStatus::PendingPayment && $order->payment_due_at !== null
+                ? max(0, (int) now()->diffInSeconds($order->payment_due_at, false))
+                : 0,
             'shippingMethod' => $order->shipping_method,
             'shippingProvider' => $order->shipping_provider,
             'shippingCourier' => $order->shipping_courier ?? 'Kurir Koperasi Kossuma',
@@ -499,7 +503,8 @@ class CustomerOrderService implements CustomerOrderServiceInterface
                 'resolutionLabel' => $latestReturn->resolution_type->label(),
             ] : null,
             'actions' => [
-                'canPay' => $order->status === OrderStatus::PendingPayment,
+                'canPay' => $order->status === OrderStatus::PendingPayment
+                    && ($order->payment_due_at === null || $order->payment_due_at->isFuture()),
                 'canCancel' => $order->status === OrderStatus::PendingPayment,
                 'canTrack' => in_array($order->status, [
                     OrderStatus::Processing,

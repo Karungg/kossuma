@@ -39,6 +39,10 @@ class CheckoutController extends Controller
         $user = $request->user();
         $order = $this->checkoutService->placeOrder($user, $request->validated());
 
+        if ($order->isOnlinePayment()) {
+            $request->session()->flash('payment_auto_open', true);
+        }
+
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Pesanan berhasil dibuat. Silakan lanjutkan pembayaran.',

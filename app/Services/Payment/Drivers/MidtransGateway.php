@@ -4,6 +4,7 @@ namespace App\Services\Payment\Drivers;
 
 use App\Contracts\Payment\PaymentGatewayInterface;
 use App\Enums\Payment\NormalizedPaymentStatus;
+use App\Enums\Payment\PaymentChannel;
 use App\Enums\Payment\PaymentDisplayMode;
 use App\Exceptions\Payment\PaymentGatewayException;
 use App\Services\Payment\DTO\NormalizedPaymentEvent;
@@ -40,6 +41,27 @@ class MidtransGateway implements PaymentGatewayInterface
     public function displayMode(): PaymentDisplayMode
     {
         return PaymentDisplayMode::Popup;
+    }
+
+    public function supportedChannels(): array
+    {
+        $configured = $this->getConfiguredEnabledPayments();
+
+        if ($configured === []) {
+            return PaymentChannel::cases();
+        }
+
+        $supported = [];
+
+        foreach (PaymentChannel::cases() as $channel) {
+            $providerCode = $this->mapChannelToMidtransMethod($channel);
+
+            if (in_array($providerCode, $configured, true)) {
+                $supported[] = $channel;
+            }
+        }
+
+        return $supported;
     }
 
     public function isConfigured(): bool
@@ -347,20 +369,12 @@ class MidtransGateway implements PaymentGatewayInterface
             ],
         ];
 
-        $enabledPayments = config('payment.drivers.midtrans.enabled_payments', []);
-        $normalizedEnabled = [];
-
-        if (is_array($enabledPayments)) {
-            foreach ($enabledPayments as $channel) {
-                if (is_scalar($channel)) {
-                    $trimmed = trim((string) $channel);
-
-                    if ($trimmed !== '') {
-                        $normalizedEnabled[] = $trimmed;
-                    }
-                }
-            }
-        }
+        $selectedMethodCode = $payload->selectedChannel instanceof PaymentChannel
+            ? $this->mapChannelToMidtransMethod($payload->selectedChannel)
+            : null;
+        $normalizedEnabled = $selectedMethodCode !== null
+            ? [$selectedMethodCode]
+            : $this->getConfiguredEnabledPayments();
 
         if ($normalizedEnabled !== []) {
             $snapPayload['enabled_payments'] = $normalizedEnabled;
@@ -690,6 +704,14 @@ class MidtransGateway implements PaymentGatewayInterface
         }
     }
 
+    public function formatWebhookResponse(int $httpStatus, string $result, string $message): array
+    {
+        return [
+            'status' => $result,
+            'message' => $message,
+        ];
+    }
+
     private function getSnapJsUrl(): string
     {
         return $this->getSnapBaseUrl().'/snap/snap.js';
@@ -712,5 +734,47 @@ class MidtransGateway implements PaymentGatewayInterface
     private function environmentLabel(): string
     {
         return $this->isProduction() ? 'production' : 'sandbox';
+    }
+
+    private function mapChannelToMidtransMethod(PaymentChannel $channel): string
+    {
+        return match ($channel) {
+            PaymentChannel::Qris => 'qris',
+            PaymentChannel::VaBca => 'bca_va',
+            PaymentChannel::VaMandiri => 'echannel',
+            PaymentChannel::VaBri => 'bri_va',
+            PaymentChannel::VaBni => 'bni_va',
+            PaymentChannel::VaBsi => 'bsi_va',
+            PaymentChannel::VaPermata => 'permata_va',
+            PaymentChannel::EmoneyDana => 'dana',
+            PaymentChannel::EmoneyOvo => 'ovo',
+            PaymentChannel::EmoneyShopeepay => 'shopeepay',
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getConfiguredEnabledPayments(): array
+    {
+        $enabledPayments = config('payment.drivers.midtrans.enabled_payments', []);
+
+        if (! is_array($enabledPayments)) {
+            return [];
+        }
+
+        $normalized = [];
+
+        foreach ($enabledPayments as $channel) {
+            if (is_scalar($channel)) {
+                $trimmed = strtolower(trim((string) $channel));
+
+                if ($trimmed !== '') {
+                    $normalized[] = $trimmed;
+                }
+            }
+        }
+
+        return $normalized;
     }
 }

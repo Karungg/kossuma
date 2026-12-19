@@ -16,5 +16,7 @@ readonly class WebhookVerificationResult
         public ?string $fraudStatus,
         public ?string $statusCode,
         public array $sanitizedPayload = [],
+        public bool $isReplay = false,
+        public ?int $httpStatusOverride = null,
     ) {}
 }
