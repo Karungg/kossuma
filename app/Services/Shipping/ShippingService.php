@@ -457,7 +457,7 @@ class ShippingService implements ShippingServiceInterface
         ShippingQuoteRequest $quoteRequest,
     ): array {
         $ttl = (int) config('shipping.cache_ttl_seconds', 900);
-        $cacheKey = 'shipping:rates:'.sha1(json_encode([
+        $cacheKey = 'shipping:rates:v2:'.sha1(json_encode([
             'provider' => $gateway->key(),
             'origin_postal' => $quoteRequest->origin['postalCode'],
             'origin_district' => strtolower($quoteRequest->origin['districtName']),
@@ -478,15 +478,37 @@ class ShippingService implements ShippingServiceInterface
             $cached = Cache::get($cacheKey);
 
             if (is_array($cached) && $cached !== []) {
-                /** @var list<ShippingRateData> $cached */
-                return $cached;
+                $hydratedRates = [];
+
+                foreach ($cached as $item) {
+                    if (! is_array($item)) {
+                        continue;
+                    }
+
+                    $rate = ShippingRateData::fromArray($item);
+
+                    if ($rate instanceof ShippingRateData) {
+                        $hydratedRates[] = $rate;
+                    }
+                }
+
+                if ($hydratedRates !== []) {
+                    return $hydratedRates;
+                }
             }
         }
 
         $rates = $gateway->getRates($quoteRequest);
 
         if ($ttl > 0 && $rates !== []) {
-            Cache::put($cacheKey, $rates, $ttl);
+            Cache::put(
+                $cacheKey,
+                array_map(
+                    static fn (ShippingRateData $rate): array => $rate->toArray(),
+                    $rates,
+                ),
+                $ttl,
+            );
         }
 
         return $rates;
