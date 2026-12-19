@@ -4,6 +4,7 @@ namespace App\Services\Payment;
 
 use App\Contracts\Payment\PaymentGatewayInterface;
 use App\Exceptions\Payment\PaymentGatewayException;
+use App\Services\Payment\Drivers\DokuGateway;
 use App\Services\Payment\Drivers\MidtransGateway;
 use App\Services\Payment\Drivers\MockPaymentGateway;
 use Illuminate\Contracts\Container\Container;
@@ -15,6 +16,7 @@ class PaymentGatewayManager
      */
     private const array DRIVERS = [
         'midtrans' => MidtransGateway::class,
+        'doku' => DokuGateway::class,
         'mock' => MockPaymentGateway::class,
     ];
 
