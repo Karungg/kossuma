@@ -13,6 +13,7 @@ void createInertiaApp({
     layout: (name) => {
         switch (true) {
             case name.startsWith('home/'):
+            case name.startsWith('blog/'):
             case name.startsWith('products/'):
             case name.startsWith('customer/'):
             case name.startsWith('errors/'):

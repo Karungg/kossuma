@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Contracts\Blog\BlogServiceInterface;
 use App\Contracts\Cart\CartServiceInterface;
 use App\Contracts\Category\CategoryServiceInterface;
 use App\Contracts\Chat\ChatServiceInterface;
@@ -23,6 +24,7 @@ use App\Contracts\ReturnOrder\ReturnOrderServiceInterface;
 use App\Contracts\Review\AdminReviewServiceInterface;
 use App\Contracts\Shipping\ShippingServiceInterface;
 use App\Listeners\Cart\MergeGuestCartOnLogin;
+use App\Services\Blog\BlogService;
 use App\Services\Cart\CartService;
 use App\Services\Category\CategoryService;
 use App\Services\Chat\ChatService;
@@ -65,6 +67,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(AdminOrderServiceInterface::class, AdminOrderService::class);
         $this->app->bind(AdminReportServiceInterface::class, AdminReportService::class);
         $this->app->bind(AdminReviewServiceInterface::class, AdminReviewService::class);
+        $this->app->bind(BlogServiceInterface::class, BlogService::class);
         $this->app->bind(CartServiceInterface::class, CartService::class);
         $this->app->bind(CategoryServiceInterface::class, CategoryService::class);
         $this->app->bind(ChatServiceInterface::class, ChatService::class);

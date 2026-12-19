@@ -19,7 +19,7 @@ Route::middleware(['auth', 'throttle:30,1'])->prefix('locations')->name('locatio
 
 Route::get('products/{slug}', [ProductController::class, 'show'])->name('products.show');
 Route::inertia('about', 'home/about')->name('about');
-Route::inertia('blog', 'home/blog')->name('blog');
+require __DIR__.'/blog/blog.php';
 
 Route::middleware(['admin.access', 'verified'])
     ->prefix((string) config('admin.path_prefix', 'admin'))
