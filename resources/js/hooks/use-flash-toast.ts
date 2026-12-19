@@ -9,11 +9,13 @@ export function useFlashToast(): void {
             const flash = (event as CustomEvent).detail?.flash;
             const data = flash?.toast as FlashToast | undefined;
 
-            if (!data) {
+            if (!data || typeof data.message !== 'string' || !data.message) {
                 return;
             }
 
-            toast[data.type](data.message);
+            if (typeof toast[data.type] === 'function') {
+                toast[data.type](data.message);
+            }
         });
     }, []);
 }

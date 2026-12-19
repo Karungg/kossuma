@@ -12,10 +12,10 @@ import {
     X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FloatingChatWidget } from '@/components/chat/floating-chat-widget';
 import { CustomerProfileDropdown } from '@/components/navigation/customer-profile-dropdown';
 import { NotificationBellSheet } from '@/components/notifications/notification-bell-sheet';
-import { useFlashToast } from '@/hooks/use-flash-toast';
 import { CartFooter } from '@/pages/customer/cart/components/cart-footer';
 import { cart, home, login, logout, register } from '@/routes';
 import { dashboard } from '@/routes/admin';
@@ -37,10 +37,24 @@ export function HomeLayout({
     searchQuery = '',
     onSearchChange,
 }: HomeLayoutProps) {
-    useFlashToast();
-
     const [localSearch, setLocalSearch] = useState(searchQuery);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+    const handleConfirmLogout = () => {
+        setIsLoggingOut(true);
+        router.post(
+            logout.url(),
+            {},
+            {
+                onFinish: () => {
+                    setIsLoggingOut(false);
+                    setConfirmLogoutOpen(false);
+                },
+            },
+        );
+    };
     const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
     const [expandedMobileAccordions, setExpandedMobileAccordions] = useState<
         Record<string, boolean>
@@ -455,18 +469,17 @@ export function HomeLayout({
                                         <Settings className="h-4 w-4 text-gray-500" />
                                         <span>Pengaturan Akun</span>
                                     </Link>
-                                    <Link
-                                        href={logout()}
-                                        method="post"
-                                        as="button"
-                                        onClick={() =>
-                                            setIsMobileMenuOpen(false)
-                                        }
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setIsMobileMenuOpen(false);
+                                            setConfirmLogoutOpen(true);
+                                        }}
                                         className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-[#DC2626]"
                                     >
                                         <LogOut className="h-4 w-4" />
                                         <span>Keluar</span>
-                                    </Link>
+                                    </button>
                                 </div>
                             )}
 
@@ -570,6 +583,17 @@ export function HomeLayout({
             <CartFooter />
 
             <FloatingChatWidget />
+
+            <ConfirmDialog
+                open={confirmLogoutOpen}
+                onOpenChange={setConfirmLogoutOpen}
+                title="Keluar dari Akun?"
+                description="Yakin ingin keluar dari akun Kossuma Bogor Anda?"
+                confirmLabel="Ya, Keluar"
+                variant="destructive"
+                processing={isLoggingOut}
+                onConfirm={handleConfirmLogout}
+            />
         </div>
     );
 }

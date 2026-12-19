@@ -1,6 +1,7 @@
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import { Pencil, Plus, Power, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { dashboard } from '@/routes/admin';
 import {
     create,
@@ -32,6 +33,11 @@ export default function AdminVouchersIndex({
     const safeFilters = Array.isArray(filters) ? {} : filters;
     const [search, setSearch] = useState(safeFilters.search ?? '');
     const [status, setStatus] = useState(safeFilters.status ?? '');
+    const [deletingItem, setDeletingItem] = useState<{
+        id: number;
+        code: string;
+    } | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     const applyFilter = (nextSearch: string, nextStatus: string) => {
         const query: Record<string, string> = {};
@@ -46,11 +52,22 @@ export default function AdminVouchersIndex({
     };
 
     const handleDelete = (id: number, code: string) => {
-        if (!window.confirm(`Hapus voucher "${code}"?`)) {
+        setDeletingItem({ id, code });
+    };
+
+    const handleConfirmDelete = () => {
+        if (!deletingItem) {
             return;
         }
 
-        router.delete(destroy.url(id), { preserveScroll: true });
+        setIsDeleting(true);
+        router.delete(destroy.url(deletingItem.id), {
+            preserveScroll: true,
+            onFinish: () => {
+                setIsDeleting(false);
+                setDeletingItem(null);
+            },
+        });
     };
 
     return (
@@ -291,6 +308,25 @@ export default function AdminVouchersIndex({
                     )}
                 </div>
             </div>
+
+            <ConfirmDialog
+                open={deletingItem !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setDeletingItem(null);
+                    }
+                }}
+                title="Hapus Voucher?"
+                description={
+                    deletingItem
+                        ? `Voucher "${deletingItem.code}" akan dihapus permanen dan tidak bisa digunakan lagi.`
+                        : ''
+                }
+                confirmLabel="Ya, Hapus"
+                variant="destructive"
+                processing={isDeleting}
+                onConfirm={handleConfirmDelete}
+            />
         </>
     );
 }

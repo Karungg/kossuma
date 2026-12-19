@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { AlertCircle, ShoppingBag, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { HomeLayout } from '@/layouts/home-layout';
 import { checkout, home } from '@/routes';
 import {
@@ -46,6 +47,12 @@ export default function CartPage({
     >({});
     const [isGlobalBusy, setIsGlobalBusy] = useState(false);
     const [addingProductId, setAddingProductId] = useState<number | null>(null);
+    const [pendingDelete, setPendingDelete] = useState<
+        | { type: 'item'; item: CartItem }
+        | { type: 'selected' }
+        | { type: 'unavailable' }
+        | null
+    >(null);
 
     const syncTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
         new Map(),
@@ -286,13 +293,7 @@ export default function CartPage({
             return;
         }
 
-        clearPendingSyncForItem(item.id);
-        setItemDeleting(item.id, true);
-        router.delete(destroyCartItem.url(Number(item.id)), {
-            preserveScroll: true,
-            onError: showFirstError,
-            onFinish: () => setItemDeleting(item.id, false),
-        });
+        setPendingDelete({ type: 'item', item });
     };
 
     const handleDeleteSelected = () => {
@@ -300,12 +301,7 @@ export default function CartPage({
             return;
         }
 
-        setIsGlobalBusy(true);
-        router.delete(destroySelectedCartItems.url(), {
-            preserveScroll: true,
-            onError: showFirstError,
-            onFinish: () => setIsGlobalBusy(false),
-        });
+        setPendingDelete({ type: 'selected' });
     };
 
     const handleDeleteUnavailable = () => {
@@ -313,11 +309,42 @@ export default function CartPage({
             return;
         }
 
+        setPendingDelete({ type: 'unavailable' });
+    };
+
+    const handleConfirmDelete = () => {
+        if (!pendingDelete) {
+            return;
+        }
+
+        if (pendingDelete.type === 'item') {
+            const targetItem = pendingDelete.item;
+            clearPendingSyncForItem(targetItem.id);
+            setItemDeleting(targetItem.id, true);
+            router.delete(destroyCartItem.url(Number(targetItem.id)), {
+                preserveScroll: true,
+                onError: showFirstError,
+                onFinish: () => {
+                    setItemDeleting(targetItem.id, false);
+                    setPendingDelete(null);
+                },
+            });
+            return;
+        }
+
         setIsGlobalBusy(true);
-        router.delete(destroyUnavailableCartItems.url(), {
+        const url =
+            pendingDelete.type === 'selected'
+                ? destroySelectedCartItems.url()
+                : destroyUnavailableCartItems.url();
+
+        router.delete(url, {
             preserveScroll: true,
             onError: showFirstError,
-            onFinish: () => setIsGlobalBusy(false),
+            onFinish: () => {
+                setIsGlobalBusy(false);
+                setPendingDelete(null);
+            },
         });
     };
 
@@ -536,6 +563,37 @@ export default function CartPage({
                     </div>
                 </div>
             )}
+
+            <ConfirmDialog
+                open={pendingDelete !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setPendingDelete(null);
+                    }
+                }}
+                title={
+                    pendingDelete?.type === 'item'
+                        ? 'Hapus Barang dari Keranjang?'
+                        : pendingDelete?.type === 'selected'
+                          ? 'Hapus Barang Terpilih?'
+                          : 'Hapus Barang Tidak Tersedia?'
+                }
+                description={
+                    pendingDelete?.type === 'item'
+                        ? `"${pendingDelete.item.name}" akan dihapus dari keranjang belanja Anda.`
+                        : pendingDelete?.type === 'selected'
+                          ? `${effectiveCalculation.selectedCount} barang yang dipilih akan dihapus dari keranjang belanja Anda.`
+                          : `${effectiveCalculation.unavailableCount} barang yang tidak tersedia akan dihapus dari keranjang belanja Anda.`
+                }
+                confirmLabel="Ya, Hapus"
+                variant="destructive"
+                processing={
+                    isGlobalBusy ||
+                    (pendingDelete?.type === 'item' &&
+                        Boolean(deletingItemIds[pendingDelete.item.id]))
+                }
+                onConfirm={handleConfirmDelete}
+            />
         </HomeLayout>
     );
 }

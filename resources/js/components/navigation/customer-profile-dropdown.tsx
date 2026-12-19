@@ -1,6 +1,7 @@
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { LayoutDashboard, LogOut, Settings, ShoppingBag } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { logout } from '@/routes';
 import { dashboard } from '@/routes/admin';
 import { index as customerOrdersIndex } from '@/routes/customer/orders';
@@ -68,7 +69,23 @@ export function CustomerProfileDropdown({
     activeOrderCount,
 }: CustomerProfileDropdownProps) {
     const [isOpen, setIsOpen] = useState(false);
+    const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
+
+    const handleConfirmLogout = () => {
+        setIsLoggingOut(true);
+        router.post(
+            logout.url(),
+            {},
+            {
+                onFinish: () => {
+                    setIsLoggingOut(false);
+                    setConfirmLogoutOpen(false);
+                },
+            },
+        );
+    };
     const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const clearCloseTimer = () => {
@@ -214,20 +231,32 @@ export function CustomerProfileDropdown({
 
                     <div className="my-1 border-t border-gray-100" />
 
-                    <Link
-                        href={logout()}
-                        method="post"
-                        as="button"
+                    <button
+                        type="button"
                         role="menuitem"
-                        onClick={() => setIsOpen(false)}
+                        onClick={() => {
+                            setIsOpen(false);
+                            setConfirmLogoutOpen(true);
+                        }}
                         data-test="profile-menu-logout"
                         className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-[#DC2626]"
                     >
                         <LogOut className="h-4 w-4 shrink-0" />
                         <span>Keluar</span>
-                    </Link>
+                    </button>
                 </div>
             )}
+
+            <ConfirmDialog
+                open={confirmLogoutOpen}
+                onOpenChange={setConfirmLogoutOpen}
+                title="Keluar dari Akun?"
+                description="Yakin ingin keluar dari akun Kossuma Bogor Anda?"
+                confirmLabel="Ya, Keluar"
+                variant="destructive"
+                processing={isLoggingOut}
+                onConfirm={handleConfirmLogout}
+            />
         </div>
     );
 }

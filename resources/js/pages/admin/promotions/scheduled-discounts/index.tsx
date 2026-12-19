@@ -1,6 +1,7 @@
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import { Pencil, Plus, Power, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { dashboard } from '@/routes/admin';
 import {
     create,
@@ -45,6 +46,11 @@ export default function AdminScheduledDiscountsIndex({
     const safeFilters = Array.isArray(filters) ? {} : filters;
     const [search, setSearch] = useState(safeFilters.search ?? '');
     const [status, setStatus] = useState(safeFilters.status ?? '');
+    const [deletingItem, setDeletingItem] = useState<{
+        id: number;
+        name: string;
+    } | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     const applyFilter = (nextSearch: string, nextStatus: string) => {
         const query: Record<string, string> = {};
@@ -59,11 +65,22 @@ export default function AdminScheduledDiscountsIndex({
     };
 
     const handleDelete = (id: number, name: string) => {
-        if (!window.confirm(`Hapus kampanye promo "${name}"?`)) {
+        setDeletingItem({ id, name });
+    };
+
+    const handleConfirmDelete = () => {
+        if (!deletingItem) {
             return;
         }
 
-        router.delete(destroy.url(id), { preserveScroll: true });
+        setIsDeleting(true);
+        router.delete(destroy.url(deletingItem.id), {
+            preserveScroll: true,
+            onFinish: () => {
+                setIsDeleting(false);
+                setDeletingItem(null);
+            },
+        });
     };
 
     return (
@@ -307,6 +324,25 @@ export default function AdminScheduledDiscountsIndex({
                     )}
                 </div>
             </div>
+
+            <ConfirmDialog
+                open={deletingItem !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setDeletingItem(null);
+                    }
+                }}
+                title="Hapus Diskon Terjadwal?"
+                description={
+                    deletingItem
+                        ? `Kampanye promo "${deletingItem.name}" akan dihapus permanen.`
+                        : ''
+                }
+                confirmLabel="Ya, Hapus"
+                variant="destructive"
+                processing={isDeleting}
+                onConfirm={handleConfirmDelete}
+            />
         </>
     );
 }
