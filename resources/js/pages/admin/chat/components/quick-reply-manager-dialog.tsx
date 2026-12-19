@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { ChatQuickReplyItem } from '@/components/chat/types';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import {
     Dialog,
     DialogContent,
@@ -34,6 +35,8 @@ export function QuickReplyManagerDialog({
     const [body, setBody] = useState('');
     const [isActive, setIsActive] = useState(true);
     const [processing, setProcessing] = useState(false);
+    const [deletingItem, setDeletingItem] =
+        useState<ChatQuickReplyItem | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     const filteredReplies = quickReplies.filter(
@@ -91,14 +94,24 @@ export function QuickReplyManagerDialog({
     };
 
     const handleDelete = (item: ChatQuickReplyItem) => {
+        setDeletingItem(item);
+    };
+
+    const handleConfirmDelete = () => {
+        if (!deletingItem) {
+            return;
+        }
+
+        const target = deletingItem;
         setProcessing(true);
-        router.delete(destroyQuickReply.url(item.id), {
+        router.delete(destroyQuickReply.url(target.id), {
             preserveScroll: true,
             onFinish: () => {
-                if (editingId === item.id) {
+                if (editingId === target.id) {
                     resetForm();
                 }
                 setProcessing(false);
+                setDeletingItem(null);
             },
         });
     };
@@ -293,6 +306,25 @@ export function QuickReplyManagerDialog({
                     )}
                 </div>
             </DialogContent>
+
+            <ConfirmDialog
+                open={deletingItem !== null}
+                onOpenChange={(nextOpen) => {
+                    if (!nextOpen) {
+                        setDeletingItem(null);
+                    }
+                }}
+                title="Hapus Template Pesan?"
+                description={
+                    deletingItem
+                        ? `Template "${deletingItem.label}" akan dihapus dari daftar quick chat.`
+                        : ''
+                }
+                confirmLabel="Ya, Hapus"
+                variant="destructive"
+                processing={processing}
+                onConfirm={handleConfirmDelete}
+            />
         </Dialog>
     );
 }

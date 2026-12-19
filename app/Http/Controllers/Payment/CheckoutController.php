@@ -39,6 +39,11 @@ class CheckoutController extends Controller
         $user = $request->user();
         $order = $this->checkoutService->placeOrder($user, $request->validated());
 
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Pesanan berhasil dibuat. Silakan lanjutkan pembayaran.',
+        ]);
+
         return redirect()->route('checkout.payment.show', ['order' => $order->id]);
     }
 }

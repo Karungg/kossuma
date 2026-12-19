@@ -1,6 +1,7 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import { Camera, CheckCircle2, Mail, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import InputError from '@/components/input-error';
 import { update as updateCustomerProfile } from '@/routes/customer/settings/profile';
 import { destroy as destroyCustomerAvatar } from '@/routes/customer/settings/profile/avatar';
@@ -37,6 +38,8 @@ export function ProfileTab({
         profile.avatarUrl,
     );
     const [removingAvatar, setRemovingAvatar] = useState(false);
+    const [confirmRemoveAvatarOpen, setConfirmRemoveAvatarOpen] =
+        useState(false);
 
     const { data, setData, post, processing, errors } = useForm<{
         _method: 'patch';
@@ -101,11 +104,16 @@ export function ProfileTab({
             return;
         }
 
+        setConfirmRemoveAvatarOpen(true);
+    };
+
+    const handleConfirmRemoveAvatar = () => {
         setRemovingAvatar(true);
         router.delete(destroyCustomerAvatar.url(), {
             preserveScroll: true,
             onFinish: () => {
                 setRemovingAvatar(false);
+                setConfirmRemoveAvatarOpen(false);
                 if (fileInputRef.current) {
                     fileInputRef.current.value = '';
                 }
@@ -315,6 +323,17 @@ export function ProfileTab({
                     </button>
                 </div>
             </form>
+
+            <ConfirmDialog
+                open={confirmRemoveAvatarOpen}
+                onOpenChange={setConfirmRemoveAvatarOpen}
+                title="Hapus Foto Profil?"
+                description="Foto profil Anda akan dihapus dan diganti dengan inisial nama."
+                confirmLabel="Ya, Hapus"
+                variant="destructive"
+                processing={removingAvatar}
+                onConfirm={handleConfirmRemoveAvatar}
+            />
         </div>
     );
 }

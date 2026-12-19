@@ -1,5 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { LogOut, Settings } from 'lucide-react';
+import { useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -18,10 +20,23 @@ type Props = {
 
 export function UserMenuContent({ user }: Props) {
     const cleanup = useMobileNavigation();
+    const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-    const handleLogout = () => {
+    const handleConfirmLogout = () => {
+        setIsLoggingOut(true);
         cleanup();
-        router.flushAll();
+        router.post(
+            logout.url(),
+            {},
+            {
+                onFinish: () => {
+                    router.flushAll();
+                    setIsLoggingOut(false);
+                    setConfirmLogoutOpen(false);
+                },
+            },
+        );
     };
 
     return (
@@ -41,23 +56,33 @@ export function UserMenuContent({ user }: Props) {
                         onClick={cleanup}
                     >
                         <Settings className="mr-2" />
-                        Settings
+                        Pengaturan
                     </Link>
                 </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-                <Link
-                    className="block w-full cursor-pointer"
-                    href={logout()}
-                    as="button"
-                    onClick={handleLogout}
-                    data-test="logout-button"
-                >
-                    <LogOut className="mr-2" />
-                    Log out
-                </Link>
+            <DropdownMenuItem
+                className="cursor-pointer"
+                onSelect={(event) => {
+                    event.preventDefault();
+                    setConfirmLogoutOpen(true);
+                }}
+                data-test="logout-button"
+            >
+                <LogOut className="mr-2" />
+                Keluar
             </DropdownMenuItem>
+
+            <ConfirmDialog
+                open={confirmLogoutOpen}
+                onOpenChange={setConfirmLogoutOpen}
+                title="Keluar dari Akun?"
+                description="Anda perlu masuk kembali untuk mengakses panel admin Kossuma Bogor."
+                confirmLabel="Ya, Keluar"
+                variant="destructive"
+                processing={isLoggingOut}
+                onConfirm={handleConfirmLogout}
+            />
         </>
     );
 }
