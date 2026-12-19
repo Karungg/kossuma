@@ -52,10 +52,12 @@
             }
         @endphp
 
-        @if (filled($paymentFrontendConfig['scriptUrl'] ?? null) && filled($paymentFrontendConfig['clientKey'] ?? null))
+        @if (filled($paymentFrontendConfig['scriptUrl'] ?? null))
             <script
                 src="{{ $paymentFrontendConfig['scriptUrl'] }}"
-                data-client-key="{{ $paymentFrontendConfig['clientKey'] }}"
+                @if (filled($paymentFrontendConfig['clientKey'] ?? null))
+                    data-client-key="{{ $paymentFrontendConfig['clientKey'] }}"
+                @endif
             ></script>
         @endif
 

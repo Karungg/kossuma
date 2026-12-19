@@ -78,7 +78,9 @@ export interface CustomerOrder {
     paymentMethod: string;
     paymentChannel: string;
     paymentStatus: string;
+    paymentDueAt: string | null;
     paymentDueAtLabel: string | null;
+    secondsRemaining: number;
     shippingMethod: string;
     shippingProvider: string | null;
     shippingCourier: string;

@@ -5,14 +5,17 @@ import {
     Banknote,
     CheckCircle2,
     CreditCard,
+    Landmark,
     Loader2,
     MapPin,
     Plus,
+    QrCode,
     Receipt,
     ShieldCheck,
     ShoppingBag,
     Ticket,
     Truck,
+    Wallet,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { HomeLayout } from '@/layouts/home-layout';
@@ -25,6 +28,7 @@ import type {
     CheckoutAddress,
     CheckoutCalculation,
     CheckoutItem,
+    PaymentChannelOption,
     PaymentGatewayConfig,
     PaymentMethodType,
     ShippingOption,
@@ -40,6 +44,7 @@ interface CheckoutPageProps {
     serviceFee?: number;
     idempotencyKey?: string;
     paymentGateway?: PaymentGatewayConfig;
+    paymentChannels?: PaymentChannelOption[];
 }
 
 function readXsrfToken(): string {
@@ -88,7 +93,7 @@ export default function CheckoutPage({
     serviceFee = 1000,
     idempotencyKey = '',
     paymentGateway = {
-        driver: 'midtrans',
+        driver: 'online',
         label: 'Pembayaran Online',
         displayMode: 'popup',
         configured: false,
@@ -97,6 +102,7 @@ export default function CheckoutPage({
         clientKey: null,
         scriptUrl: null,
     },
+    paymentChannels = [],
 }: CheckoutPageProps) {
     const { auth } = usePage().props as unknown as {
         auth?: { user?: { name: string } | null };
@@ -129,6 +135,20 @@ export default function CheckoutPage({
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>(
         paymentGateway.configured ? 'online' : 'cod',
     );
+    const hasSpecificChannels =
+        paymentGateway.configured &&
+        !paymentGateway.isSimulated &&
+        paymentChannels.length > 0;
+    const defaultChannelCode = hasSpecificChannels
+        ? (paymentChannels.find(
+              (channel) => channel.group === 'virtual_account',
+          )?.code ??
+          paymentChannels[0]?.code ??
+          null)
+        : null;
+    const [selectedChannelCode, setSelectedChannelCode] = useState<
+        string | null
+    >(defaultChannelCode);
     const [note, setNote] = useState('');
     const submitLockRef = useRef(false);
     const rateRequestIdRef = useRef(0);
@@ -141,8 +161,25 @@ export default function CheckoutPage({
         payment_method: (paymentGateway.configured
             ? 'online'
             : 'cod') as PaymentMethodType,
+        payment_channel: defaultChannelCode as string | null,
         customer_note: '',
     });
+
+    const qrisChannels = useMemo(
+        () => paymentChannels.filter((channel) => channel.group === 'qris'),
+        [paymentChannels],
+    );
+    const virtualAccountChannels = useMemo(
+        () =>
+            paymentChannels.filter(
+                (channel) => channel.group === 'virtual_account',
+            ),
+        [paymentChannels],
+    );
+    const ewalletChannels = useMemo(
+        () => paymentChannels.filter((channel) => channel.group === 'ewallet'),
+        [paymentChannels],
+    );
 
     const formatRupiah = (val: number) => 'Rp' + val.toLocaleString('id-ID');
 
@@ -351,7 +388,9 @@ export default function CheckoutPage({
         !isLoadingRates &&
         !hasBlockingStockIssue &&
         (!requiresAddress || Boolean(selectedAddress)) &&
-        (paymentMethod === 'cod' || paymentGateway.configured) &&
+        (paymentMethod === 'cod' ||
+            (paymentGateway.configured &&
+                (!hasSpecificChannels || Boolean(selectedChannelCode)))) &&
         !form.processing;
 
     const formErrors = Object.values(form.errors).filter(
@@ -374,6 +413,10 @@ export default function CheckoutPage({
                     ? selectedVoucher.code
                     : null,
             payment_method: paymentMethod,
+            payment_channel:
+                paymentMethod === 'online' && hasSpecificChannels
+                    ? selectedChannelCode
+                    : null,
             customer_note: note.trim(),
         }));
 
@@ -986,76 +1029,343 @@ export default function CheckoutPage({
                                     )}
                             </div>
 
-                            <div className="flex flex-col gap-3">
-                                <button
-                                    type="button"
-                                    disabled={!paymentGateway.configured}
-                                    data-test="payment-method-online"
-                                    onClick={() => setPaymentMethod('online')}
-                                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
-                                        paymentMethod === 'online'
-                                            ? 'border-[#7D3394] bg-[#F0E6F5]/40'
-                                            : 'border-gray-200 bg-white'
-                                    }`}
-                                >
-                                    <span
-                                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                                            paymentMethod === 'online'
-                                                ? 'border-[#7D3394]'
-                                                : 'border-gray-300'
-                                        }`}
-                                    >
-                                        {paymentMethod === 'online' && (
-                                            <span className="h-2 w-2 rounded-full bg-[#7D3394]" />
-                                        )}
-                                    </span>
-                                    <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-[#7D3394]" />
-                                    <div className="flex flex-col gap-0.5">
-                                        <span className="text-sm font-bold text-gray-900">
-                                            Pembayaran Online
-                                        </span>
-                                        <span className="text-xs text-gray-500">
-                                            {paymentGateway.configured
-                                                ? paymentGateway.isSimulated
-                                                    ? 'Gunakan simulasi pembayaran lokal untuk menguji alur lunas, gagal, atau kedaluwarsa secara langsung.'
-                                                    : 'QRIS, Virtual Account Bank (BCA, Mandiri, BRI, BNI, BSI), e-Wallet, dan metode aktif lainnya dengan verifikasi otomatis.'
-                                                : 'Pembayaran online sedang belum aktif. Silakan gunakan Bayar di Tempat (COD).'}
-                                        </span>
-                                    </div>
-                                </button>
+                            <div className="flex flex-col gap-4">
+                                {hasSpecificChannels ? (
+                                    <>
+                                        {qrisChannels.length > 0 && (
+                                            <div className="flex flex-col gap-2">
+                                                <span className="text-xs font-semibold text-gray-500">
+                                                    QRIS (Scan Instan)
+                                                </span>
+                                                {qrisChannels.map((channel) => {
+                                                    const isSelected =
+                                                        paymentMethod ===
+                                                            'online' &&
+                                                        selectedChannelCode ===
+                                                            channel.code;
 
-                                <button
-                                    type="button"
-                                    data-test="payment-method-cod"
-                                    onClick={() => setPaymentMethod('cod')}
-                                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-left ${
-                                        paymentMethod === 'cod'
-                                            ? 'border-[#7D3394] bg-[#F0E6F5]/40'
-                                            : 'border-gray-200 bg-white'
-                                    }`}
-                                >
-                                    <span
-                                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                                            paymentMethod === 'cod'
-                                                ? 'border-[#7D3394]'
-                                                : 'border-gray-300'
-                                        }`}
-                                    >
-                                        {paymentMethod === 'cod' && (
-                                            <span className="h-2 w-2 rounded-full bg-[#7D3394]" />
+                                                    return (
+                                                        <button
+                                                            key={channel.code}
+                                                            type="button"
+                                                            data-test={`payment-channel-${channel.code}`}
+                                                            onClick={() => {
+                                                                setPaymentMethod(
+                                                                    'online',
+                                                                );
+                                                                setSelectedChannelCode(
+                                                                    channel.code,
+                                                                );
+                                                            }}
+                                                            className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-left ${
+                                                                isSelected
+                                                                    ? 'border-[#7D3394] bg-[#F0E6F5]/40'
+                                                                    : 'border-gray-200 bg-white'
+                                                            }`}
+                                                        >
+                                                            <span
+                                                                className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                                                    isSelected
+                                                                        ? 'border-[#7D3394]'
+                                                                        : 'border-gray-300'
+                                                                }`}
+                                                            >
+                                                                {isSelected && (
+                                                                    <span className="h-2 w-2 rounded-full bg-[#7D3394]" />
+                                                                )}
+                                                            </span>
+                                                            <QrCode className="mt-0.5 h-5 w-5 shrink-0 text-[#7D3394]" />
+                                                            <div className="flex flex-col gap-0.5">
+                                                                <span className="text-sm font-bold text-gray-900">
+                                                                    {
+                                                                        channel.label
+                                                                    }
+                                                                </span>
+                                                                <span className="text-xs text-gray-500">
+                                                                    {
+                                                                        channel.description
+                                                                    }
+                                                                </span>
+                                                            </div>
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
                                         )}
-                                    </span>
-                                    <Banknote className="mt-0.5 h-5 w-5 shrink-0 text-[#7D3394]" />
-                                    <div className="flex flex-col gap-0.5">
-                                        <span className="text-sm font-bold text-gray-900">
-                                            Bayar di Tempat (COD)
-                                        </span>
-                                        <span className="text-xs text-gray-500">
-                                            Siapkan uang tunai saat kurir tiba
-                                            mengantarkan pesanan
-                                        </span>
-                                    </div>
-                                </button>
+
+                                        {virtualAccountChannels.length > 0 && (
+                                            <div className="flex flex-col gap-2.5 border-t border-gray-100 pt-4">
+                                                <div className="flex items-center gap-1.5">
+                                                    <Landmark className="h-4 w-4 text-[#7D3394]" />
+                                                    <span className="text-xs font-semibold text-gray-500">
+                                                        Virtual Account Bank
+                                                    </span>
+                                                </div>
+                                                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                                                    {virtualAccountChannels.map(
+                                                        (channel) => {
+                                                            const isSelected =
+                                                                paymentMethod ===
+                                                                    'online' &&
+                                                                selectedChannelCode ===
+                                                                    channel.code;
+
+                                                            return (
+                                                                <button
+                                                                    key={
+                                                                        channel.code
+                                                                    }
+                                                                    type="button"
+                                                                    data-test={`payment-channel-${channel.code}`}
+                                                                    onClick={() => {
+                                                                        setPaymentMethod(
+                                                                            'online',
+                                                                        );
+                                                                        setSelectedChannelCode(
+                                                                            channel.code,
+                                                                        );
+                                                                    }}
+                                                                    className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-3 text-left ${
+                                                                        isSelected
+                                                                            ? 'border-[#7D3394] bg-[#F0E6F5]/40'
+                                                                            : 'border-gray-200 bg-white'
+                                                                    }`}
+                                                                >
+                                                                    <span
+                                                                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                                                            isSelected
+                                                                                ? 'border-[#7D3394]'
+                                                                                : 'border-gray-300'
+                                                                        }`}
+                                                                    >
+                                                                        {isSelected && (
+                                                                            <span className="h-2 w-2 rounded-full bg-[#7D3394]" />
+                                                                        )}
+                                                                    </span>
+                                                                    <span className="truncate text-sm font-semibold text-gray-900">
+                                                                        {
+                                                                            channel.shortLabel
+                                                                        }
+                                                                    </span>
+                                                                </button>
+                                                            );
+                                                        },
+                                                    )}
+                                                </div>
+                                                {paymentMethod === 'online' &&
+                                                    virtualAccountChannels.some(
+                                                        (channel) =>
+                                                            channel.code ===
+                                                            selectedChannelCode,
+                                                    ) && (
+                                                        <p className="text-xs text-gray-500">
+                                                            {
+                                                                virtualAccountChannels.find(
+                                                                    (channel) =>
+                                                                        channel.code ===
+                                                                        selectedChannelCode,
+                                                                )?.description
+                                                            }
+                                                        </p>
+                                                    )}
+                                            </div>
+                                        )}
+
+                                        {ewalletChannels.length > 0 && (
+                                            <div className="flex flex-col gap-2.5 border-t border-gray-100 pt-4">
+                                                <div className="flex items-center gap-1.5">
+                                                    <Wallet className="h-4 w-4 text-[#7D3394]" />
+                                                    <span className="text-xs font-semibold text-gray-500">
+                                                        Dompet Digital
+                                                    </span>
+                                                </div>
+                                                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                                                    {ewalletChannels.map(
+                                                        (channel) => {
+                                                            const isSelected =
+                                                                paymentMethod ===
+                                                                    'online' &&
+                                                                selectedChannelCode ===
+                                                                    channel.code;
+
+                                                            return (
+                                                                <button
+                                                                    key={
+                                                                        channel.code
+                                                                    }
+                                                                    type="button"
+                                                                    data-test={`payment-channel-${channel.code}`}
+                                                                    onClick={() => {
+                                                                        setPaymentMethod(
+                                                                            'online',
+                                                                        );
+                                                                        setSelectedChannelCode(
+                                                                            channel.code,
+                                                                        );
+                                                                    }}
+                                                                    className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-3 text-left ${
+                                                                        isSelected
+                                                                            ? 'border-[#7D3394] bg-[#F0E6F5]/40'
+                                                                            : 'border-gray-200 bg-white'
+                                                                    }`}
+                                                                >
+                                                                    <span
+                                                                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                                                            isSelected
+                                                                                ? 'border-[#7D3394]'
+                                                                                : 'border-gray-300'
+                                                                        }`}
+                                                                    >
+                                                                        {isSelected && (
+                                                                            <span className="h-2 w-2 rounded-full bg-[#7D3394]" />
+                                                                        )}
+                                                                    </span>
+                                                                    <span className="truncate text-sm font-semibold text-gray-900">
+                                                                        {
+                                                                            channel.shortLabel
+                                                                        }
+                                                                    </span>
+                                                                </button>
+                                                            );
+                                                        },
+                                                    )}
+                                                </div>
+                                                {paymentMethod === 'online' &&
+                                                    ewalletChannels.some(
+                                                        (channel) =>
+                                                            channel.code ===
+                                                            selectedChannelCode,
+                                                    ) && (
+                                                        <p className="text-xs text-gray-500">
+                                                            {
+                                                                ewalletChannels.find(
+                                                                    (channel) =>
+                                                                        channel.code ===
+                                                                        selectedChannelCode,
+                                                                )?.description
+                                                            }
+                                                        </p>
+                                                    )}
+                                            </div>
+                                        )}
+
+                                        <div className="border-t border-gray-100 pt-4">
+                                            <button
+                                                type="button"
+                                                data-test="payment-method-cod"
+                                                onClick={() =>
+                                                    setPaymentMethod('cod')
+                                                }
+                                                className={`flex w-full cursor-pointer items-start gap-3 rounded-xl border p-4 text-left ${
+                                                    paymentMethod === 'cod'
+                                                        ? 'border-[#7D3394] bg-[#F0E6F5]/40'
+                                                        : 'border-gray-200 bg-white'
+                                                }`}
+                                            >
+                                                <span
+                                                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                                        paymentMethod === 'cod'
+                                                            ? 'border-[#7D3394]'
+                                                            : 'border-gray-300'
+                                                    }`}
+                                                >
+                                                    {paymentMethod ===
+                                                        'cod' && (
+                                                        <span className="h-2 w-2 rounded-full bg-[#7D3394]" />
+                                                    )}
+                                                </span>
+                                                <Banknote className="mt-0.5 h-5 w-5 shrink-0 text-[#7D3394]" />
+                                                <div className="flex flex-col gap-0.5">
+                                                    <span className="text-sm font-bold text-gray-900">
+                                                        Bayar di Tempat (COD)
+                                                    </span>
+                                                    <span className="text-xs text-gray-500">
+                                                        Siapkan uang tunai saat
+                                                        kurir tiba mengantarkan
+                                                        pesanan
+                                                    </span>
+                                                </div>
+                                            </button>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <button
+                                            type="button"
+                                            disabled={!paymentGateway.configured}
+                                            data-test="payment-method-online"
+                                            onClick={() =>
+                                                setPaymentMethod('online')
+                                            }
+                                            className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
+                                                paymentMethod === 'online'
+                                                    ? 'border-[#7D3394] bg-[#F0E6F5]/40'
+                                                    : 'border-gray-200 bg-white'
+                                            }`}
+                                        >
+                                            <span
+                                                className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                                    paymentMethod === 'online'
+                                                        ? 'border-[#7D3394]'
+                                                        : 'border-gray-300'
+                                                }`}
+                                            >
+                                                {paymentMethod === 'online' && (
+                                                    <span className="h-2 w-2 rounded-full bg-[#7D3394]" />
+                                                )}
+                                            </span>
+                                            <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-[#7D3394]" />
+                                            <div className="flex flex-col gap-0.5">
+                                                <span className="text-sm font-bold text-gray-900">
+                                                    Pembayaran Online
+                                                </span>
+                                                <span className="text-xs text-gray-500">
+                                                    {paymentGateway.configured
+                                                        ? paymentGateway.isSimulated
+                                                            ? 'Gunakan simulasi pembayaran lokal untuk menguji alur lunas, gagal, atau kedaluwarsa secara langsung.'
+                                                            : 'QRIS, Virtual Account Bank (BCA, Mandiri, BRI, BNI, BSI), dan metode aktif lainnya dengan verifikasi otomatis.'
+                                                        : 'Pembayaran online sedang belum aktif. Silakan gunakan Bayar di Tempat (COD).'}
+                                                </span>
+                                            </div>
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            data-test="payment-method-cod"
+                                            onClick={() =>
+                                                setPaymentMethod('cod')
+                                            }
+                                            className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-left ${
+                                                paymentMethod === 'cod'
+                                                    ? 'border-[#7D3394] bg-[#F0E6F5]/40'
+                                                    : 'border-gray-200 bg-white'
+                                            }`}
+                                        >
+                                            <span
+                                                className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                                    paymentMethod === 'cod'
+                                                        ? 'border-[#7D3394]'
+                                                        : 'border-gray-300'
+                                                }`}
+                                            >
+                                                {paymentMethod === 'cod' && (
+                                                    <span className="h-2 w-2 rounded-full bg-[#7D3394]" />
+                                                )}
+                                            </span>
+                                            <Banknote className="mt-0.5 h-5 w-5 shrink-0 text-[#7D3394]" />
+                                            <div className="flex flex-col gap-0.5">
+                                                <span className="text-sm font-bold text-gray-900">
+                                                    Bayar di Tempat (COD)
+                                                </span>
+                                                <span className="text-xs text-gray-500">
+                                                    Siapkan uang tunai saat
+                                                    kurir tiba mengantarkan
+                                                    pesanan
+                                                </span>
+                                            </div>
+                                        </button>
+                                    </>
+                                )}
                             </div>
                         </section>
                     </div>

@@ -10,6 +10,7 @@ import {
     Star,
     Truck,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { show as showCheckoutPayment } from '@/routes/checkout/payment';
 import { index as customerChatIndex } from '@/routes/customer/chat';
 import { index as customerReturnsIndex } from '@/routes/customer/returns';
@@ -41,6 +42,33 @@ function formatRupiah(value: number): string {
     return 'Rp' + value.toLocaleString('id-ID');
 }
 
+function computeRemainingSeconds(
+    dueAt: string | null,
+    fallbackSeconds: number,
+): number {
+    if (dueAt) {
+        const dueMs = Date.parse(dueAt);
+
+        if (!Number.isNaN(dueMs)) {
+            return Math.max(0, Math.floor((dueMs - Date.now()) / 1000));
+        }
+    }
+
+    return Math.max(0, fallbackSeconds);
+}
+
+function formatCountdown(secs: number): string {
+    const hrs = Math.floor(secs / 3600)
+        .toString()
+        .padStart(2, '0');
+    const mins = Math.floor((secs % 3600) / 60)
+        .toString()
+        .padStart(2, '0');
+    const remSecs = (secs % 60).toString().padStart(2, '0');
+
+    return `${hrs}:${mins}:${remSecs}`;
+}
+
 export function OrderCard({
     order,
     isBuyingAgain,
@@ -55,6 +83,33 @@ export function OrderCard({
 }: OrderCardProps) {
     const firstItem = order.items[0];
     const remainingCount = Math.max(0, order.items.length - 1);
+    const [secondsLeft, setSecondsLeft] = useState(() =>
+        computeRemainingSeconds(order.paymentDueAt, order.secondsRemaining),
+    );
+
+    useEffect(() => {
+        setSecondsLeft(
+            computeRemainingSeconds(order.paymentDueAt, order.secondsRemaining),
+        );
+
+        if (!order.actions.canPay || !order.paymentDueAt) {
+            return;
+        }
+
+        const timer = window.setInterval(() => {
+            setSecondsLeft(
+                computeRemainingSeconds(
+                    order.paymentDueAt,
+                    order.secondsRemaining,
+                ),
+            );
+        }, 1000);
+
+        return () => window.clearInterval(timer);
+    }, [order.actions.canPay, order.paymentDueAt, order.secondsRemaining]);
+
+    const canPayNow =
+        order.actions.canPay && (!order.paymentDueAt || secondsLeft > 0);
 
     return (
         <article
@@ -82,16 +137,28 @@ export function OrderCard({
                 </span>
             </div>
 
-            {order.actions.canPay && order.paymentDueAtLabel && (
-                <div className="flex items-center gap-2 rounded-xl bg-amber-50/80 px-3.5 py-2 text-xs text-amber-800">
-                    <Clock className="h-4 w-4 shrink-0 text-amber-600" />
-                    <span>
-                        Bayar sebelum{' '}
-                        <strong className="font-semibold">
-                            {order.paymentDueAtLabel}
-                        </strong>{' '}
-                        melalui {order.paymentChannel}
-                    </span>
+            {canPayNow && (order.paymentDueAtLabel || secondsLeft > 0) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50/80 px-3.5 py-2 text-xs text-amber-800">
+                    <div className="flex items-center gap-2">
+                        <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+                        <span>
+                            Lanjutkan pembayaran via{' '}
+                            <strong className="font-semibold">
+                                {order.paymentChannel}
+                            </strong>
+                            {order.paymentDueAtLabel
+                                ? ` sebelum ${order.paymentDueAtLabel}`
+                                : ''}
+                        </span>
+                    </div>
+                    {secondsLeft > 0 && (
+                        <span
+                            data-test={`order-countdown-${order.id}`}
+                            className="font-bold text-amber-900 tabular-nums"
+                        >
+                            Sisa waktu {formatCountdown(secondsLeft)}
+                        </span>
+                    )}
                 </div>
             )}
 
@@ -216,9 +283,11 @@ export function OrderCard({
                         </button>
                     )}
 
-                    {order.actions.canPay && (
+                    {canPayNow && (
                         <Link
-                            href={showCheckoutPayment(order.id)}
+                            href={showCheckoutPayment(order.id, {
+                                query: { pay: '1' },
+                            })}
                             data-test={`order-pay-btn-${order.id}`}
                             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#7D3394] px-4 py-2 text-xs font-bold text-white"
                         >
