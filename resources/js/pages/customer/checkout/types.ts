@@ -72,6 +72,15 @@ export type PaymentMethodType = 'online' | 'cod';
 
 export type PaymentDisplayMode = 'popup' | 'redirect' | 'simulated';
 
+export interface PaymentChannelOption {
+    code: string;
+    label: string;
+    shortLabel: string;
+    group: 'qris' | 'virtual_account' | string;
+    groupLabel: string;
+    description: string;
+}
+
 export interface PaymentGatewayConfig {
     driver: string;
     label: string;

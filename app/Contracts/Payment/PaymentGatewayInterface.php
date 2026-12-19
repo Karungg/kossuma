@@ -2,6 +2,7 @@
 
 namespace App\Contracts\Payment;
 
+use App\Enums\Payment\PaymentChannel;
 use App\Enums\Payment\PaymentDisplayMode;
 use App\Services\Payment\DTO\NormalizedPaymentEvent;
 use App\Services\Payment\DTO\PaymentCheckoutPayload;
@@ -15,6 +16,13 @@ interface PaymentGatewayInterface
     public function displayName(): string;
 
     public function displayMode(): PaymentDisplayMode;
+
+    /**
+     * Canonical online payment channels supported by this driver.
+     *
+     * @return list<PaymentChannel>
+     */
+    public function supportedChannels(): array;
 
     public function isConfigured(): bool;
 
@@ -40,4 +48,11 @@ interface PaymentGatewayInterface
      * @param  array<string, mixed>  $payload
      */
     public function parseAndVerifyWebhook(array $headers, string $rawBody, array $payload): WebhookVerificationResult;
+
+    /**
+     * Format the HTTP JSON response body returned to the payment provider's webhook caller.
+     *
+     * @return array<string, mixed>
+     */
+    public function formatWebhookResponse(int $httpStatus, string $result, string $message): array;
 }

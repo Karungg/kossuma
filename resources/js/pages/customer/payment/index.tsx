@@ -7,15 +7,17 @@ import {
     Clock,
     Copy,
     CreditCard,
-    ExternalLink,
     Home,
     Loader2,
     RefreshCw,
     ShoppingBag,
+    SlidersHorizontal,
     XCircle,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { PaymentIframeModal } from '@/components/payment/payment-iframe-modal';
 import { HomeLayout } from '@/layouts/home-layout';
+import { openPaymentPopup, resolvePopupMode } from '@/lib/payment-popup';
 import { home } from '@/routes';
 import {
     retry as retryPayment,
@@ -24,25 +26,10 @@ import {
 } from '@/routes/checkout/payment';
 import { index as customerOrdersIndex } from '@/routes/customer/orders';
 import type {
+    PaymentChannelOption,
     PaymentDisplayMode,
     PaymentGatewayConfig,
 } from '../checkout/types';
-
-declare global {
-    interface Window {
-        snap?: {
-            pay: (
-                snapToken: string,
-                options?: {
-                    onSuccess?: (result: unknown) => void;
-                    onPending?: (result: unknown) => void;
-                    onError?: (result: unknown) => void;
-                    onClose?: () => void;
-                },
-            ) => void;
-        };
-    }
-}
 
 interface PaymentOrderItem {
     id: number;
@@ -91,21 +78,38 @@ interface PaymentPageProps {
         canPay: boolean;
         canRetry: boolean;
         canSyncStatus: boolean;
+        selectedChannelCode?: string | null;
         canSimulate: boolean;
     };
     paymentGateway: PaymentGatewayConfig;
+    paymentChannels?: PaymentChannelOption[];
+    autoOpenPayment?: boolean;
 }
 
 export default function PaymentPage({
     order,
     payment,
     paymentGateway,
+    paymentChannels = [],
+    autoOpenPayment = false,
 }: PaymentPageProps) {
     const { errors } = usePage().props as unknown as {
         errors?: Record<string, string>;
     };
 
-    const [secondsLeft, setSecondsLeft] = useState(order.secondsRemaining);
+    const computeRemaining = () => {
+        if (order.paymentDueAt) {
+            const dueMs = Date.parse(order.paymentDueAt);
+
+            if (!Number.isNaN(dueMs)) {
+                return Math.max(0, Math.floor((dueMs - Date.now()) / 1000));
+            }
+        }
+
+        return Math.max(0, order.secondsRemaining);
+    };
+
+    const [secondsLeft, setSecondsLeft] = useState(computeRemaining);
     const [copiedText, setCopiedText] = useState<string | null>(null);
     const [isOpeningPayment, setIsOpeningPayment] = useState(false);
     const [isSyncing, setIsSyncing] = useState(false);
@@ -114,23 +118,67 @@ export default function PaymentPage({
         null,
     );
     const [inlineNotice, setInlineNotice] = useState<string | null>(null);
-    const [popupUnavailable, setPopupUnavailable] = useState(false);
+    const [isIframeModalOpen, setIsIframeModalOpen] = useState(false);
+    const [isChannelPickerOpen, setIsChannelPickerOpen] = useState(false);
+    const [switchingChannelCode, setSwitchingChannelCode] = useState<
+        string | null
+    >(null);
+    const autoOpenedOrderRef = useRef<string | null>(null);
 
     useEffect(() => {
-        setSecondsLeft(order.secondsRemaining);
-    }, [order.secondsRemaining]);
+        setSecondsLeft(computeRemaining());
+    }, [order.paymentDueAt, order.secondsRemaining]);
 
     useEffect(() => {
-        if (order.status !== 'pending_payment' || secondsLeft <= 0) {
+        const autoOpenKey = `${order.id}:${payment.providerOrderId ?? ''}`;
+
+        if (
+            autoOpenPayment &&
+            order.status === 'pending_payment' &&
+            payment.canPay &&
+            payment.displayMode === 'popup' &&
+            resolvePopupMode(payment.provider) === 'iframe' &&
+            payment.redirectUrl &&
+            autoOpenedOrderRef.current !== autoOpenKey
+        ) {
+            autoOpenedOrderRef.current = autoOpenKey;
+            setIsIframeModalOpen(true);
+
+            if (typeof window !== 'undefined') {
+                const currentUrl = new URL(window.location.href);
+
+                if (currentUrl.searchParams.has('pay')) {
+                    currentUrl.searchParams.delete('pay');
+                    window.history.replaceState(
+                        window.history.state,
+                        '',
+                        currentUrl.toString(),
+                    );
+                }
+            }
+        }
+    }, [
+        autoOpenPayment,
+        order.id,
+        order.status,
+        payment.canPay,
+        payment.displayMode,
+        payment.provider,
+        payment.providerOrderId,
+        payment.redirectUrl,
+    ]);
+
+    useEffect(() => {
+        if (order.status !== 'pending_payment' || !order.paymentDueAt) {
             return;
         }
 
-        const timer = setInterval(() => {
-            setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+        const timer = window.setInterval(() => {
+            setSecondsLeft(computeRemaining());
         }, 1000);
 
-        return () => clearInterval(timer);
-    }, [order.status, secondsLeft]);
+        return () => window.clearInterval(timer);
+    }, [order.status, order.paymentDueAt, order.secondsRemaining]);
 
     const formatCountdown = (secs: number) => {
         const hrs = Math.floor(secs / 3600)
@@ -178,13 +226,37 @@ export default function PaymentPage({
 
         setIsRetrying(true);
         setInlineNotice(null);
-        setPopupUnavailable(false);
         router.post(
             retryPayment.url(order.id),
             {},
             {
                 preserveScroll: true,
                 onFinish: () => setIsRetrying(false),
+            },
+        );
+    };
+
+    const handleSwitchChannel = (channelCode: string) => {
+        if (
+            switchingChannelCode !== null ||
+            channelCode === payment.selectedChannelCode
+        ) {
+            setIsChannelPickerOpen(false);
+
+            return;
+        }
+
+        setSwitchingChannelCode(channelCode);
+        setInlineNotice(null);
+        router.post(
+            retryPayment.url(order.id),
+            { payment_channel: channelCode },
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setSwitchingChannelCode(null);
+                    setIsChannelPickerOpen(false);
+                },
             },
         );
     };
@@ -206,62 +278,92 @@ export default function PaymentPage({
         );
     };
 
-    const handleOpenPayment = () => {
+    const handleIframeModalOpenChange = (nextOpen: boolean) => {
+        setIsIframeModalOpen(nextOpen);
+
+        if (!nextOpen && order.status === 'pending_payment' && payment.canSyncStatus) {
+            setInlineNotice(
+                'Jendela pembayaran ditutup. Memeriksa status terbaru pesanan Anda...',
+            );
+            handleSyncStatus();
+        }
+    };
+
+    const handleOpenPayment = async () => {
         if (payment.displayMode === 'redirect' && payment.redirectUrl) {
             window.location.href = payment.redirectUrl;
 
             return;
         }
 
-        if (!payment.clientToken) {
-            if (payment.redirectUrl) {
-                window.location.href = payment.redirectUrl;
-            }
+        if (
+            resolvePopupMode(payment.provider) === 'iframe' &&
+            payment.redirectUrl
+        ) {
+            setInlineNotice(null);
+            setIsIframeModalOpen(true);
 
             return;
         }
 
-        if (typeof window === 'undefined' || !window.snap) {
-            setPopupUnavailable(true);
-            setInlineNotice(
-                'Jendela pembayaran belum berhasil dimuat karena koneksi lambat. Anda dapat membuka halaman pembayaran secara langsung melalui tombol di bawah.',
-            );
-
+        if (!payment.clientToken && !payment.redirectUrl) {
             return;
         }
 
         setIsOpeningPayment(true);
         setInlineNotice(null);
-        setPopupUnavailable(false);
 
-        window.snap.pay(payment.clientToken, {
-            onSuccess: () => {
-                setIsOpeningPayment(false);
-                setInlineNotice(
-                    'Pembayaran diterima. Sedang memverifikasi status pesanan Anda...',
-                );
-                handleSyncStatus();
-            },
-            onPending: () => {
-                setIsOpeningPayment(false);
-                setInlineNotice(
-                    'Instruksi pembayaran sudah dibuat. Segera selesaikan pembayaran lalu klik Cek Status Pembayaran jika diperlukan.',
-                );
-                handleSyncStatus();
-            },
-            onError: () => {
-                setIsOpeningPayment(false);
-                setInlineNotice(
-                    'Pembayaran belum berhasil diproses. Anda dapat mencoba lagi atau memeriksa status pembayaran.',
-                );
-            },
-            onClose: () => {
-                setIsOpeningPayment(false);
-                setInlineNotice(
-                    'Jendela pembayaran ditutup. Pesanan Anda tetap aman tersimpan dan dapat dilanjutkan kapan saja sebelum batas waktu berakhir.',
-                );
+        const result = await openPaymentPopup({
+            provider: payment.provider,
+            clientToken: payment.clientToken,
+            redirectUrl: payment.redirectUrl,
+            scriptUrl: paymentGateway.scriptUrl,
+            clientKey: paymentGateway.clientKey,
+            callbacks: {
+                onOpened: () => {
+                    setIsOpeningPayment(false);
+                },
+                onSuccess: () => {
+                    setIsOpeningPayment(false);
+                    setInlineNotice(
+                        'Pembayaran diterima. Sedang memverifikasi status pesanan Anda...',
+                    );
+                    handleSyncStatus();
+                },
+                onPending: () => {
+                    setIsOpeningPayment(false);
+                    setInlineNotice(
+                        'Instruksi pembayaran sudah dibuat. Segera selesaikan pembayaran lalu klik Cek Status Pembayaran jika diperlukan.',
+                    );
+                    handleSyncStatus();
+                },
+                onError: () => {
+                    setIsOpeningPayment(false);
+                    setInlineNotice(
+                        'Pembayaran belum berhasil diproses. Anda dapat mencoba lagi atau memeriksa status pembayaran.',
+                    );
+                },
+                onClose: () => {
+                    setIsOpeningPayment(false);
+                    setInlineNotice(
+                        'Jendela pembayaran ditutup. Pesanan Anda tetap aman tersimpan dan dapat dilanjutkan kapan saja sebelum batas waktu berakhir.',
+                    );
+                },
             },
         });
+
+        if (!result.opened) {
+            setIsOpeningPayment(false);
+            setInlineNotice(
+                'Jendela pembayaran belum dapat dimuat karena koneksi lambat. Silakan klik Bayar Sekarang kembali beberapa saat lagi.',
+            );
+
+            return;
+        }
+
+        if (!result.managesLifecycle) {
+            setIsOpeningPayment(false);
+        }
     };
 
     const isCompletedOrProcessing =
@@ -626,33 +728,17 @@ export default function PaymentPage({
                                     )}
 
                                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                                        {payment.displayMode === 'popup' &&
-                                            payment.redirectUrl && (
-                                                <a
-                                                    href={payment.redirectUrl}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    data-test="payment-redirect-fallback-link"
-                                                    className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-3 text-xs font-bold sm:text-sm ${
-                                                        popupUnavailable
-                                                            ? 'border-[#7D3394] bg-[#F0E6F5] text-[#7D3394]'
-                                                            : 'border-gray-200 bg-white text-gray-700'
-                                                    }`}
-                                                >
-                                                    <ExternalLink className="h-4 w-4" />
-                                                    <span>
-                                                        Buka Halaman Pembayaran
-                                                    </span>
-                                                </a>
-                                            )}
-
                                         {payment.canSyncStatus && (
                                             <button
                                                 type="button"
                                                 disabled={isSyncing}
                                                 data-test="sync-payment-status-button"
                                                 onClick={handleSyncStatus}
-                                                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gray-100 px-4 py-3 text-xs font-semibold text-gray-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                                                className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gray-100 px-4 py-3 text-xs font-semibold text-gray-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm ${
+                                                    paymentChannels.length <= 1
+                                                        ? 'sm:col-span-2'
+                                                        : ''
+                                                }`}
                                             >
                                                 <RefreshCw
                                                     className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`}
@@ -664,7 +750,89 @@ export default function PaymentPage({
                                                 </span>
                                             </button>
                                         )}
+
+                                        {paymentChannels.length > 1 && (
+                                            <button
+                                                type="button"
+                                                disabled={
+                                                    switchingChannelCode !==
+                                                    null
+                                                }
+                                                data-test="toggle-switch-payment-channel"
+                                                onClick={() =>
+                                                    setIsChannelPickerOpen(
+                                                        (prev) => !prev,
+                                                    )
+                                                }
+                                                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-xs font-semibold text-gray-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                                            >
+                                                <SlidersHorizontal className="h-4 w-4 text-[#7D3394]" />
+                                                <span>
+                                                    {isChannelPickerOpen
+                                                        ? 'Tutup Pilihan Metode'
+                                                        : 'Ganti Metode Pembayaran'}
+                                                </span>
+                                            </button>
+                                        )}
                                     </div>
+
+                                    {isChannelPickerOpen &&
+                                        paymentChannels.length > 1 && (
+                                            <div
+                                                data-test="switch-payment-channel-panel"
+                                                className="flex flex-col gap-3 border-t border-gray-100 pt-4"
+                                            >
+                                                <span className="text-xs font-semibold text-gray-600">
+                                                    Pilih metode pembayaran baru
+                                                    untuk pesanan ini:
+                                                </span>
+                                                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                                    {paymentChannels.map(
+                                                        (channel) => {
+                                                            const isCurrent =
+                                                                channel.code ===
+                                                                payment.selectedChannelCode;
+                                                            const isSwitchingThis =
+                                                                switchingChannelCode ===
+                                                                channel.code;
+
+                                                            return (
+                                                                <button
+                                                                    key={
+                                                                        channel.code
+                                                                    }
+                                                                    type="button"
+                                                                    disabled={
+                                                                        switchingChannelCode !==
+                                                                        null
+                                                                    }
+                                                                    data-test={`switch-channel-${channel.code}`}
+                                                                    onClick={() =>
+                                                                        handleSwitchChannel(
+                                                                            channel.code,
+                                                                        )
+                                                                    }
+                                                                    className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
+                                                                        isCurrent
+                                                                            ? 'border-[#7D3394] bg-[#F0E6F5] text-[#7D3394]'
+                                                                            : 'border-gray-200 bg-white text-gray-800'
+                                                                    }`}
+                                                                >
+                                                                    {isSwitchingThis && (
+                                                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                                    )}
+                                                                    <span className="truncate">
+                                                                        {
+                                                                            channel.label
+                                                                        }
+                                                                    </span>
+                                                                </button>
+                                                            );
+                                                        },
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
                                 </div>
                             ) : payment.canRetry ? (
                                 <div className="flex flex-col gap-3">
@@ -704,7 +872,89 @@ export default function PaymentPage({
                                                 </span>
                                             </button>
                                         )}
+
+                                        {paymentChannels.length > 1 && (
+                                            <button
+                                                type="button"
+                                                disabled={
+                                                    switchingChannelCode !==
+                                                    null
+                                                }
+                                                data-test="toggle-switch-payment-channel"
+                                                onClick={() =>
+                                                    setIsChannelPickerOpen(
+                                                        (prev) => !prev,
+                                                    )
+                                                }
+                                                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                                <SlidersHorizontal className="h-4 w-4 text-[#7D3394]" />
+                                                <span>
+                                                    {isChannelPickerOpen
+                                                        ? 'Tutup Pilihan Metode'
+                                                        : 'Ganti Metode Pembayaran'}
+                                                </span>
+                                            </button>
+                                        )}
                                     </div>
+
+                                    {isChannelPickerOpen &&
+                                        paymentChannels.length > 1 && (
+                                            <div
+                                                data-test="switch-payment-channel-panel"
+                                                className="flex flex-col gap-3 border-t border-gray-100 pt-4"
+                                            >
+                                                <span className="text-xs font-semibold text-gray-600">
+                                                    Pilih metode pembayaran baru
+                                                    untuk pesanan ini:
+                                                </span>
+                                                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                                    {paymentChannels.map(
+                                                        (channel) => {
+                                                            const isCurrent =
+                                                                channel.code ===
+                                                                payment.selectedChannelCode;
+                                                            const isSwitchingThis =
+                                                                switchingChannelCode ===
+                                                                channel.code;
+
+                                                            return (
+                                                                <button
+                                                                    key={
+                                                                        channel.code
+                                                                    }
+                                                                    type="button"
+                                                                    disabled={
+                                                                        switchingChannelCode !==
+                                                                        null
+                                                                    }
+                                                                    data-test={`switch-channel-${channel.code}`}
+                                                                    onClick={() =>
+                                                                        handleSwitchChannel(
+                                                                            channel.code,
+                                                                        )
+                                                                    }
+                                                                    className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
+                                                                        isCurrent
+                                                                            ? 'border-[#7D3394] bg-[#F0E6F5] text-[#7D3394]'
+                                                                            : 'border-gray-200 bg-white text-gray-800'
+                                                                    }`}
+                                                                >
+                                                                    {isSwitchingThis && (
+                                                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                                    )}
+                                                                    <span className="truncate">
+                                                                        {
+                                                                            channel.label
+                                                                        }
+                                                                    </span>
+                                                                </button>
+                                                            );
+                                                        },
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
                                 </div>
                             ) : (
                                 <p className="text-sm text-gray-600">
@@ -793,6 +1043,23 @@ export default function PaymentPage({
                     </div>
                 </section>
             </div>
+
+            {payment.redirectUrl &&
+                resolvePopupMode(payment.provider) === 'iframe' && (
+                    <PaymentIframeModal
+                        open={isIframeModalOpen}
+                        onOpenChange={handleIframeModalOpenChange}
+                        provider={payment.provider}
+                        paymentUrl={payment.redirectUrl}
+                        orderNumber={order.orderNumber}
+                        channelLabel={order.paymentChannel}
+                        countdownLabel={
+                            order.paymentDueAt && secondsLeft > 0
+                                ? formatCountdown(secondsLeft)
+                                : null
+                        }
+                    />
+                )}
         </HomeLayout>
     );
 }

@@ -4,6 +4,7 @@ use App\Contracts\Cart\CartServiceInterface;
 use App\Enums\Order\OrderStatus;
 use App\Enums\Shipping\ShippingEventStatus;
 use App\Exceptions\Shipping\ShippingGatewayException;
+use App\Models\Cart\CartItem;
 use App\Models\Order\Order;
 use App\Models\Order\OrderStatusHistory;
 use App\Models\Product\Product;
@@ -13,6 +14,7 @@ use App\Models\User;
 use App\Models\UserAddress;
 use App\Services\Shipping\Drivers\KiriminAjaGateway;
 use App\Services\Shipping\Drivers\MockShippingGateway;
+use App\Services\Shipping\DTO\ShippingRateData;
 use App\Services\Shipping\ShippingGatewayManager;
 use App\Services\Shipping\ShippingService;
 use Illuminate\Http\Client\Request as HttpClientRequest;
@@ -467,4 +469,52 @@ test('universal shipping webhook validates signatures, handles idempotent tracki
     )->assertOk()->assertJsonPath('status', 'ignored_terminal_status');
 
     expect($completedOrder->fresh()->status)->toBe(OrderStatus::Completed);
+});
+
+test('shipping rate cache hydrates ShippingRateData cleanly when cache serializes with serializable_classes disabled', function (): void {
+    config([
+        'shipping.default' => 'mock',
+        'shipping.rate_cache_ttl' => 120,
+        'cache.serializable_classes' => false,
+        'cache.stores.array.serialize' => true,
+    ]);
+
+    Cache::flush();
+
+    $customer = createShippingCustomer();
+    $address = UserAddress::factory()->default()->create([
+        'user_id' => $customer->id,
+    ]);
+    $product = Product::factory()->create([
+        'name' => 'Pempek Kapal Selam',
+        'price' => 30000,
+        'stock' => 5,
+        'is_active' => true,
+    ]);
+
+    app(CartServiceInterface::class)->addItem($customer, null, $product->id, 1);
+
+    $cartItems = CartItem::query()->with('product')->get();
+    $shippingService = app(ShippingService::class);
+
+    $options = $shippingService->getCheckoutShippingOptions($customer, $address, $cartItems);
+
+    expect($options)->not->toBeEmpty();
+
+    $gatewayOption = collect($options)->first(
+        static fn (array $option): bool => $option['id'] !== ShippingService::PICKUP_METHOD_ID,
+    );
+
+    expect($gatewayOption)->not->toBeNull();
+
+    $resolved = $shippingService->resolveRateForCheckout(
+        $customer,
+        $address,
+        $cartItems,
+        (string) $gatewayOption['id'],
+    );
+
+    expect($resolved)->toBeInstanceOf(ShippingRateData::class);
+    expect($resolved->id)->toBe($gatewayOption['id']);
+    expect($resolved->price)->toBe($gatewayOption['price']);
 });

@@ -2,6 +2,7 @@
 
 namespace App\Contracts\Payment;
 
+use App\Enums\Payment\PaymentChannel;
 use App\Models\Order\Order;
 use App\Models\Payment\PaymentAttempt;
 use App\Models\User;
@@ -18,7 +19,11 @@ interface CheckoutServiceInterface
      */
     public function placeOrder(User $user, array $data): Order;
 
-    public function ensureActivePaymentAttempt(Order $order, bool $forceNew = false): PaymentAttempt;
+    public function ensureActivePaymentAttempt(
+        Order $order,
+        bool $forceNew = false,
+        ?PaymentChannel $selectedChannel = null,
+    ): PaymentAttempt;
 
     /**
      * @return array<string, mixed>
@@ -30,7 +35,7 @@ interface CheckoutServiceInterface
     /**
      * @param  array<string, mixed>  $headers
      * @param  array<string, mixed>  $payload
-     * @return array{http_status: int, result: string, message: string}
+     * @return array{http_status: int, result: string, message: string, response_body?: array<string, mixed>}
      */
     public function handleGatewayWebhook(
         string $provider,

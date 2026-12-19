@@ -28,9 +28,12 @@ class PaymentWebhookController extends Controller
             payload: $payload,
         );
 
-        return response()->json([
-            'status' => $outcome['result'],
-            'message' => $outcome['message'],
-        ], $outcome['http_status']);
+        return response()->json(
+            $outcome['response_body'] ?? [
+                'status' => $outcome['result'],
+                'message' => $outcome['message'],
+            ],
+            $outcome['http_status'],
+        );
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Services\Payment\DTO;
 
+use App\Enums\Payment\PaymentChannel;
 use Carbon\CarbonInterface;
 
 readonly class PaymentCheckoutPayload
@@ -22,5 +23,6 @@ readonly class PaymentCheckoutPayload
         public array $shippingAddress,
         public CarbonInterface $expiryAt,
         public string $finishUrl,
+        public ?PaymentChannel $selectedChannel = null,
     ) {}
 }

@@ -49,4 +49,38 @@ readonly class ShippingRateData
             'isSimulated' => $this->isSimulated,
         ];
     }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public static function fromArray(array $data): ?self
+    {
+        if (
+            ! is_string($data['id'] ?? null)
+            || ! is_string($data['provider'] ?? null)
+            || ! is_string($data['courierCode'] ?? null)
+            || ! is_string($data['serviceCode'] ?? null)
+            || ! is_string($data['name'] ?? null)
+            || ! is_string($data['courier'] ?? null)
+            || ! is_string($data['estimate'] ?? null)
+            || ! is_int($data['price'] ?? null)
+            || ! is_string($data['description'] ?? null)
+        ) {
+            return null;
+        }
+
+        return new self(
+            id: $data['id'],
+            provider: $data['provider'],
+            courierCode: $data['courierCode'],
+            serviceCode: $data['serviceCode'],
+            name: $data['name'],
+            courier: $data['courier'],
+            estimate: $data['estimate'],
+            price: $data['price'],
+            description: $data['description'],
+            distanceKm: is_numeric($data['distanceKm'] ?? null) ? (float) $data['distanceKm'] : null,
+            isSimulated: (bool) ($data['isSimulated'] ?? false),
+        );
+    }
 }

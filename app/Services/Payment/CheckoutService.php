@@ -14,6 +14,7 @@ use App\Contracts\Shipping\ShippingServiceInterface;
 use App\Enums\Order\OrderStatus;
 use App\Enums\Payment\NormalizedPaymentStatus;
 use App\Enums\Payment\PaymentAttemptStatus;
+use App\Enums\Payment\PaymentChannel;
 use App\Exceptions\Payment\PaymentGatewayException;
 use App\Models\Cart\Cart;
 use App\Models\Order\Order;
@@ -133,6 +134,10 @@ class CheckoutService implements CheckoutServiceInterface
             'serviceFee' => self::SERVICE_FEE,
             'idempotencyKey' => (string) Str::uuid(),
             'paymentGateway' => $gateway->frontendConfig(),
+            'paymentChannels' => array_map(
+                static fn (PaymentChannel $channel): array => $channel->toOptionArray(),
+                $gateway->supportedChannels(),
+            ),
         ];
     }
 
@@ -169,6 +174,7 @@ class CheckoutService implements CheckoutServiceInterface
         }
 
         $activeGateway = null;
+        $selectedChannel = null;
 
         if ($paymentMethod === 'online') {
             $activeGateway = $this->gatewayManager->driver();
@@ -177,6 +183,24 @@ class CheckoutService implements CheckoutServiceInterface
                 throw ValidationException::withMessages([
                     'payment_method' => 'Pembayaran online belum aktif di server. Silakan hubungi admin atau gunakan metode COD.',
                 ]);
+            }
+
+            $rawChannel = is_string($data['payment_channel'] ?? null)
+                ? strtolower(trim($data['payment_channel']))
+                : '';
+
+            if ($rawChannel !== '') {
+                $selectedChannel = PaymentChannel::tryFrom($rawChannel);
+                $supportedChannels = $activeGateway->supportedChannels();
+
+                if (
+                    ! $selectedChannel instanceof PaymentChannel
+                    || ($supportedChannels !== [] && ! in_array($selectedChannel, $supportedChannels, true))
+                ) {
+                    throw ValidationException::withMessages([
+                        'payment_channel' => 'Kanal pembayaran yang dipilih tidak tersedia saat ini.',
+                    ]);
+                }
             }
         }
 
@@ -257,6 +281,7 @@ class CheckoutService implements CheckoutServiceInterface
                     $shippingRate,
                     $paymentMethod,
                     $activeGateway,
+                    $selectedChannel,
                     $voucherCode,
                     $addressSnapshot,
                     $customerNote,
@@ -398,7 +423,9 @@ class CheckoutService implements CheckoutServiceInterface
                         'payment_provider' => $activeGateway?->key(),
                         'payment_channel' => $isCod
                             ? 'Bayar di Tempat (COD)'
-                            : 'Pembayaran Online',
+                            : ($selectedChannel instanceof PaymentChannel
+                                ? $selectedChannel->label()
+                                : 'Pembayaran Online'),
                         'payment_status' => $isCod ? 'unpaid' : PaymentAttemptStatus::CreatingPayment->value,
                         'payment_due_at' => $isCod ? null : $now->copy()->addMinutes($expiryMinutes),
                         'shipping_method' => $shippingRate->id,
@@ -501,8 +528,11 @@ class CheckoutService implements CheckoutServiceInterface
         return $this->ensureOrderPaymentPreparedIfNeeded($order);
     }
 
-    public function ensureActivePaymentAttempt(Order $order, bool $forceNew = false): PaymentAttempt
-    {
+    public function ensureActivePaymentAttempt(
+        Order $order,
+        bool $forceNew = false,
+        ?PaymentChannel $selectedChannel = null,
+    ): PaymentAttempt {
         $order->loadMissing(['user', 'items', 'latestPaymentAttempt']);
 
         if (! $order->isOnlinePayment()) {
@@ -530,6 +560,18 @@ class CheckoutService implements CheckoutServiceInterface
         }
 
         $gateway = $this->resolveGatewayForOrder($order, $latestAttempt);
+
+        if ($selectedChannel instanceof PaymentChannel) {
+            $supportedChannels = $gateway->supportedChannels();
+
+            if ($supportedChannels !== [] && ! in_array($selectedChannel, $supportedChannels, true)) {
+                throw ValidationException::withMessages([
+                    'payment_channel' => 'Kanal pembayaran yang dipilih tidak tersedia pada gateway ini.',
+                ]);
+            }
+        }
+
+        $effectiveChannel = $selectedChannel ?? PaymentChannel::fromLabel($order->payment_channel);
 
         // Before issuing a new payment session, verify whether the previous attempt was already settled on the provider.
         if (
@@ -562,7 +604,7 @@ class CheckoutService implements CheckoutServiceInterface
             ? $order->payment_due_at
             : now()->addMinutes($this->getPaymentExpiryMinutes());
 
-        $attempt = DB::transaction(function () use ($order, $gateway, $expiryAt): PaymentAttempt {
+        $attempt = DB::transaction(function () use ($order, $gateway, $expiryAt, $effectiveChannel, $selectedChannel): PaymentAttempt {
             /** @var Order $lockedOrder */
             $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
@@ -587,18 +629,27 @@ class CheckoutService implements CheckoutServiceInterface
                 'gross_amount' => $lockedOrder->total_amount,
                 'status' => PaymentAttemptStatus::CreatingPayment,
                 'expires_at' => $expiryAt,
+                'metadata' => $effectiveChannel instanceof PaymentChannel
+                    ? ['selected_channel' => $effectiveChannel->value]
+                    : null,
             ]);
 
-            $lockedOrder->forceFill([
+            $orderUpdates = [
                 'payment_provider' => $gateway->key(),
                 'payment_status' => PaymentAttemptStatus::CreatingPayment->value,
                 'payment_reference' => $providerOrderId,
-            ])->save();
+            ];
+
+            if ($selectedChannel instanceof PaymentChannel) {
+                $orderUpdates['payment_channel'] = $selectedChannel->label();
+            }
+
+            $lockedOrder->forceFill($orderUpdates)->save();
 
             return $createdAttempt;
         });
 
-        $payload = $this->buildCheckoutPayload($order, $attempt, $expiryAt);
+        $payload = $this->buildCheckoutPayload($order, $attempt, $expiryAt, $effectiveChannel);
 
         try {
             $session = $gateway->createPaymentSession($payload);
@@ -732,6 +783,7 @@ class CheckoutService implements CheckoutServiceInterface
                 'canSyncStatus' => $order->isOnlinePayment()
                     && $order->status === OrderStatus::PendingPayment
                     && ($latestAttempt instanceof PaymentAttempt || $order->payment_reference !== null),
+                'selectedChannelCode' => PaymentChannel::fromLabel($order->payment_channel)?->value,
                 'canSimulate' => ! app()->isProduction()
                     && $order->isOnlinePayment()
                     && $order->status === OrderStatus::PendingPayment
@@ -739,6 +791,10 @@ class CheckoutService implements CheckoutServiceInterface
                     && $hasUsableSession,
             ],
             'paymentGateway' => $gateway->frontendConfig(),
+            'paymentChannels' => array_map(
+                static fn (PaymentChannel $channel): array => $channel->toOptionArray(),
+                $gateway->supportedChannels(),
+            ),
         ];
     }
 
@@ -792,7 +848,33 @@ class CheckoutService implements CheckoutServiceInterface
         $gateway = $this->gatewayManager->driver($normalizedProvider);
         $verification = $gateway->parseAndVerifyWebhook($headers, $rawBody, $payload);
 
+        if ($verification->isReplay) {
+            $this->recordWebhookLog(
+                provider: $gateway->key(),
+                providerOrderId: $verification->providerOrderId,
+                providerTransactionId: $verification->providerTransactionId,
+                transactionStatus: $verification->transactionStatus,
+                fraudStatus: $verification->fraudStatus,
+                statusCode: $verification->statusCode,
+                signatureValid: true,
+                processingResult: 'replayed',
+                sanitizedPayload: $verification->sanitizedPayload,
+            );
+
+            $message = 'Duplicate payment notification acknowledged.';
+
+            return [
+                'http_status' => 200,
+                'result' => 'replayed',
+                'message' => $message,
+                'response_body' => $gateway->formatWebhookResponse(200, 'replayed', $message),
+            ];
+        }
+
         if (! $verification->signatureValid || ! $verification->event instanceof NormalizedPaymentEvent) {
+            $httpStatus = $verification->httpStatusOverride ?? 403;
+            $message = 'Invalid payment notification signature.';
+
             $this->recordWebhookLog(
                 provider: $gateway->key(),
                 providerOrderId: $verification->providerOrderId,
@@ -806,15 +888,18 @@ class CheckoutService implements CheckoutServiceInterface
             );
 
             return [
-                'http_status' => 403,
+                'http_status' => $httpStatus,
                 'result' => 'invalid_signature',
-                'message' => 'Invalid payment notification signature.',
+                'message' => $message,
+                'response_body' => $gateway->formatWebhookResponse($httpStatus, 'invalid_signature', $message),
             ];
         }
 
         $event = $verification->event;
 
         if ($event->isTestNotification) {
+            $message = 'Payment gateway test notification acknowledged.';
+
             $this->recordWebhookLog(
                 provider: $gateway->key(),
                 providerOrderId: $event->providerOrderId,
@@ -830,7 +915,8 @@ class CheckoutService implements CheckoutServiceInterface
             return [
                 'http_status' => 200,
                 'result' => 'test_notification',
-                'message' => 'Payment gateway test notification acknowledged.',
+                'message' => $message,
+                'response_body' => $gateway->formatWebhookResponse(200, 'test_notification', $message),
             ];
         }
 
@@ -846,6 +932,8 @@ class CheckoutService implements CheckoutServiceInterface
                 ->first();
 
         if (! $order instanceof Order) {
+            $message = 'Order not found for payment notification.';
+
             $this->recordWebhookLog(
                 provider: $gateway->key(),
                 providerOrderId: $event->providerOrderId !== '' ? $event->providerOrderId : null,
@@ -861,11 +949,13 @@ class CheckoutService implements CheckoutServiceInterface
             return [
                 'http_status' => 404,
                 'result' => 'order_not_found',
-                'message' => 'Order not found for payment notification.',
+                'message' => $message,
+                'response_body' => $gateway->formatWebhookResponse(404, 'order_not_found', $message),
             ];
         }
 
         $processingResult = $this->applyNormalizedPaymentEvent($order, $attempt, $event, 'webhook');
+        $message = 'Notification processed.';
 
         $this->recordWebhookLog(
             provider: $gateway->key(),
@@ -882,7 +972,8 @@ class CheckoutService implements CheckoutServiceInterface
         return [
             'http_status' => 200,
             'result' => $processingResult,
-            'message' => 'Notification processed.',
+            'message' => $message,
+            'response_body' => $gateway->formatWebhookResponse(200, $processingResult, $message),
         ];
     }
 
@@ -1422,6 +1513,7 @@ class CheckoutService implements CheckoutServiceInterface
         Order $order,
         PaymentAttempt $attempt,
         CarbonInterface $expiryAt,
+        ?PaymentChannel $selectedChannel = null,
     ): PaymentCheckoutPayload {
         $order->loadMissing(['user', 'items']);
 
@@ -1493,6 +1585,7 @@ class CheckoutService implements CheckoutServiceInterface
             ],
             expiryAt: $expiryAt,
             finishUrl: route('checkout.payment.show', ['order' => $order->id, 'from' => 'gateway']),
+            selectedChannel: $selectedChannel,
         );
     }
 

@@ -31,6 +31,11 @@ class MockPaymentGateway implements PaymentGatewayInterface
         return PaymentDisplayMode::Simulated;
     }
 
+    public function supportedChannels(): array
+    {
+        return [];
+    }
+
     public function isConfigured(): bool
     {
         return ! app()->isProduction();
@@ -198,6 +203,14 @@ class MockPaymentGateway implements PaymentGatewayInterface
             statusCode: $statusCode,
             sanitizedPayload: $sanitizedPayload,
         );
+    }
+
+    public function formatWebhookResponse(int $httpStatus, string $result, string $message): array
+    {
+        return [
+            'status' => $result,
+            'message' => $message,
+        ];
     }
 
     private function assertNonProduction(): void
