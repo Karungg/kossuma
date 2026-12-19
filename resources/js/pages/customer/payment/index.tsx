@@ -274,7 +274,7 @@ export default function PaymentPage({
 
     return (
         <HomeLayout>
-            <Head title={`Pembayaran ${order.orderNumber} - Kossuma Bogor`}>
+            <Head title={`Pembayaran ${order.orderNumber}`}>
                 <meta
                     name="description"
                     content="Selesaikan pembayaran pesanan Kossuma Bogor."

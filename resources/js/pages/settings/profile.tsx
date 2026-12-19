@@ -26,7 +26,7 @@ export default function Profile({
 
     return (
         <>
-            <Head title="Profile settings" />
+            <Head title="Pengaturan Profil" />
 
             <h1 className="sr-only">Profile settings</h1>
 

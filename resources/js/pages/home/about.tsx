@@ -12,7 +12,7 @@ import {
 export default function About() {
     return (
         <HomeLayout>
-            <Head title="Tentang Kami - Kossuma Bogor">
+            <Head title="Tentang Kami">
                 <meta
                     name="description"
                     content="Sejarah, visi, misi, dan susunan pengurus Koperasi Usaha Persaudaraan Muslimah (Kossuma) Kota Bogor."

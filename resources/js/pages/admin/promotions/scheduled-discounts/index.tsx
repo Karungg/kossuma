@@ -68,7 +68,7 @@ export default function AdminScheduledDiscountsIndex({
 
     return (
         <>
-            <Head title="Diskon Terjadwal - Kossuma Bogor" />
+            <Head title="Diskon Terjadwal" />
 
             <div className="flex flex-col gap-6 p-4 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">

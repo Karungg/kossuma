@@ -326,7 +326,7 @@ export default function HomePage({
             searchQuery={filterState.search}
             onSearchChange={handleSearchChange}
         >
-            <Head title="Kossuma Bogor — Sajian Pangan Halal &amp; Praktis">
+            <Head title="Beranda">
                 <meta
                     name="description"
                     content="Kossuma Bogor — Koperasi Usaha Persaudaraan Muslimah Bogor. Pilihan produk pangan halal, frozen food, dan kuliner praktis terjamin higienis."

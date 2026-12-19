@@ -29,7 +29,7 @@ export default function CategoriesEdit({ category }: Props) {
 
     return (
         <>
-            <Head title={`Ubah Kategori - ${category.name}`} />
+            <Head title={`Ubah Kategori: ${category.name}`} />
 
             <div className="flex flex-col gap-6 p-4 sm:p-6">
                 <div className="flex items-start justify-between gap-4">

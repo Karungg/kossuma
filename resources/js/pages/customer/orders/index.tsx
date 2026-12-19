@@ -210,7 +210,7 @@ export default function CustomerOrdersPage({
 
     return (
         <HomeLayout>
-            <Head title="Daftar Pembelian - Kossuma Bogor">
+            <Head title="Daftar Pembelian">
                 <meta
                     name="description"
                     content="Pantau riwayat pembelian, lacak pengiriman, tulis ulasan, dan belanja kembali produk Kossuma Bogor."

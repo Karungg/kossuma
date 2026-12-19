@@ -55,7 +55,7 @@ export default function AdminVouchersIndex({
 
     return (
         <>
-            <Head title="Kelola Voucher - Kossuma Bogor" />
+            <Head title="Kelola Voucher" />
 
             <div className="flex flex-col gap-6 p-4 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">

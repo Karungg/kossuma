@@ -20,7 +20,7 @@ export default function AdminVouchersEdit({ voucher }: Props) {
 
     return (
         <>
-            <Head title={`Ubah Voucher - ${voucher.code}`} />
+            <Head title={`Ubah Voucher: ${voucher.code}`} />
 
             <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-6">
                 <div className="flex items-start justify-between gap-4">

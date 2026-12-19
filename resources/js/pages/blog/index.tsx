@@ -27,7 +27,7 @@ export default function BlogIndexPage({
 
     return (
         <HomeLayout>
-            <Head title="Kabar &amp; Tips - Kossuma Bogor">
+            <Head title="Kabar & Tips">
                 <meta
                     name="description"
                     content="Kabar, artikel, dan tips kuliner halal serta penyimpanan makanan dari Kossuma Bogor."

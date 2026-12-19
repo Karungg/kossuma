@@ -61,7 +61,7 @@ export default function CustomerSettingsPage({
 
     return (
         <HomeLayout>
-            <Head title="Pengaturan Akun - Kossuma Kota Bogor">
+            <Head title="Pengaturan Akun">
                 <meta
                     name="description"
                     content="Atur profil akun, foto profil, daftar alamat pengiriman utama, dan keamanan akun Kossuma Kota Bogor."
